@@ -109,7 +109,7 @@ class IncrementalIntegrator : public Integrator
     // sub-step of a scheme whose coefficients alternate (TRBDF2) or start differently
     // (Houbolt). An algorithm that factors its matrix once (-factorOnce, -initial) keeps
     // its factorization only while the revision it was formed at is still current.
-    int getTangentRevision(void) const;
+    long long getTangentRevision(void) const;
     void setStepSize(double deltaT);     // called by an analysis before newStep(deltaT)
     void tangentCoefficientsChanged(void);
 
@@ -140,7 +140,7 @@ class IncrementalIntegrator : public Integrator
     AnalysisModel *theAnalysisModel;
     ConvergenceTest *theTest;
 
-    int tangentRevision;
+    long long tangentRevision;         // 64-bit: a parameter study can move it every step
     double lastStepSize;
 };
 

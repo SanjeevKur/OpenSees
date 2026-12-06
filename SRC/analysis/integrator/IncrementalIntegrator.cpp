@@ -52,7 +52,7 @@ IncrementalIntegrator::IncrementalIntegrator(int clasTag)
 
 }
 
-int
+long long
 IncrementalIntegrator::getTangentRevision(void) const
 {
   return tangentRevision;

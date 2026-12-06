@@ -495,7 +495,6 @@ BasicAnalysisBuilder::analyzeStep(double dT)
     }
   }
 
-  theTransientIntegrator->setStepSize(dT);
   if (theTransientIntegrator->newStep(dT) < 0) {
     opserr << "DirectIntegrationAnalysis::analyze() - the Integrator failed";
     opserr << " at time " << theDomain->getCurrentTime() << "\n";
@@ -605,7 +604,6 @@ BasicAnalysisBuilder::analyzeVariable(int numSteps, double dT, double dtMin, dou
     // if a failure - we stop the analysis & resize time step if failure
     //
 
-    theTransientIntegrator->setStepSize(currentDt);
     if (theTransientIntegrator->newStep(currentDt) < 0) {
       result = -2;
     }

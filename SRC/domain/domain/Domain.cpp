@@ -2358,6 +2358,10 @@ Domain::setEigenvalues(const Vector &theValues)
   // now set the time at which eigen values were determined to be current domain time
   theEigenvalueSetTime = this->getCurrentTime();
 
+  // new modes change the modal damping matrix when it is included in the system matrix
+  if (theModalDampingFactors != 0 && inclModalMatrix)
+    this->matrixDataChanged();
+
   return 0;
 }
 
@@ -2413,8 +2417,9 @@ int Domain::getModalProperties(DomainModalProperties &dmp) const
 int
 Domain::setModalDampingFactors(Vector *theValues, bool inclMatrix)
 {
-  // the modal damping matrix may enter the system matrix
-  this->matrixDataChanged();
+  // the modal damping matrix enters the system matrix when it is included, before or after
+  if (inclModalMatrix || inclMatrix)
+    this->matrixDataChanged();
 
   // if theValues == 0, turn off modal damping
   if (theValues == 0) {
@@ -2457,7 +2462,7 @@ Domain::setDomainChangeStamp(int newStamp)
     currentGeoTag = newStamp;
 }
 
-int
+long long
 Domain::getMatrixDataStamp(void) const
 {
     return matrixDataStamp;
@@ -2474,6 +2479,11 @@ void
 Domain::domainChange(void)
 {
     hasDomainChangedFlag = true;
+
+    // any kept factorization belongs to the old domain, also for an algorithm the analysis
+    // does not tell (Linear has no domainChanged()); the domainChange command is so the
+    // user's way to invalidate it after a change no setter reports
+    matrixDataStamp++;
 }
 
 
@@ -3957,13 +3967,13 @@ int Domain::activateElements(const ID& elementList)
     {
         int eleTag = elementList(i);
         theElement = this->getElement(eleTag);
-        if (theElement != 0)
+        if (theElement != 0 && !theElement->isActive())
         {
             theElement->activate();
+            // an activated element adds its matrices again
+            this->matrixDataChanged();
         }
     }
-    // an activated element adds its matrices again
-    this->matrixDataChanged();
     return 0;
 }
 
@@ -3977,12 +3987,12 @@ int Domain::deactivateElements(const ID& elementList)
     {
         int eleTag = elementList(i);
         theElement = this->getElement(eleTag);
-        if (theElement != 0)
+        if (theElement != 0 && theElement->isActive())
         {
             theElement->deactivate();
+            // a deactivated element no longer adds its matrices
+            this->matrixDataChanged();
         }
     }
-    // a deactivated element no longer adds its matrices
-    this->matrixDataChanged();
     return 0;
 }

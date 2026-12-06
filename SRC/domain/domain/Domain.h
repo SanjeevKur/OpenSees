@@ -223,11 +223,14 @@ class Domain
     virtual void domainChange(void);
     virtual void setDomainChangeStamp(int newStamp);
 
-    // A stamp that moves when data entering the system matrices changes without a change to
-    // the model's structure: nodal mass or coordinates, Rayleigh or modal damping, a parameter
-    // update, an element activated or deactivated. An algorithm that keeps a factorization
-    // across steps (-factorOnce, -initial) forms it again when the stamp has moved.
-    virtual int getMatrixDataStamp(void) const;
+    // A stamp that moves when the domain changes data entering the system matrices: a domain
+    // change, a nodal mass, coordinate or Rayleigh factor, an element's Rayleigh factors, modal
+    // damping, new eigenvalues, a parameter update through updateParameter, an element
+    // activated or deactivated. An algorithm that keeps a factorization across steps
+    // (-factorOnce, -initial) forms it again when the stamp has moved. It covers changes made
+    // through these setters only; a change made elsewhere (an element changing its own
+    // matrices, a Parameter updated directly) needs the domainChange command.
+    virtual long long getMatrixDataStamp(void) const;
     virtual void matrixDataChanged(void);
 
 
@@ -275,7 +278,7 @@ class Domain
     double dT;                        // difference between committed and current time
     int	   currentGeoTag;             // an integer used to mark if domain has changed
     bool   hasDomainChangedFlag;      // a bool flag used to indicate if GeoTag needs to be ++
-    int    matrixDataStamp;           // moves when data entering the system matrices changes
+    long long matrixDataStamp;        // moves when data entering the system matrices changes
     int    theDbTag;                   // the Domains unique database tag == 0
     int    lastGeoSendTag;            // the value of currentGeoTag when sendSelf was last invoked
     int dbEle, dbNod, dbSPs, dbPCs, dbMPs, dbEQs, dbLPs, dbParam; // database tags for storing info

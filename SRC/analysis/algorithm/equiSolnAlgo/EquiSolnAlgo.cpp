@@ -58,7 +58,7 @@ EquiSolnAlgo::EquiSolnAlgo(int clasTag)
 // to the data entering the system matrices (the domain's matrix-data stamp); a change to the
 // model's structure resets it through domainChanged(), and a new integrator or system of
 // equations through setLinks().
-static int
+static long long
 matrixDataStampOf(AnalysisModel *theModel)
 {
   Domain *theDomain = (theModel != 0) ? theModel->getDomainPtr() : 0;

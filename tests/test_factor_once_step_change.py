@@ -110,11 +110,50 @@ def test_a_change_of_matrix_data_forms_the_matrix_again(change):
         ops.wipe()
 
 
+KRYLOV_FACTOR_ONCE = ("KrylovNewton", "-iterate", "noTangent", "-factorOnce")
+
+
 def test_a_constant_dt_keeps_one_factorization():
-    """The matrix is still factored once while nothing changes."""
+    """The matrix is still factored once while nothing changes, and once more for each real
+    change (KrylovNewton counts its factorizations: numFact)."""
     try:
-        _oscillator(("Newton", "-factorOnce"))
+        _oscillator(KRYLOV_FACTOR_ONCE)
         assert ops.analyze(10, 0.01) == 0
-        assert ops.testIter() <= 2
+        assert ops.numFact() == 1, "ten steps at one dt: one factorization"
+        assert ops.analyze(10, 0.005) == 0
+        assert ops.numFact() == 2, "a new dt: one more, then kept"
+        ops.domainChange()
+        assert ops.analyze(1, 0.005) == 0
+        assert ops.numFact() == 3, "the domainChange command forms it again"
+    finally:
+        ops.wipe()
+
+
+def test_setting_unchanged_data_keeps_the_factorization():
+    """Setting Rayleigh factors to the values they already have changes nothing."""
+    try:
+        _oscillator(KRYLOV_FACTOR_ONCE)
+        ops.rayleigh(0.1, 0.0, 0.0, 0.0)
+        assert ops.analyze(2, 0.01) == 0
+        before = ops.numFact()
+        ops.rayleigh(0.1, 0.0, 0.0, 0.0)
+        assert ops.analyze(2, 0.01) == 0
+        assert ops.numFact() == before
+    finally:
+        ops.wipe()
+
+
+def test_linear_factor_once_forms_the_matrix_again_after_a_topology_change():
+    """Linear has no domainChanged(): a new element must still reach its kept factorization."""
+    try:
+        results = []
+        for words in (("Linear",), ("Linear", "-factorOnce")):
+            _oscillator(words)
+            assert ops.analyze(1, 0.01) == 0
+            ops.uniaxialMaterial("Elastic", 2, 600.0)
+            ops.element("zeroLength", 2, 1, 2, "-mat", 2, "-dir", 1)
+            assert ops.analyze(5, 0.01) == 0
+            results.append(ops.nodeDisp(2, 1))
+        assert results[1] == pytest.approx(results[0], rel=1e-10)
     finally:
         ops.wipe()

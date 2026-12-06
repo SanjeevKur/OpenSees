@@ -97,8 +97,8 @@ class EquiSolnAlgo: public SolutionAlgorithm
     AnalysisModel 	  *theModel;
     IncrementalIntegrator *theIntegrator;
     LinearSOE 		  *theSysOfEqn;
-    int factoredRevision;
-    int factoredDataStamp;
+    long long factoredRevision;
+    long long factoredDataStamp;
 };
 
 #endif
