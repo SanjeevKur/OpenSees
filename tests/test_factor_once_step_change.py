@@ -75,6 +75,21 @@ def test_trbdf2_sub_steps_form_the_matrix_again(algorithm):
         ops.wipe()
 
 
+def test_a_new_integrator_forms_the_matrix_again():
+    """A new `integrator` command links a new integrator to the same algorithm."""
+    try:
+        results = []
+        for words in (("Linear",), ("Linear", "-factorOnce")):
+            _oscillator(words)
+            assert ops.analyze(1, 0.01) == 0
+            ops.integrator("Newmark", 0.5, 1.0 / 6.0)
+            assert ops.analyze(1, 0.01) == 0
+            results.append(ops.nodeDisp(2, 1))
+        assert results[1] == pytest.approx(results[0], rel=1e-10)
+    finally:
+        ops.wipe()
+
+
 def test_a_constant_dt_keeps_one_factorization():
     """The matrix is still factored once while nothing changes."""
     try:

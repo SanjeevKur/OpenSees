@@ -81,6 +81,10 @@ EquiSolnAlgo::setLinks(AnalysisModel &theNewModel,
     theSysOfEqn = &theSOE;
     theTest = theConvergenceTest;
 
+    // a new integrator or system of equations: nothing factored before belongs to them
+    // (a new integrator's tangent revision starts again, so it could otherwise match)
+    factoredRevision = -1;
+
     this->setConvergenceTest(theConvergenceTest);
 }
 
