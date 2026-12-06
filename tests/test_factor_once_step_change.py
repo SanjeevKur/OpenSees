@@ -144,7 +144,7 @@ def test_setting_unchanged_data_keeps_the_factorization():
 
 
 def test_linear_factor_once_forms_the_matrix_again_after_a_topology_change():
-    """Linear has no domainChanged(): a new element must still reach its kept factorization."""
+    """A new element must reach Linear's kept factorization."""
     try:
         results = []
         for words in (("Linear",), ("Linear", "-factorOnce")):
@@ -154,6 +154,99 @@ def test_linear_factor_once_forms_the_matrix_again_after_a_topology_change():
             ops.element("zeroLength", 2, 1, 2, "-mat", 2, "-dir", 1)
             assert ops.analyze(5, 0.01) == 0
             results.append(ops.nodeDisp(2, 1))
+        assert results[1] == pytest.approx(results[0], rel=1e-10)
+    finally:
+        ops.wipe()
+
+
+def test_newton_line_search_forms_the_matrix_again_for_a_much_smaller_dt():
+    """With a halved step the line search recovers the right increment from a stale matrix; with a
+    tenth of the step its correction is limited (minEta), so only the right matrix converges."""
+    try:
+        results = []
+        for words in (("Newton",), ("NewtonLineSearch", "-factorOnce")):
+            _oscillator(words)
+            assert ops.analyze(1, 0.01) == 0
+            assert ops.analyze(1, 0.001) == 0
+            results.append((ops.testIter(), ops.nodeDisp(2, 1)))
+        assert results[1][0] <= 2
+        assert results[1][1] == pytest.approx(results[0][1], rel=1e-10)
+    finally:
+        ops.wipe()
+
+
+def _between_steps(words, event, steps_after=5):
+    """Displacement after three steps, the event, and steps_after more steps (dt = 0.01)."""
+    _oscillator(words)
+    assert ops.analyze(3, 0.01) == 0
+    event()
+    for _ in range(steps_after):
+        assert ops.analyze(1, 0.01) == 0
+    return ops.nodeDisp(2, 1)
+
+
+def test_linear_factor_once_forms_the_matrix_again_after_a_new_numberer():
+    """A new numberer resizes the system of equations, which clears the matrix."""
+    try:
+        reference = _between_steps(("Linear",), lambda: ops.numberer("RCM"))
+        assert _between_steps(("Linear", "-factorOnce"), lambda: ops.numberer("RCM")) == \
+            pytest.approx(reference, rel=1e-10)
+    finally:
+        ops.wipe()
+
+
+def test_set_parameter_forms_the_matrix_again():
+    """setParameter changes an element's stiffness without Domain::updateParameter."""
+    try:
+        change = lambda: ops.setParameter("-val", 800.0, "-ele", 1, "E")
+        reference = _between_steps(("Linear",), change)
+        for words in (("Linear", "-factorOnce"), ("Newton", "-initial")):
+            assert _between_steps(words, change) == pytest.approx(reference, rel=1e-10)
+    finally:
+        ops.wipe()
+
+
+def _chain(words):
+    """Four unit masses on springs (k = 400) in a chain, the last loaded; ArpackSOE needs more than one
+    degree of freedom for eigen."""
+    ops.wipe()
+    ops.model("basic", "-ndm", 1, "-ndf", 1)
+    for n in range(1, 6):
+        ops.node(n, 0.0)
+    ops.fix(1, 1)
+    for n in range(2, 6):
+        ops.mass(n, 1.0)
+    ops.uniaxialMaterial("Elastic", 1, 400.0)
+    for e in range(1, 5):
+        ops.element("zeroLength", e, e, e + 1, "-mat", 1, "-dir", 1)
+    ops.timeSeries("Constant", 1)
+    ops.pattern("Plain", 1, 1)
+    ops.load(5, 1.0)
+    ops.constraints("Plain")
+    ops.numberer("Plain")
+    ops.system("BandGeneral")
+    ops.test("NormDispIncr", 1.0e-12, 10)
+    ops.algorithm(*words)
+    ops.integrator("Newmark", 0.5, 0.25)
+    ops.analysis("Transient")
+
+
+@pytest.mark.parametrize("eigen_calls", [1, 2])
+@pytest.mark.parametrize("words", [("Linear", "-factorOnce"), ("Newton", "-initial")], ids=" ".join)
+def test_an_eigen_solve_between_steps_forms_the_matrix_again(words, eigen_calls):
+    """eigen (ArpackSOE) assembles and factors K - shift M in the analysis's own system of equations."""
+    try:
+        results = []
+        for w in (("Linear",), words):
+            _chain(w)
+            assert ops.analyze(3, 0.01) == 0
+            for k in range(eigen_calls):
+                ops.eigen(1)
+                if k + 1 < eigen_calls:
+                    assert ops.analyze(1, 0.01) == 0
+            for _ in range(5):
+                assert ops.analyze(1, 0.01) == 0
+            results.append(ops.nodeDisp(5, 1))
         assert results[1] == pytest.approx(results[0], rel=1e-10)
     finally:
         ops.wipe()
