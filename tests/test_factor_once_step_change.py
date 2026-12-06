@@ -250,3 +250,73 @@ def test_an_eigen_solve_between_steps_forms_the_matrix_again(words, eigen_calls)
         assert results[1] == pytest.approx(results[0], rel=1e-10)
     finally:
         ops.wipe()
+
+
+@pytest.mark.parametrize("integrator", [("TRBDF3",), ("BackwardEuler",), ("Houbolt",)], ids=" ".join)
+def test_a_scheme_whose_coefficients_change_at_a_constant_dt(integrator):
+    """TRBDF3 alternates its sub-steps; BackwardEuler and Houbolt start with trapezoidal coefficients."""
+    try:
+        results = []
+        for words in (("Linear",), ("Linear", "-factorOnce")):
+            _oscillator(words, integrator)
+            assert ops.analyze(20, 0.01) == 0
+            results.append(ops.nodeDisp(2, 1))
+        assert results[1] == pytest.approx(results[0], rel=1e-10)
+    finally:
+        ops.wipe()
+
+
+def test_a_variable_transient_forms_the_matrix_again():
+    """VariableTransient chooses each dt itself."""
+    try:
+        results = []
+        for words in (("Linear",), ("Linear", "-factorOnce")):
+            _oscillator(words)
+            ops.analysis("VariableTransient")
+            assert ops.analyze(20, 0.01, 0.001, 0.02, 1) == 0
+            results.append(ops.nodeDisp(2, 1))
+        assert results[1] == pytest.approx(results[0], rel=1e-10)
+    finally:
+        ops.wipe()
+
+
+def test_update_parameter_forms_the_matrix_again():
+    try:
+        def change():
+            ops.parameter(1, "element", 1, "E")
+            ops.updateParameter(1, 800.0)
+        reference = _between_steps(("Linear",), change)
+        assert _between_steps(("Linear", "-factorOnce"), change) == pytest.approx(reference, rel=1e-10)
+    finally:
+        ops.wipe()
+
+
+def test_a_new_mass_forms_the_matrix_again_and_the_same_mass_does_not():
+    try:
+        reference = _between_steps(("Linear",), lambda: ops.mass(2, 2.0))
+        assert _between_steps(("Linear", "-factorOnce"), lambda: ops.mass(2, 2.0)) == \
+            pytest.approx(reference, rel=1e-10)
+        _oscillator(KRYLOV_FACTOR_ONCE)
+        assert ops.analyze(2, 0.01) == 0
+        before = ops.numFact()
+        ops.mass(2, 1.0)  # the mass it already has
+        assert ops.analyze(2, 0.01) == 0
+        assert ops.numFact() == before
+    finally:
+        ops.wipe()
+
+
+def test_modal_damping_forms_the_matrix_again():
+    try:
+        results = []
+        for words in (("Linear",), ("Linear", "-factorOnce")):
+            _chain(words)
+            assert ops.analyze(3, 0.01) == 0
+            ops.eigen(2)
+            ops.modalDamping(0.05)
+            for _ in range(5):
+                assert ops.analyze(1, 0.01) == 0
+            results.append(ops.nodeDisp(5, 1))
+        assert results[1] == pytest.approx(results[0], rel=1e-10)
+    finally:
+        ops.wipe()

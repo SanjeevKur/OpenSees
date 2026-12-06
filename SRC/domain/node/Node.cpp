@@ -1285,8 +1285,6 @@ Node::setMass(const Matrix &newMass)
 	return -1;
     }
 
-    this->matrixDataChanged();
-
     // create a matrix if no mass yet set
     if (mass == 0) {
 	mass = new Matrix(newMass);
@@ -1294,11 +1292,20 @@ Node::setMass(const Matrix &newMass)
 	    opserr << "FATAL Node::setMass - ran out of memory\n";
 	    return -1;
 	}
+	this->matrixDataChanged();
 	return 0;
     }
 
+    // a mass equal to the one already set leaves the system matrices unchanged
+    bool changed = false;
+    for (int i = 0; i < numberDOF && !changed; i++)
+      for (int j = 0; j < numberDOF && !changed; j++)
+	changed = ((*mass)(i,j) != newMass(i,j));
+
     // assign if mass has already been created
     (*mass) = newMass;
+    if (changed)
+      this->matrixDataChanged();
     
     return 0;
 }
