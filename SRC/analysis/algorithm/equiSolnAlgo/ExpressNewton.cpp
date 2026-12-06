@@ -131,12 +131,15 @@ ExpressNewton::solveCurrentStep(void)
 	return -5;
     }
 
+	if (factorOnce == 2 && this->factorizationIsStale())
+		factorOnce = 1;
 	if (factorOnce != 2) {
 		if (theIntegrator->formTangent(HALL_TANGENT, kMultiplier1, kMultiplier2) < 0) {
 		  opserr << "WARNING ExpressNewton::solveCurrentStep() -";
 		  opserr << "the Integrator failed in formTangent()\n";
 		  return -1;
 		}
+		this->factorizationFormed();
 		if (factorOnce == 1)
 			factorOnce = 2;
     }

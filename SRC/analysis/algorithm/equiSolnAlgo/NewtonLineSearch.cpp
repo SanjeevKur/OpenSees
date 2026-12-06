@@ -221,6 +221,8 @@ NewtonLineSearch::solveCurrentStep(void)
 	const Vector &Resid0 = theSOE->getB() ;
 	
 	//form the tangent
+	if (factorOnce == 2 && this->factorizationIsStale())
+	    factorOnce = 1;
 	if (factorOnce != 2) {
 	    SOLUTION_ALGORITHM_tangentFlag = CURRENT_TANGENT;
 	    if (theIntegrator->formTangent(CURRENT_TANGENT) < 0) {
@@ -228,6 +230,7 @@ NewtonLineSearch::solveCurrentStep(void)
 		opserr << "the Integrator failed in formTangent()\n";
 		return -1;
 	    }
+	    this->factorizationFormed();
 	    if (factorOnce == 1)
 		factorOnce = 2;
 	}

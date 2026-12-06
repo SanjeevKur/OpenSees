@@ -210,6 +210,7 @@ DirectIntegrationAnalysis::analyzeStep(double dT)
     }	
   }
   
+  theIntegrator->setStepSize(dT);
   if (theIntegrator->newStep(dT) < 0) {
     opserr << "DirectIntegrationAnalysis::analyze() - the Integrator failed";
     opserr << " at time " << the_Domain->getCurrentTime() << endln;

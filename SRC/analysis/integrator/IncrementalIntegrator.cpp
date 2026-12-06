@@ -46,9 +46,33 @@ IncrementalIntegrator::IncrementalIntegrator(int clasTag)
  statusFlag(CURRENT_TANGENT), theEigenSOE(0), 
  eigenVectors(0), eigenValues(0), dampingForces(0),isDiagonal(false),diagMass(0),
  mV(0),tmpV1(0),tmpV2(0),
- theSOE(0), theAnalysisModel(0), theTest(0)
+ theSOE(0), theAnalysisModel(0), theTest(0),
+ tangentRevision(0), lastStepSize(0.0)
 {
-  
+
+}
+
+int
+IncrementalIntegrator::getTangentRevision(void) const
+{
+  return tangentRevision;
+}
+
+void
+IncrementalIntegrator::setStepSize(double deltaT)
+{
+  // a transient integrator's coefficients depend on the step size, so a new size
+  // makes any matrix factored for the previous one stale
+  if (deltaT != lastStepSize) {
+    lastStepSize = deltaT;
+    this->tangentCoefficientsChanged();
+  }
+}
+
+void
+IncrementalIntegrator::tangentCoefficientsChanged(void)
+{
+  tangentRevision++;
 }
 
 IncrementalIntegrator::~IncrementalIntegrator()

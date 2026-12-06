@@ -191,6 +191,7 @@ TransientDomainDecompositionAnalysis::analyze(double dT)
   }
 
   // opserr << "TransientDomainDecomp - integrator newStep\n";
+  theIntegrator->setStepSize(dT);
   result = theIntegrator->newStep(dT);
 
   // barrierCheck in PartitionedDomain

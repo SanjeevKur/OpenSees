@@ -198,6 +198,8 @@ NewtonRaphson::solveCurrentStep(void)
 	}
       }	else {
 
+	if (factorOnce == 2 && this->factorizationIsStale())
+	  factorOnce = 1;
 	if (factorOnce != 2) {
 	  SOLUTION_ALGORITHM_tangentFlag = tangent;
 	  if (theIntegrator->formTangent(tangent, iFactor, cFactor) < 0){
@@ -205,6 +207,7 @@ NewtonRaphson::solveCurrentStep(void)
 	    opserr << "the Integrator failed in formTangent()\n";
 	    return -1;
 	  }
+	  this->factorizationFormed();
 	  if (factorOnce == 1)
 	    factorOnce = 2;
 	}

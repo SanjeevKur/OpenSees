@@ -47,9 +47,22 @@
 
 EquiSolnAlgo::EquiSolnAlgo(int clasTag)
 :SolutionAlgorithm(clasTag),
- theModel(0), theIntegrator(0), theSysOfEqn(0), theTest(0)
+ theModel(0), theIntegrator(0), theSysOfEqn(0), theTest(0), factoredRevision(-1)
 {
 
+}
+
+void
+EquiSolnAlgo::factorizationFormed(void)
+{
+  if (theIntegrator != 0)
+    factoredRevision = theIntegrator->getTangentRevision();
+}
+
+bool
+EquiSolnAlgo::factorizationIsStale(void) const
+{
+  return theIntegrator != 0 && theIntegrator->getTangentRevision() != factoredRevision;
 }
 
 EquiSolnAlgo::~EquiSolnAlgo()

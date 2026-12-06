@@ -146,12 +146,15 @@ ModifiedNewton::solveCurrentStep(void)
     }	
 
     SOLUTION_ALGORITHM_tangentFlag = tangent;
+    if (factorOnce == 2 && this->factorizationIsStale())
+      factorOnce = 1;
     if (factorOnce!=2) {
       if (theIncIntegratorr->formTangent(tangent, iFactor, cFactor) < 0){
         opserr << "WARNING ModifiedNewton::solveCurrentStep() -";
         opserr << "the Integrator failed in formTangent()\n";
         return -1;
-      }	
+      }
+      this->factorizationFormed();
       if (factorOnce==1) {
         factorOnce =2;
       }

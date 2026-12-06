@@ -1,0 +1,85 @@
+"""A factored-once matrix must follow the integrator's coefficients.
+
+The effective tangent of a transient step is c1 K + c2 C + c3 M, whose coefficients depend on dt and, for
+TRBDF2, alternate from one step to the next. An algorithm with -factorOnce (or -initial, which implies it) keeps
+its factorization across steps, so it must form it again when those coefficients change; otherwise a step is
+solved with another step's matrix (Newton fails to converge, Linear returns a wrong answer with no error).
+"""
+import pytest
+
+try:
+    import opensees as ops
+except ModuleNotFoundError:
+    import openseespy.opensees as ops
+
+
+def _oscillator(algorithm, integrator=("Newmark", 0.5, 0.25)):
+    """A linear spring (k = 400) with a unit mass under a unit step load."""
+    ops.wipe()
+    ops.model("basic", "-ndm", 1, "-ndf", 1)
+    ops.node(1, 0.0)
+    ops.node(2, 0.0, "-mass", 1.0)
+    ops.fix(1, 1)
+    ops.uniaxialMaterial("Elastic", 1, 400.0)
+    ops.element("zeroLength", 1, 1, 2, "-mat", 1, "-dir", 1)
+    ops.timeSeries("Linear", 1)
+    ops.pattern("Plain", 1, 1)
+    ops.load(2, 1.0)
+    ops.constraints("Plain")
+    ops.numberer("Plain")
+    ops.system("FullGeneral")
+    ops.test("NormDispIncr", 1.0e-12, 50)
+    ops.algorithm(*algorithm)
+    ops.integrator(*integrator)
+    ops.analysis("Transient")
+
+
+def _halved_step(algorithm):
+    """(return code, iterations, displacement) of a step at dt = 0.005 after one at dt = 0.01."""
+    _oscillator(algorithm)
+    assert ops.analyze(1, 0.01) == 0
+    rc = ops.analyze(1, 0.005)
+    return rc, ops.testIter(), ops.nodeDisp(2, 1)
+
+
+FACTOR_ONCE = [("Linear", "-factorOnce"), ("Newton", "-initial"), ("Newton", "-factorOnce"),
+               ("ModifiedNewton", "-factorOnce"), ("NewtonLineSearch", "-factorOnce"),
+               ("KrylovNewton", "-iterate", "noTangent", "-factorOnce")]
+
+
+@pytest.mark.parametrize("algorithm", FACTOR_ONCE, ids=lambda a: " ".join(a))
+def test_a_new_dt_forms_the_matrix_again(algorithm):
+    try:
+        exact = _halved_step(("Newton",))[2]
+        rc, iterations, displacement = _halved_step(algorithm)
+        assert rc == 0
+        assert displacement == pytest.approx(exact, rel=1e-10)
+        if algorithm[0] != "Linear":
+            assert iterations <= 2, "a linear problem converges at once with the right matrix"
+    finally:
+        ops.wipe()
+
+
+@pytest.mark.parametrize("algorithm", [("Linear", "-factorOnce"), ("Newton", "-initial")],
+                         ids=lambda a: " ".join(a))
+def test_trbdf2_sub_steps_form_the_matrix_again(algorithm):
+    """TRBDF2 alternates its coefficients at a constant dt."""
+    try:
+        results = []
+        for words in (("Newton",), algorithm):
+            _oscillator(words, integrator=("TRBDF2",))
+            assert ops.analyze(20, 0.01) == 0
+            results.append(ops.nodeDisp(2, 1))
+        assert results[1] == pytest.approx(results[0], rel=1e-10)
+    finally:
+        ops.wipe()
+
+
+def test_a_constant_dt_keeps_one_factorization():
+    """The matrix is still factored once while nothing changes."""
+    try:
+        _oscillator(("Newton", "-factorOnce"))
+        assert ops.analyze(10, 0.01) == 0
+        assert ops.testIter() <= 2
+    finally:
+        ops.wipe()
