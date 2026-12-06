@@ -68,8 +68,15 @@ def test_trbdf2_sub_steps_form_the_matrix_again(algorithm):
         results = []
         for words in (("Newton",), algorithm):
             _oscillator(words, integrator=("TRBDF2",))
-            assert ops.analyze(20, 0.01) == 0
+            iterations = []
+            for _ in range(20):
+                assert ops.analyze(1, 0.01) == 0
+                iterations.append(ops.testIter())
             results.append(ops.nodeDisp(2, 1))
+            if words[0] == "Newton":
+                # a linear problem converges at once with the right matrix; a kept trapezoidal
+                # matrix on a backward-difference sub-step converges only slowly
+                assert max(iterations) <= 2, iterations
         assert results[1] == pytest.approx(results[0], rel=1e-10)
     finally:
         ops.wipe()
