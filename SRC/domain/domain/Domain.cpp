@@ -3967,10 +3967,11 @@ int Domain::activateElements(const ID& elementList)
     {
         int eleTag = elementList(i);
         theElement = this->getElement(eleTag);
-        if (theElement != 0 && !theElement->isActive())
+        if (theElement != 0)
         {
             theElement->activate();
-            // an activated element adds its matrices again
+            // an activated element adds its matrices again, and onActivate()
+            // may re-initialise it, so its matrices may have changed
             this->matrixDataChanged();
         }
     }
@@ -3987,7 +3988,7 @@ int Domain::deactivateElements(const ID& elementList)
     {
         int eleTag = elementList(i);
         theElement = this->getElement(eleTag);
-        if (theElement != 0 && theElement->isActive())
+        if (theElement != 0)
         {
             theElement->deactivate();
             // a deactivated element no longer adds its matrices

@@ -149,6 +149,16 @@ Linear::setConvergenceTest(ConvergenceTest *theNewTest)
 }
 
 int
+Linear::domainChanged(void)
+{
+  // the analysis has resized the system of equations (e.g. after a new
+  // numberer or eigen SOE), which cleared the matrix: form it again
+  if (factorOnce == 2)
+    factorOnce = 1;
+  return 0;
+}
+
+int
 Linear::sendSelf(int cTag, Channel &theChannel)
 {
   static ID iData(2);
