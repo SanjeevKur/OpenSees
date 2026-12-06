@@ -44,12 +44,25 @@
 #include <IncrementalIntegrator.h>
 #include <LinearSOE.h>
 #include <ConvergenceTest.h>
+#include <Domain.h>
 
 EquiSolnAlgo::EquiSolnAlgo(int clasTag)
 :SolutionAlgorithm(clasTag),
- theModel(0), theIntegrator(0), theSysOfEqn(0), theTest(0), factoredRevision(-1)
+ theModel(0), theIntegrator(0), theSysOfEqn(0), theTest(0),
+ factoredRevision(-1), factoredDataStamp(-1)
 {
 
+}
+
+// A kept factorization belongs to the integrator's coefficients (its tangent revision) and
+// to the data entering the system matrices (the domain's matrix-data stamp); a change to the
+// model's structure resets it through domainChanged(), and a new integrator or system of
+// equations through setLinks().
+static int
+matrixDataStampOf(AnalysisModel *theModel)
+{
+  Domain *theDomain = (theModel != 0) ? theModel->getDomainPtr() : 0;
+  return (theDomain != 0) ? theDomain->getMatrixDataStamp() : 0;
 }
 
 void
@@ -57,12 +70,16 @@ EquiSolnAlgo::factorizationFormed(void)
 {
   if (theIntegrator != 0)
     factoredRevision = theIntegrator->getTangentRevision();
+  factoredDataStamp = matrixDataStampOf(theModel);
 }
 
 bool
 EquiSolnAlgo::factorizationIsStale(void) const
 {
-  return theIntegrator != 0 && theIntegrator->getTangentRevision() != factoredRevision;
+  if (theIntegrator == 0)
+    return false;
+  return theIntegrator->getTangentRevision() != factoredRevision
+    || matrixDataStampOf(theModel) != factoredDataStamp;
 }
 
 EquiSolnAlgo::~EquiSolnAlgo()
@@ -84,6 +101,7 @@ EquiSolnAlgo::setLinks(AnalysisModel &theNewModel,
     // a new integrator or system of equations: nothing factored before belongs to them
     // (a new integrator's tangent revision starts again, so it could otherwise match)
     factoredRevision = -1;
+    factoredDataStamp = -1;
 
     this->setConvergenceTest(theConvergenceTest);
 }

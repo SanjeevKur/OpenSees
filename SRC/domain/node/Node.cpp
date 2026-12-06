@@ -1219,8 +1219,19 @@ Node::getMass(void)
 
 int 
 Node::setRayleighDampingFactor(double alpham) {
+  if (alphaM != alpham)
+    this->matrixDataChanged();
   alphaM = alpham;
   return 0;
+}
+
+void
+Node::matrixDataChanged(void)
+{
+  // the node's mass, damping and coordinates enter the system matrices
+  Domain *theDomain = this->getDomain();
+  if (theDomain != 0)
+    theDomain->matrixDataChanged();
 }
 
 
@@ -1272,7 +1283,9 @@ Node::setMass(const Matrix &newMass)
     if (newMass.noRows() != numberDOF || newMass.noCols() != numberDOF) {
 	opserr << "Node::setMass - incompatible matrices\n";
 	return -1;
-    }	
+    }
+
+    this->matrixDataChanged();
 
     // create a matrix if no mass yet set
     if (mass == 0) {
@@ -2247,7 +2260,9 @@ Node::setCrds(double Crd1)
   if (Crd != 0 && Crd->Size() >= 1)
     (*Crd)(0) = Crd1;
 
-  // Need to "setDomain" to make the change take effect. 
+  this->matrixDataChanged();
+
+  // Need to "setDomain" to make the change take effect.
   Domain *theDomain = this->getDomain();
   ElementIter &theElements = theDomain->getElements();
   Element *theElement;
@@ -2263,7 +2278,9 @@ Node::setCrds(double Crd1, double Crd2)
     (*Crd)(0) = Crd1;
     (*Crd)(1) = Crd2;
 
-    // Need to "setDomain" to make the change take effect. 
+    this->matrixDataChanged();
+
+    // Need to "setDomain" to make the change take effect.
     Domain *theDomain = this->getDomain();
     ElementIter &theElements = theDomain->getElements();
     Element *theElement;
@@ -2281,7 +2298,9 @@ Node::setCrds(double Crd1, double Crd2, double Crd3)
     (*Crd)(1) = Crd2;
     (*Crd)(2) = Crd3;
 
-    // Need to "setDomain" to make the change take effect. 
+    this->matrixDataChanged();
+
+    // Need to "setDomain" to make the change take effect.
     Domain *theDomain = this->getDomain();
     ElementIter &theElements = theDomain->getElements();
     Element *theElement;
@@ -2296,6 +2315,8 @@ Node::setCrds(const Vector &newCrds)
 {
   if (Crd != 0 && Crd->Size() == newCrds.Size()) {
     (*Crd) = newCrds;
+
+    this->matrixDataChanged();
 
 	return;
 

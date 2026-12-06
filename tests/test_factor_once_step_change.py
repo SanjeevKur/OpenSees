@@ -90,6 +90,26 @@ def test_a_new_integrator_forms_the_matrix_again():
         ops.wipe()
 
 
+@pytest.mark.parametrize("change", ["mass", "rayleigh"])
+def test_a_change_of_matrix_data_forms_the_matrix_again(change):
+    """A nodal mass or the Rayleigh factors set between steps change the matrix without a
+    domain change."""
+    try:
+        results = []
+        for words in (("Linear",), ("Linear", "-factorOnce")):
+            _oscillator(words)
+            assert ops.analyze(1, 0.01) == 0
+            if change == "mass":
+                ops.mass(2, 2.0)
+            else:
+                ops.rayleigh(2.0, 0.0, 0.0, 0.0)
+            assert ops.analyze(5, 0.01) == 0
+            results.append(ops.nodeDisp(2, 1))
+        assert results[1] == pytest.approx(results[0], rel=1e-10)
+    finally:
+        ops.wipe()
+
+
 def test_a_constant_dt_keeps_one_factorization():
     """The matrix is still factored once while nothing changes."""
     try:

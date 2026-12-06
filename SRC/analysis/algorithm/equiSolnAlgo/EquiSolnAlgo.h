@@ -86,8 +86,10 @@ class EquiSolnAlgo: public SolutionAlgorithm
     ConvergenceTest *theTest;
 
     // for an algorithm that factors its matrix once (-factorOnce, -initial): record that the
-    // matrix was formed and factored now, and ask whether the integrator's coefficients have
-    // changed since (a new dt, a scheme's next sub-step), which makes that factorization stale
+    // matrix was formed and factored now, and ask whether anything entering it has changed
+    // since: the integrator's coefficients (a new dt, a scheme's next sub-step) or the
+    // domain's matrix data (mass, damping, coordinates, parameters, element activation),
+    // which makes that factorization stale
     void factorizationFormed(void);
     bool factorizationIsStale(void) const;
 
@@ -96,6 +98,7 @@ class EquiSolnAlgo: public SolutionAlgorithm
     IncrementalIntegrator *theIntegrator;
     LinearSOE 		  *theSysOfEqn;
     int factoredRevision;
+    int factoredDataStamp;
 };
 
 #endif

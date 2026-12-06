@@ -115,6 +115,14 @@ Element::addInertiaLoadToUnbalance(const Vector &accel)
 int
 Element::setRayleighDampingFactors(double alpham, double betak, double betak0, double betakc)
 {
+  // the damping factors enter the system matrices; this method is also called with the
+  // same factors to allocate storage, which changes nothing
+  if (alphaM != alpham || betaK != betak || betaK0 != betak0 || betaKc != betakc) {
+    Domain *theDomain = this->getDomain();
+    if (theDomain != 0)
+      theDomain->matrixDataChanged();
+  }
+
   alphaM = alpham;
   betaK  = betak;
   betaK0 = betak0;
