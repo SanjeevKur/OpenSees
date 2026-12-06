@@ -73,6 +73,14 @@ EquiSolnAlgo::factorizationFormed(void)
   factoredDataStamp = matrixDataStampOf(theModel);
 }
 
+void
+EquiSolnAlgo::factorizationLost(void)
+{
+  // the sentinel setLinks() uses: no factorization is current
+  factoredRevision = -1;
+  factoredDataStamp = -1;
+}
+
 bool
 EquiSolnAlgo::factorizationIsStale(void) const
 {

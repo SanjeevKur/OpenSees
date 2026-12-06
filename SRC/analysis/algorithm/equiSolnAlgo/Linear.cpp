@@ -126,6 +126,7 @@ Linear::solveCurrentStep(void)
     }
 
     if (theSOE->solve() < 0) {
+	this->factorizationLost();
 	opserr << "WARNING Linear::solveCurrentStep() -";
 	opserr << "the LinearSOE failed in solve()\n";	
 	return -3;

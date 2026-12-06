@@ -237,6 +237,7 @@ NewtonLineSearch::solveCurrentStep(void)
 	
 	//solve 
 	if (theSOE->solve() < 0) {
+	    this->factorizationLost();
 	    opserr << "WARNING NewtonLineSearch::solveCurrentStep() -";
 	    opserr << "the LinearSysOfEqn failed in solve()\n";	
 	    return -3;
@@ -283,6 +284,8 @@ NewtonLineSearch::solveCurrentStep(void)
     } while (result == -1);
 
     if (result == -2) {
+      // a kept matrix (-factorOnce) did not converge: form it again on the next attempt
+      this->factorizationLost();
       opserr << "NewtonLineSearch::solveCurrentStep() -";
       opserr << "the ConvergenceTest object failed in test()\n";
       return -3;

@@ -92,6 +92,10 @@ class EquiSolnAlgo: public SolutionAlgorithm
     // which makes that factorization stale
     void factorizationFormed(void);
     bool factorizationIsStale(void) const;
+    // after a failed solve or a failed step: the system may no longer hold a valid
+    // factorization (a failed in-place factorization overwrites the matrix), and a
+    // kept one did not lead to convergence, so the next solve forms the matrix again
+    void factorizationLost(void);
 
   private:
     AnalysisModel 	  *theModel;
