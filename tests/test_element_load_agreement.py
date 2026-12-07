@@ -154,7 +154,13 @@ def run_tcl_cases(exe, cls, loads, fire=False):
     lines = (run.stdout + "\n" + run.stderr).splitlines()
     results, current, messages = {}, None, []
     for line in run.stderr.splitlines():
-        if line.startswith(TCL_CASE_MARK):
+        # a mark can follow a message on the same line (eleLoad's message about a
+        # load it could not add ends without a newline)
+        if TCL_CASE_MARK in line:
+            before, line = line.split(TCL_CASE_MARK, 1)
+            if before.strip() and current is not None:
+                messages.append(before)
+            line = TCL_CASE_MARK + line
             parts = line.split()
             if parts[1] == "all-done":
                 break
@@ -218,6 +224,14 @@ def _python_cases():
             for load in models.PY_LOADS if models.load_fits(load, models.MODELS[cls])]
 
 
+def names_the_element(cls, message):
+    """The refusal names the model's element by tag and class tag ("(element 1,
+    class tag 3)"): by class name too where the class has getClassType, but
+    several print UnknownMovableObject or their base class's name."""
+    model = models.MODELS[cls]
+    return "(element %d, class tag %d)" % (model.ele, models.CLASS_TAGS[cls]) in message
+
+
 @pytest.fixture(autouse=True)
 def clean_domain():
     ops.wipe()
@@ -245,7 +259,7 @@ def test_python_eleload_agrees_with_analyze(cls, load):
         # what eleLoad accepts the analysis must apply
         assert detail[0] == 0, "%s accepted %s but analyze returned %s:\n%s" % (cls, load, detail[0], detail[1])
     if outcome == "refused":
-        assert cls in detail, detail
+        assert names_the_element(cls, detail), detail
     assert verdict(outcome, detail) == _expected()["python"][cls][load], (outcome, detail)
 
 
@@ -264,8 +278,8 @@ def test_tcl_eleload_agrees_with_analyze(cls, pattern):
     for load, (outcome, detail) in results.items():
         if outcome == "accepted" and detail[0] != 0:
             wrong[load] = ("accepted but analyze returned %s" % detail[0], detail[1])
-        elif outcome == "refused" and cls not in detail:
-            wrong[load] = ("refusal does not name the class", detail)
+        elif outcome == "refused" and not names_the_element(cls, detail):
+            wrong[load] = ("refusal does not name the element", detail)
         elif verdict(outcome, detail) != expected[load]:
             wrong[load] = ("%s, recorded %s" % (verdict(outcome, detail), expected[load]), detail)
     assert not wrong, wrong
