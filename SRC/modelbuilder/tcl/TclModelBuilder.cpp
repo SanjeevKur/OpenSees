@@ -1973,50 +1973,65 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
   int eleCount = 0;
   while (doneEle == 0 && count < argc) {
     if (strcmp(argv[count],"-ele") == 0) {
+      // the element tags are the integers that follow -ele
       count ++;
-      int eleStart = count;
-      int eleEnd = 0;
+      int numTags = 0;
       int eleID;
-      while (count < argc && eleEnd == 0) {
-	if (Tcl_GetInt(interp, argv[count], &eleID) != TCL_OK)
-	  eleEnd = count;
-	else
-	  count++;
+      while (count < argc && Tcl_GetInt(interp, argv[count], &eleID) == TCL_OK) {
+	theEleTags[eleCount++] = eleID;
+	numTags++;
+	count++;
       }
-      if (eleStart != eleEnd) {
-	for (int i=eleStart; i<eleEnd; i++) {
-	  Tcl_GetInt(interp, argv[i], &eleID);
-	  theEleTags[eleCount++] = eleID;
-	}
+      if (numTags == 0) {
+	opserr << "WARNING eleLoad -ele: no element tag given\n";
+	return TCL_ERROR;
       }
     }
     else if (strcmp(argv[count],"-range") == 0) {
       count ++;
       int eleStart, eleEnd;
-      if (Tcl_GetInt(interp, argv[count], &eleStart) != TCL_OK) {
-	opserr << "WARNING eleLoad -range invalid eleStart " << argv[count] << "\n";
+      if (count >= argc || Tcl_GetInt(interp, argv[count], &eleStart) != TCL_OK) {
+	opserr << "WARNING eleLoad -range invalid eleStart " << (count < argc ? argv[count] : "(none)") << "\n";
 	return TCL_ERROR;
       }
       count++;
-      if (Tcl_GetInt(interp, argv[count], &eleEnd) != TCL_OK) {
-	opserr << "WARNING eleLoad -range invalid eleEnd " << argv[count] << "\n";	
+      if (count >= argc || Tcl_GetInt(interp, argv[count], &eleEnd) != TCL_OK) {
+	opserr << "WARNING eleLoad -range invalid eleEnd " << (count < argc ? argv[count] : "(none)") << "\n";
 	return TCL_ERROR;
       }
       count++;
+      if (eleEnd < eleStart) {
+	opserr << "WARNING eleLoad -range " << eleStart << " " << eleEnd
+	       << " is empty (eleStart > eleEnd)\n";
+	return TCL_ERROR;
+      }
       for (int i=eleStart; i<=eleEnd; i++)
-	theEleTags[eleCount++] = i;	
+	theEleTags[eleCount++] = i;
     } else
       doneEle = 1;
   }
 
+  // a load that applies to no element is a mistake (a missing tag, a reversed range)
+  if (eleCount == 0) {
+    opserr << "WARNING eleLoad: no element given (-ele tags or -range eleStart eleEnd)\n";
+    return TCL_ERROR;
+  }
 
   // we then create the load
+  if (count >= argc) {
+    opserr << "WARNING eleLoad - expecting -type option\n";
+    return TCL_ERROR;
+  }
   if (strcmp(argv[count],"-type") != 0) {
     opserr << "WARNING eleLoad - expecting -type option but got "
 	 << argv[count] << endln;
     return TCL_ERROR;
-  } 
+  }
   count++;
+  if (count >= argc) {
+    opserr << "WARNING eleLoad - no load type given after -type\n";
+    return TCL_ERROR;
+  }
   if (strcmp(argv[count],"-beamUniform") == 0 ||
       strcmp(argv[count],"beamUniform") == 0){
     count++;

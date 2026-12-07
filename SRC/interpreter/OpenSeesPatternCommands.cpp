@@ -249,6 +249,7 @@ int OPS_ElementalLoad()
     ID theEleTags(0,16);
     if (locEle > 0) {
 	OPS_ResetCurrentInputArg(locEle+1);
+	int numTags = 0;
 	while(OPS_GetNumRemainingInputArgs() > 0) {
 	    int tag;
 	    int numdata = 1;
@@ -256,21 +257,39 @@ int OPS_ElementalLoad()
 		break;
 	    }
 	    theEleTags.insert(tag);
+	    numTags++;
+	}
+	if (numTags == 0) {
+	    opserr << "WARNING eleLoad -ele: no element tag given\n";
+	    return -1;
 	}
     }
     if (locRange > 0) {
 	OPS_ResetCurrentInputArg(locRange+1);
-	if (OPS_GetNumRemainingInputArgs() > 1) {
-	    int tags[2];
-	    int numdata = 2;
-	    if (OPS_GetIntInput(&numdata, tags) < 0) {
-		opserr<<"WARNING failed to read tag range\n";
-		return -1;
-	    }
-	    for (int tag=tags[0]; tag<=tags[1]; tag++) {
-		theEleTags.insert(tag);
-	    }
+	if (OPS_GetNumRemainingInputArgs() < 2) {
+	    opserr << "WARNING eleLoad -range needs eleStart and eleEnd\n";
+	    return -1;
 	}
+	int tags[2];
+	int numdata = 2;
+	if (OPS_GetIntInput(&numdata, tags) < 0) {
+	    opserr<<"WARNING failed to read tag range\n";
+	    return -1;
+	}
+	if (tags[1] < tags[0]) {
+	    opserr << "WARNING eleLoad -range " << tags[0] << " " << tags[1]
+		   << " is empty (eleStart > eleEnd)\n";
+	    return -1;
+	}
+	for (int tag=tags[0]; tag<=tags[1]; tag++) {
+	    theEleTags.insert(tag);
+	}
+    }
+
+    // a load that applies to no element is a mistake (a missing tag, a reversed range)
+    if (theEleTags.Size() == 0) {
+	opserr << "WARNING eleLoad: no element given (-ele tags or -range eleStart eleEnd)\n";
+	return -1;
     }
 
     // we then create the load
