@@ -93,6 +93,14 @@ class Subdomain: public Element, public Domain
     virtual int update(void);
     virtual int update(double newTime, double dT);
 
+    // applyLoad in two phases, so that PartitionedDomain can start every
+    // subdomain before it waits for any: startApplyLoad begins applying the
+    // loads and finishApplyLoad returns the result (0, or negative if a load
+    // could not be applied). A subdomain in this process does all the work in
+    // startApplyLoad; a ShadowSubdomain sends in one and receives in the other.
+    virtual int startApplyLoad(double pseudoTime) {return this->applyLoad(pseudoTime);};
+    virtual int finishApplyLoad(void) {return 0;};
+
 //#ifdef _PARALLEL_PROCESSING
     virtual  int barrierCheckIN(void) {return 0;};
     virtual  int barrierCheckOUT(int) {return 0;};
