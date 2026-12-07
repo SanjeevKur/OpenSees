@@ -169,7 +169,6 @@ StaticDomainDecompositionAnalysis::analyze(double dT)
 
   int stamp = the_Domain->hasDomainChanged();
   if (stamp != domainStamp) {
-    domainStamp = stamp;
     result = this->domainChanged();
     if (result < 0) {
       opserr << "StaticDomainDecompositionAnalysis::analyze() - domainChanged failed";
@@ -254,7 +253,6 @@ StaticDomainDecompositionAnalysis::eigen(int numMode, bool generalized, bool fin
 
   int stamp = the_Domain->hasDomainChanged();
   if (stamp != domainStamp) {
-    domainStamp = stamp;
     result = this->domainChanged();
     if (result < 0) {
       opserr << "StaticDomainDecompositionAnalysis::eigen() - domainChanged failed";
@@ -349,7 +347,6 @@ StaticDomainDecompositionAnalysis::initialize(void)
     // check if domain has undergone change
     int stamp = the_Domain->hasDomainChanged();
     if (stamp != domainStamp) {
-      domainStamp = stamp;	
       if (this->domainChanged() < 0) {
 	opserr << "DirectIntegrationAnalysis::initialize() - domainChanged() failed\n";
 	return -1;
@@ -369,7 +366,12 @@ StaticDomainDecompositionAnalysis::domainChanged(void)
 {
   Domain *the_Domain = this->getDomainPtr();
   int stamp = the_Domain->hasDomainChanged();
-  domainStamp = stamp;
+
+  // domainStamp names the domain state this analysis is set up for. It is
+  // recorded only when the set-up below succeeds, so that a failed set-up
+  // (an integrator that cannot apply the reference load, say) is redone by
+  // the next analyze() instead of being taken as done.
+  domainStamp = 0;
 
   int result = 0;
   
@@ -446,8 +448,9 @@ StaticDomainDecompositionAnalysis::domainChanged(void)
   }	        
 
   // if get here successful
+  domainStamp = stamp;
   return 0;
-}    
+}
 
 
 int  
