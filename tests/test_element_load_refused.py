@@ -127,6 +127,12 @@ def build(case):
         raise ValueError(case)
 
 
+def add_tip_load_pattern():
+    """A second pattern with a supported tip load (2-D models)."""
+    ops.pattern("Plain", 2, 1)
+    ops.load(2, 0.0, P, 0.0)
+
+
 def static_analysis(integrator=("LoadControl", 1.0)):
     ops.system("BandGen")
     ops.numberer("Plain")
@@ -177,8 +183,12 @@ def test_reactions_and_reset_report_the_refused_load(case):
 ])
 def test_static_integrators_stop_on_the_refused_load(integrator):
     # LoadControl fails in newStep; the others fail first in domainChanged,
-    # which forms their reference load by applying the loads at lambda + 1
+    # which forms their reference load by applying the loads at lambda + 1.
+    # A supported nodal load sits beside the refused one, so that the reference
+    # load is not zero: without it these integrators stopped even before this
+    # change ("zero reference load"), and the test could not tell the two apart.
     build("gradientInelastic2d_uniform")
+    add_tip_load_pattern()
     static_analysis(integrator)
     assert ops.analyze(1) < 0
     assert ops.getTime() == 0.0
@@ -196,6 +206,7 @@ def test_failed_domain_changed_is_redone_by_the_next_analyze():
         "import test_element_load_refused as t\n"
         "t.ops.wipe()\n"
         "t.build('gradientInelastic2d_uniform')\n"
+        "t.add_tip_load_pattern()\n"
         "t.static_analysis(('DisplacementControl', 2, 2, -0.001))\n"
         "print('RC', t.ops.analyze(1), t.ops.analyze(1), flush=True)\n"
     ) % str(pathlib.Path(__file__).resolve().parent)
