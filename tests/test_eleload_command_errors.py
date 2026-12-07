@@ -82,3 +82,39 @@ def test_command_that_creates_no_valid_load_raises(what, ndm, args):
 def test_valid_forms_are_still_accepted(what, ndm, args):
     model(ndm)
     ops.eleLoad("-ele", 1, "-type", *args)
+
+
+# The element list (the user's decision, 2026-12-07: a load that applies to no
+# element is an error). Element 2 exists for the ranges below.
+EMPTY_LISTS = [
+    ("-ele with no tag", ["-ele"]),
+    ("-range with start > end", ["-range", 2, 1]),
+    ("-range with one value", ["-range", 1]),
+    ("neither -ele nor -range", []),
+]
+
+NON_EMPTY_LISTS = [
+    ("-ele one tag", ["-ele", 1]),
+    ("-ele two tags", ["-ele", 1, 2]),
+    ("-range 1 2", ["-range", 1, 2]),
+    ("-range of one element", ["-range", 2, 2]),
+]
+
+
+def model_two_beams():
+    model(2)
+    ops.node(3, 8.0, 0.0)
+    ops.element("elasticBeamColumn", 2, 2, 3, 0.02, 200.0e6, 4.0e-4, 1)
+
+
+@pytest.mark.parametrize("what, elements", EMPTY_LISTS, ids=[c[0] for c in EMPTY_LISTS])
+def test_empty_element_list_raises(what, elements):
+    model_two_beams()
+    with pytest.raises(Exception):
+        ops.eleLoad(*elements, "-type", "-beamUniform", -10.0)
+
+
+@pytest.mark.parametrize("what, elements", NON_EMPTY_LISTS, ids=[c[0] for c in NON_EMPTY_LISTS])
+def test_element_lists_are_accepted(what, elements):
+    model_two_beams()
+    ops.eleLoad(*elements, "-type", "-beamUniform", -10.0)

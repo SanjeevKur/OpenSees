@@ -97,6 +97,22 @@ expect "-beamThermal 3-D -source, 3 values"          1 -ele 1 -type -beamThermal
 model1d
 expect "-beamThermal in a 1-D model"                 1 -ele 1 -type -beamThermal 100.0 -0.1 20.0 0.1
 
+# ---- the element list (the user's decision, 2026-12-07: a load that applies to
+# no element is an error); element 2 exists for the ranges
+model2d
+node 3 8.0 0.0
+element elasticBeamColumn 2 2 3 0.02 200.0e6 4.0e-4 1
+expect "-ele with no tag"                            1 -ele -type -beamUniform -10.0
+expect "-range with start > end"                     1 -range 2 1 -type -beamUniform -10.0
+expect "-range with one value"                       1 -range 1 -type -beamUniform -10.0
+expect "neither -ele nor -range"                     1 -type -beamUniform -10.0
+expect "tags and no -type (read past the end before)" 1 -ele 1 2
+expect "-type with no load type"                     1 -ele 1 -type
+expect "-ele one tag"                                0 -ele 1 -type -beamUniform -10.0
+expect "-ele two tags"                               0 -ele 1 2 -type -beamUniform -10.0
+expect "-range 1 2"                                  0 -range 1 2 -type -beamUniform -10.0
+expect "-range of one element"                       0 -range 2 2 -type -beamUniform -10.0
+
 wipe
 file delete $thermalFile
 if {$failures > 0} {
