@@ -434,7 +434,8 @@ BeamElementLoads::addSectionForces3d(int type, const Vector &data, double loadFa
           sp(ii) += shearSign*(-VyI + wy * (x - a) + 0.5 * (wyy - wy) * (x - a));
           break;
         case SECTION_RESPONSE_VZ:
-          sp(ii) -= shearSign*(-VzI + wz * (x - a) - 0.5 * (wzz - wz) * (x - a));
+          // VZ = dMY/dx = VzI - wz (x-a) - 0.5 (wzz-wz) (x-a)
+          sp(ii) -= shearSign*(-VzI + wz * (x - a) + 0.5 * (wzz - wz) * (x - a));
           break;
         default:
           break;
