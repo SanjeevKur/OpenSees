@@ -50,6 +50,19 @@ class ElementalLoad : public Load
     virtual const Vector &getData(int &type, double loadFactor) = 0;
     virtual const Vector &getSensitivityData(int gradIndex);
 
+    // the type getData reports (the LOAD_TAG an element dispatches on), without
+    // getData's side effects: the class tag, except where a subclass reports
+    // another type (the node-based thermal actions)
+    virtual int getLoadType(void) const;
+
+    // whether theEle applies this load: the one question asked when the load is
+    // defined (Domain::addElementalLoad) and before it is applied (applyLoad).
+    // loadFactorVector: the load's pattern applies it with a vector of load
+    // factors (LoadPattern::appliesLoadFactorVector), so applyLoad(const Vector &)
+    // is the path. The base load asks the list of the element's addLoad that
+    // path reaches (Element::canTakeLoad or Element::canTakeLoadFactors).
+    virtual bool isTakenBy(const Element &theEle, bool loadFactorVector) const;
+
     virtual int getElementTag(void);
 
   protected:

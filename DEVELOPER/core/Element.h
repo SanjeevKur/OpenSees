@@ -80,6 +80,16 @@ class Element : public DomainComponent
     virtual int addLoad(ElementalLoad *theLoad, double loadFactor);
     virtual int addLoad(ElementalLoad *theLoad, const Vector &loadFactors);
 
+    // the element load types (ElementalLoad::getLoadType) this element can
+    // apply: the one list asked when a load is defined (Domain::addElementalLoad)
+    // and before it is applied. The base element takes none.
+    // canTakeLoad is the list of addLoad(theLoad, loadFactor); canTakeLoadFactors
+    // the list of addLoad(theLoad, loadFactors), the form a pattern applying a
+    // vector of load factors uses (FireLoadPattern). ElementalLoad::isTakenBy
+    // chooses between them.
+    virtual bool canTakeLoad(int loadType) const;
+    virtual bool canTakeLoadFactors(int loadType) const;
+
     virtual int addInertiaLoadToUnbalance(const Vector &accel);
     virtual int setRayleighDampingFactors(double alphaM, double betaK, double betaK0, double betaKc);
 
