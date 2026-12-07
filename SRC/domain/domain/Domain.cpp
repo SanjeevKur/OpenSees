@@ -1015,7 +1015,32 @@ Domain::addElementalLoad(ElementalLoad *load, int pattern)
 
 	return false;
     }
+
     LoadPattern *theLoadPattern = (LoadPattern *)thePattern;
+
+    // the element must exist and be able to apply the load as its pattern
+    // applies it: checked here, where the load is defined, so that eleLoad fails
+    // at the line that caused it (the element is asked again before the load is
+    // applied)
+    Element *theEle = this->getElement(load->getElementTag());
+    if (theEle == 0) {
+      opserr << "WARNING Domain::addElementalLoad - load " << load->getTag()
+             << ": element " << load->getElementTag() << " does not exist\n";
+      return false;
+    }
+    bool loadFactorVector = theLoadPattern->appliesLoadFactorVector();
+    if (load->isTakenBy(*theEle, loadFactorVector) == false) {
+      opserr << "WARNING " << theEle->getClassType() << " (element " << theEle->getTag()
+             << ", class tag " << theEle->getClassTag() << ") cannot take the element load "
+             << load->getClassType() << " (load " << load->getTag()
+             << ", type " << load->getLoadType() << ")";
+      if (loadFactorVector)
+        opserr << " in load pattern " << pattern
+               << ", which applies each load with a vector of load factors (Fire)";
+      opserr << "\n";
+      return false;
+    }
+
     bool result = theLoadPattern->addElementalLoad(load);
     if (result == false) {
       opserr << "Domain::addElementalLoad() - no pattern with tag" << 
