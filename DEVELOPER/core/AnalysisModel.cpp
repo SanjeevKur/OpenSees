@@ -552,19 +552,20 @@ AnalysisModel::setEigenvector(int mode, const Vector &eigenvalue)
 	dofPtr->setEigenvector(mode, eigenvalue);	
 }	
 
-void 
+int
 AnalysisModel::applyLoadDomain(double pseudoTime)
 {
     // check to see there is a Domain linked to the Model
 
     if (myDomain == 0) {
 	opserr << "WARNING: AnalysisModel::applyLoadDomain. No Domain linked.\n";
-	return;
+	return -1;
     }
 
-    // invoke the method
-    myDomain->applyLoad(pseudoTime);
+    // invoke the method; a load that cannot be applied fails the step
+    int res = myDomain->applyLoad(pseudoTime);
     myHandler->applyLoad();
+    return res;
 }
 
 
@@ -600,8 +601,7 @@ AnalysisModel::updateDomain(double newTime, double dT)
 
     // invoke the method
 
-    int res = 0;
-    myDomain->applyLoad(newTime);
+    int res = myDomain->applyLoad(newTime);
     if (res == 0)
       res = myHandler->applyLoad();
     if (res == 0)

@@ -174,7 +174,9 @@ class Domain
     virtual  void setCommitTag(int newTag);    	
     virtual  void setCurrentTime(double newTime);    
     virtual  void setCommittedTime(double newTime);        
-    virtual  void applyLoad(double pseudoTime);
+    // applies every load pattern; returns 0, or a negative value if a load
+    // could not be applied
+    virtual  int applyLoad(double pseudoTime);
     virtual  void setLoadConstant(void);
     virtual void  unsetLoadConstant(void);
     virtual  int  initialize(void);    
