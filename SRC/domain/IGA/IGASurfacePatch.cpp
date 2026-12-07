@@ -1231,21 +1231,23 @@ int IGASurfacePatch::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
     // opserr << "IGASurfacePatch::addLoad - Element tag = " << this->getTag() << endln;
     Element* theElement = 0;
+    int result = 0;
     for (int ele = 0; ele < noElems; ++ele)
     {
         int tag = this->getTag() + 1 + ele;
         theElement = opsDomain->getElement(tag);
         if (theElement != 0)
         {
-            theElement->addLoad(theLoad, loadFactor);
+            // every child is loaded; a child that refuses the load makes the patch refuse it
+            if (theElement->addLoad(theLoad, loadFactor) < 0)
+                result = -1;
         } else
         {
             opserr << "IGASurfacePatch::addLoad - Element tag " << tag << " not found in main domain" << endln;
             return -1;
         }
-        /* code */
     }
-    return 0;
+    return result;
 }
 
 #define PARAM_ADVANCESTATE 1

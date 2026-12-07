@@ -429,11 +429,6 @@ BeamEndContact3D::zeroLoad(void)
 	return;
 }
 
-int
-BeamEndContact3D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	return 0;
-}
 
 int
 BeamEndContact3D::addInertiaLoadToUnbalance(const Vector &accel)

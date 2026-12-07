@@ -82,6 +82,7 @@ class Beam3dThermalAction : public ElementalLoad
 
 
   const Vector &getData(int &type, double loadFactor);
+  const char *getClassType(void) const {return "Beam3dThermalAction";}
   virtual void applyLoad(const Vector &loadFactors);
   virtual void applyLoad(double loadFactor);
   

@@ -2486,12 +2486,6 @@ void Inno3DPnPJoint::zeroLoad(void)
 }
 
 
-int Inno3DPnPJoint::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    // not applicable
-	// opserr << "addLoad: START/END" << endln;
-    return 0;
-}
 
 
 int Inno3DPnPJoint::addInertiaLoadToUnbalance(const Vector &accel)

@@ -50,6 +50,12 @@ class ElementalLoad;
 
 namespace BeamElementLoads {
 
+  // Whether the functions below apply load type type (the type getData
+  // returns): an element that keeps its loads to evaluate later asks this
+  // when a load is added, so that it can refuse one it could not apply.
+  bool supports2d(int type);
+  bool supports3d(int type);
+
   // 2d: Beam2dUniformLoad, BeamUniformMoment, Beam2dPartialUniformLoad, Beam2dPointLoad
   bool addBasicReactions2d(int type, const Vector &data, double loadFactor,
                            double L, double *p0);

@@ -1091,10 +1091,6 @@ void E_SFI::zeroLoad(void)
 }
 
 // N/A to this model - no element loads
-int E_SFI::addLoad(ElementalLoad* theLoad, double loadFactor)
-{
-	return 0;
-}
 
 // N/A to this model - no element loads
 int E_SFI::addInertiaLoadToUnbalance(const Vector& accel)

@@ -75,7 +75,6 @@ class ZeroLengthImpact3D : public Element
     const Matrix &getMass(void);
     
     void zeroLoad(void);
-    int addLoad(ElementalLoad *theLoad, double loadFactor);
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     // public method to obtain resisting force

@@ -123,7 +123,6 @@ class BeamColumnJoint3d : public Element
   
   // not required for this element formulation
   void zeroLoad(void);	
-  int addLoad(ElementalLoad *theLoad, double loadFactor);
   int addInertiaLoadToUnbalance(const Vector &accel);
   
   // get converged residual

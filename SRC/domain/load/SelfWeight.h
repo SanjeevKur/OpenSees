@@ -37,6 +37,7 @@ class SelfWeight : public ElementalLoad
     ~SelfWeight();
 
     const Vector &getData(int &type, double loadFactor);
+    const char *getClassType(void) const {return "SelfWeight";}
 
     int sendSelf(int commitTag, Channel &theChannel);  
     int recvSelf(int commitTag, Channel &theChannel,  FEM_ObjectBroker &theBroker);

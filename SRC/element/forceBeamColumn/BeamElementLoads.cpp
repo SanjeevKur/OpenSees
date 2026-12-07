@@ -37,6 +37,21 @@ numRows(const ID &code, const Vector &sp)
   return order;
 }
 
+// the load types the 2d and 3d functions below apply; keep with their branches
+bool
+BeamElementLoads::supports2d(int type)
+{
+  return type == LOAD_TAG_Beam2dUniformLoad || type == LOAD_TAG_BeamUniformMoment ||
+    type == LOAD_TAG_Beam2dPartialUniformLoad || type == LOAD_TAG_Beam2dPointLoad;
+}
+
+bool
+BeamElementLoads::supports3d(int type)
+{
+  return type == LOAD_TAG_Beam3dUniformLoad || type == LOAD_TAG_Beam3dPartialUniformLoad ||
+    type == LOAD_TAG_Beam3dPointLoad;
+}
+
 bool
 BeamElementLoads::addBasicReactions2d(int type, const Vector &data, double loadFactor,
                                       double L, double *p0)

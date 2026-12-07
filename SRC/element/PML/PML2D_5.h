@@ -66,7 +66,6 @@ public:
 	const Matrix& getMass(); 									                     // get mass matrix
 	const Matrix& getDamp(); 									                     // get damping matrix
 	void zeroLoad(); 											                     // set residual to 0
-	int addLoad(ElementalLoad* theLoad, double loadFactor); 		                 // add element loads
 	const Vector& getResistingForce(); 							                     // get residual
 	const Vector& getResistingForceIncInertia(); 				                     // get residual including damping forces
 	int sendSelf(int commitTag, Channel& theChannel); 			                     // send self

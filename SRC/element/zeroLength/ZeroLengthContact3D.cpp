@@ -392,12 +392,6 @@ ZeroLengthContact3D::zeroLoad(void)
   // does nothing now
 }
 
-int 
-ZeroLengthContact3D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  // meaningless to addLoad to a contact !
-  return 0;
-}
 
 int 
 ZeroLengthContact3D::addInertiaLoadToUnbalance(const Vector &accel)

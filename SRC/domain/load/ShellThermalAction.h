@@ -63,6 +63,7 @@ class ShellThermalAction : public ElementalLoad
   ~ShellThermalAction();
   
   const Vector &getData(int &type, double loadFactor);
+  const char *getClassType(void) const {return "ShellThermalAction";}
   virtual void applyLoad(const Vector &factors);
   virtual void applyLoad(double loadFactor);
   int sendSelf(int commitTag, Channel &theChannel);  

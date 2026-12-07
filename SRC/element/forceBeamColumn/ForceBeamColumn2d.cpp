@@ -1589,6 +1589,17 @@ ForceBeamColumn2d::zeroLoad(void)
 int
 ForceBeamColumn2d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
+  // the load is evaluated later (computeReactions, computeSectionForces): refuse
+  // now one that BeamElementLoads cannot apply
+  int type;
+  theLoad->getData(type, loadFactor);
+  if (!BeamElementLoads::supports2d(type)) {
+    opserr << "WARNING ForceBeamColumn2d (element " << this->getTag()
+           << ") cannot take the element load " << theLoad->getClassType()
+           << " (load " << theLoad->getTag() << ")\n";
+    return -1;
+  }
+
   if (numEleLoads == sizeEleLoads) {
 
     //

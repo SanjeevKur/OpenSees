@@ -550,6 +550,17 @@ ElasticForceBeamColumn2d::zeroLoad(void)
 int
 ElasticForceBeamColumn2d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
+    // the load is evaluated later (computeReactions, computeSectionForces), which
+    // apply these types only: refuse any other now
+    int type;
+    theLoad->getData(type, loadFactor);
+    if (type != LOAD_TAG_Beam2dUniformLoad && type != LOAD_TAG_Beam2dPointLoad) {
+      opserr << "WARNING ElasticForceBeamColumn2d (element " << this->getTag()
+             << ") cannot take the element load " << theLoad->getClassType()
+             << " (load " << theLoad->getTag() << ")\n";
+      return -1;
+    }
+
     if (numEleLoads == sizeEleLoads) {
 
         //

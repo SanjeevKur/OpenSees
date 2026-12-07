@@ -1631,14 +1631,6 @@ BeamContact3D::zeroLoad(void)
   return;
 }
 
-int
-BeamContact3D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-#ifdef DEBUG
-        opserr << "BeamContact3D::addLoad(ElementalLoad *theLoad, double loadFactor): " << MyTag << endln;
-#endif
-  return 0;
-}
 
 int
 BeamContact3D::addInertiaLoadToUnbalance(const Vector &accel)

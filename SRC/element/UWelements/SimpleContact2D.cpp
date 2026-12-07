@@ -564,15 +564,6 @@ SimpleContact2D::zeroLoad(void)
   return;
 }
 
-int 
-SimpleContact2D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-#ifdef DEBUG
-	opserr << "SimpleContact2D::addLoad(...): " << MyTag << endln;
-#endif
-
-  return 0;
-}
 
 int 
 SimpleContact2D::addInertiaLoadToUnbalance(const Vector &accel)

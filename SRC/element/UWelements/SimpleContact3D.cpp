@@ -923,14 +923,6 @@ SimpleContact3D::zeroLoad(void)
   return;
 }
 
-int 
-SimpleContact3D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-#ifdef DEBUG
-        opserr << "SimpleContact3D::addLoad(ElementalLoad *theLoad, double loadFactor): " << MyTag << endln;
-#endif
-  return 0;
-}
 
 int 
 SimpleContact3D::addInertiaLoadToUnbalance(const Vector &accel)

@@ -41,6 +41,7 @@ class Beam2dPointLoad : public ElementalLoad
     ~Beam2dPointLoad();
 
     const Vector &getData(int &type, double loadFactor);
+    const char *getClassType(void) const {return "Beam2dPointLoad";}
 
     int sendSelf(int commitTag, Channel &theChannel);  
     int recvSelf(int commitTag, Channel &theChannel,  FEM_ObjectBroker &theBroker);

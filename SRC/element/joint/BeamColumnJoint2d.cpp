@@ -1185,12 +1185,6 @@ BeamColumnJoint2d::zeroLoad(void)
 	return;
 }
 
-int 
-BeamColumnJoint2d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	//not applicable
-	return 0;
-}
 
 int 
 BeamColumnJoint2d::addInertiaLoadToUnbalance(const Vector &accel)
