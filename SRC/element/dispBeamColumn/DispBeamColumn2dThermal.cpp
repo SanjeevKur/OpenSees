@@ -700,7 +700,16 @@ DispBeamColumn2dThermal::zeroLoad(void)
   return;
 }
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+DispBeamColumn2dThermal::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam2dUniformLoad || loadType == LOAD_TAG_Beam2dPointLoad ||
+         loadType == LOAD_TAG_Beam2dThermalAction || loadType == LOAD_TAG_NodalThermalAction ||
+         loadType == LOAD_TAG_ThermalActionWrapper;
+}
+
+int
 DispBeamColumn2dThermal::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
   int type;
@@ -995,7 +1004,16 @@ else {
 }
 
 
-int 
+// the element loads addLoad(theLoad, factors) applies (a pattern applying a
+// vector of load factors, FireLoadPattern): asked when a load is defined and
+// before it is applied
+bool
+DispBeamColumn2dThermal::canTakeLoadFactors(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam2dThermalAction;
+}
+
+int
 DispBeamColumn2dThermal::addLoad(ElementalLoad *theLoad, const Vector &factors)
 {
   int type;

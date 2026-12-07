@@ -876,6 +876,13 @@ void  Twenty_Node_Brick::zeroLoad( )
 
 
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+Twenty_Node_Brick::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_BrickSelfWeight || loadType == LOAD_TAG_SelfWeight;
+}
+
 int
 
 Twenty_Node_Brick::addLoad(ElementalLoad *theLoad, double loadFactor)

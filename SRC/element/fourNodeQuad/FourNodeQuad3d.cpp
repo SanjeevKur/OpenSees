@@ -624,7 +624,14 @@ FourNodeQuad3d::zeroLoad(void)
   return;
 }
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+FourNodeQuad3d::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight;
+}
+
+int
 FourNodeQuad3d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
   // Added option for applying body forces in load pattern: C.McGann, U.Washington

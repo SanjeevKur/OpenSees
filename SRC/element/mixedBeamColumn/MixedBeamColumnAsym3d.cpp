@@ -1301,6 +1301,11 @@ void MixedBeamColumnAsym3d::zeroLoad(void) {
   p0[4] = 0.0;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool MixedBeamColumnAsym3d::canTakeLoad(int loadType) const {
+  return loadType == LOAD_TAG_Beam3dUniformLoad || loadType == LOAD_TAG_Beam3dPointLoad;
+}
+
 int MixedBeamColumnAsym3d::addLoad(ElementalLoad *theLoad, double loadFactor) {
 
   int type;

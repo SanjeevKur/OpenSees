@@ -295,7 +295,14 @@ TriSurfaceLoad::zeroLoad(void)
     return;
 }
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+TriSurfaceLoad::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SurfaceLoader;
+}
+
+int
 TriSurfaceLoad::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
 	int type;

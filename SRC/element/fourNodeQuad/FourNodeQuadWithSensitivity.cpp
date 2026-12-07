@@ -550,6 +550,13 @@ FourNodeQuadWithSensitivity::zeroLoad(void)
   	return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+FourNodeQuadWithSensitivity::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight;
+}
+
 int
 FourNodeQuadWithSensitivity::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

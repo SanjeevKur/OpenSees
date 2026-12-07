@@ -652,6 +652,13 @@ FourNodeQuadUP::zeroLoad(void)
 	return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+FourNodeQuadUP::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight;
+}
+
 int
 FourNodeQuadUP::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

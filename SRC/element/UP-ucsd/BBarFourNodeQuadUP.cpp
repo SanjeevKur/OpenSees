@@ -643,6 +643,13 @@ BBarFourNodeQuadUP::zeroLoad(void)
 	return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+BBarFourNodeQuadUP::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight;
+}
+
 int
 BBarFourNodeQuadUP::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

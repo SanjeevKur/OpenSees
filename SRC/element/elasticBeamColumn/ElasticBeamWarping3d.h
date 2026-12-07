@@ -77,6 +77,7 @@ class ElasticBeamWarping3d : public Element
 
     void zeroLoad(void);	
     int addLoad(ElementalLoad *theLoad, double loadFactor);
+    bool canTakeLoad(int loadType) const;
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     const Vector &getResistingForce(void);

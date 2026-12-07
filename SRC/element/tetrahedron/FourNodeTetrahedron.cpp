@@ -698,7 +698,14 @@ void  FourNodeTetrahedron::zeroLoad( )
 }
 
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+FourNodeTetrahedron::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_BrickSelfWeight || loadType == LOAD_TAG_SelfWeight;
+}
+
+int
 FourNodeTetrahedron::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
   int type;

@@ -766,7 +766,14 @@ Tri31::zeroLoad(void)
     return;
 }
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+Tri31::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight;
+}
+
+int
 Tri31::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
 	// body forces can be applied in a load pattern

@@ -1242,6 +1242,14 @@ ForceBeamColumnCBDI2d::zeroLoad(void)
   return;
 }
 
+// the element loads addLoad applies (those BeamElementLoads evaluates):
+// asked when a load is defined and before it is applied
+bool
+ForceBeamColumnCBDI2d::canTakeLoad(int loadType) const
+{
+  return BeamElementLoads::supports2d(loadType);
+}
+
 int
 ForceBeamColumnCBDI2d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

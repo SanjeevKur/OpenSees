@@ -924,7 +924,14 @@ TimoshenkoBeamColumn3d::zeroLoad(void)
   return;
 }
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+TimoshenkoBeamColumn3d::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam3dUniformLoad || loadType == LOAD_TAG_Beam3dPointLoad;
+}
+
+int
 TimoshenkoBeamColumn3d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
   int type;

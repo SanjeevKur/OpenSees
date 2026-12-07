@@ -92,6 +92,7 @@ class ShellMITC4Thermal : public Element {
     // methods for applying loads
     void zeroLoad( void );	
     int addLoad( ElementalLoad *theLoad, double loadFactor );
+    bool canTakeLoad(int loadType) const;
     int addInertiaLoadToUnbalance( const Vector &accel );
 
     //get residual

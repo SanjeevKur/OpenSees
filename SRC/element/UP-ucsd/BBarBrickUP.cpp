@@ -711,6 +711,13 @@ void  BBarBrickUP::zeroLoad( )
 }
 
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+BBarBrickUP::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_BrickSelfWeight || loadType == LOAD_TAG_SelfWeight;
+}
+
 int
 BBarBrickUP::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

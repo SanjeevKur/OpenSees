@@ -566,6 +566,13 @@ SixNodeTri::zeroLoad(void)
   	return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+SixNodeTri::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight;
+}
+
 int
 SixNodeTri::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

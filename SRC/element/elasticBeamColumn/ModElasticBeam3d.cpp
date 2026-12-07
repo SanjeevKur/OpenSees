@@ -443,6 +443,12 @@ void ModElasticBeam3d::zeroLoad(void) {
   return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool ModElasticBeam3d::canTakeLoad(int loadType) const {
+  return loadType == LOAD_TAG_Beam3dUniformLoad || loadType == LOAD_TAG_Beam3dPartialUniformLoad ||
+         loadType == LOAD_TAG_Beam3dPointLoad;
+}
+
 int ModElasticBeam3d::addLoad(ElementalLoad *theLoad, double loadFactor) {
   int type;
   const Vector &data = theLoad->getData(type, loadFactor);

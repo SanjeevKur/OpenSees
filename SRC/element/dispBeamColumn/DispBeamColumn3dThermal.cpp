@@ -753,6 +753,15 @@ DispBeamColumn3dThermal::zeroLoad(void)
   return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+DispBeamColumn3dThermal::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam3dUniformLoad || loadType == LOAD_TAG_Beam3dPointLoad ||
+         loadType == LOAD_TAG_Beam3dThermalAction || loadType == LOAD_TAG_NodalThermalAction ||
+         loadType == LOAD_TAG_ThermalActionWrapper;
+}
+
 int
 DispBeamColumn3dThermal::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

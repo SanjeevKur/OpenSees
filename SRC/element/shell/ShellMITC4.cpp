@@ -1126,7 +1126,14 @@ void  ShellMITC4::zeroLoad( )
 }
 
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+ShellMITC4::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight;
+}
+
+int
 ShellMITC4::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
   // opserr << "ShellMITC4::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
