@@ -79,12 +79,16 @@ proc check {what ok} {
 }
 
 # refused case, control case, control's tip deflection ("" = only bend down)
+#
+# The Python test's two beamUniformMoment cases (forceBeamColumn and
+# elasticBeamColumn, 3-D) are not here: Tcl's eleLoad has no -beamUniformMoment.
+# It creates no load at all and returns without a message (an unknown -type
+# falls through TclCommand_addElementalLoad to TCL_OK), so in Tcl those cases
+# never reach an element. That is a defect of the Tcl command, recorded on its own.
 set cases [list \
     [list dispBeamColumn3d trapezoid    dispBeamColumn3d point     $pointTip] \
     [list gradientInelastic2d uniform   gradientInelastic2d point  ""] \
     [list BeamGT2d uniform              BeamGT2d point             ""] \
-    [list forceBeamColumn3d moment      forceBeamColumn3d uniform  $uniformTip] \
-    [list elasticBeamColumn3d moment    elasticBeamColumn3d uniform $uniformTip] \
     [list range zeroLength              range only                 ""] ]
 
 foreach c $cases {
