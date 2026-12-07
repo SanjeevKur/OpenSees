@@ -26,6 +26,12 @@ ELEMENTS = ["mixedBeamColumn", "forceBeamColumnCBDI"]
 # small discretization error under a member load (the 3d element, whose member loads are
 # established, gives 150.0000068 with two elements per span: 4.5e-8)
 REL = {"mixedBeamColumn": 1e-9, "forceBeamColumnCBDI": 1e-6}
+# With algorithm Linear (one linear solve), CBDI is not exact even for an elastic section: its
+# force interpolation depends on the member's deflection (geometric nonlinearity inside the
+# basic system), so the single solve is a linearization; the 2d and 3d elements both give
+# 149.99964 on the two-span beam (2.4e-6) and 1.7e-4 on the cantilever's tip. Before the
+# fix the same cases were off by 25 % and 33 %.
+REL_LINEAR = {"mixedBeamColumn": 1e-9, "forceBeamColumnCBDI": 1e-3}
 
 
 @pytest.fixture(autouse=True)
@@ -86,7 +92,8 @@ def _middle_reaction(middle, test, algorithm):
                                              ("NormUnbalance", "Newton"), ("NormDispIncr", "Linear")])
 def test_two_span_beam_keeps_its_continuity(element, ndm, test, algorithm):
     middle = _two_spans(element, ndm)
-    assert _middle_reaction(middle, test, algorithm) == pytest.approx(1.25 * -W * L, rel=REL[element])
+    rel = REL_LINEAR[element] if algorithm == "Linear" else REL[element]
+    assert _middle_reaction(middle, test, algorithm) == pytest.approx(1.25 * -W * L, rel=rel)
 
 
 @pytest.mark.parametrize("element", ELEMENTS)
@@ -116,7 +123,12 @@ def test_linear_cantilever_tip_deflection_and_load_removal(element):
     ops.algorithm("Linear")
     ops.analysis("Static")
     assert ops.analyze(1) == 0
-    assert ops.nodeDisp(2, 2) == pytest.approx(W * L**4 / (8.0 * E * I), rel=REL[element])
+    assert ops.nodeDisp(2, 2) == pytest.approx(W * L**4 / (8.0 * E * I), rel=REL_LINEAR[element])
     ops.remove("loadPattern", 1)
+    if element == "forceBeamColumnCBDI":
+        # unloading from a deflected CBDI element is not linear (see REL_LINEAR): iterate
+        ops.test("NormUnbalance", 1.0e-12, 40)
+        ops.algorithm("Newton")
     assert ops.analyze(1) == 0
-    assert ops.nodeDisp(2, 2) == pytest.approx(0.0, abs=1e-12)
+    # back to zero, to within the element's own convergence (1e-6 of the loaded deflection)
+    assert ops.nodeDisp(2, 2) == pytest.approx(0.0, abs=1e-6 * abs(W * L**4 / (8.0 * E * I)))

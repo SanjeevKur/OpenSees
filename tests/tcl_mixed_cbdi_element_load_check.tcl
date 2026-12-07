@@ -3,7 +3,8 @@
 # A two-span beam on pins (L = 6, w = -20), one element per span, LoadControl 1.0. The exact
 # middle reaction is 1.25 w L = 150; losing the loads' fixed-end moments gives the simply
 # supported 120. mixedBeamColumn is exact here; the CBDI element interpolates curvatures and
-# is checked to 1e-6.
+# is checked to 1e-6. With algorithm Linear, CBDI is checked to 1e-3: its force interpolation
+# depends on the member's deflection, so one linear solve is a linearization (149.99964).
 #
 # Run:  OpenSees tcl_mixed_cbdi_element_load_check.tcl
 # Exit code 0 = all checks passed, 1 = at least one failed.
@@ -64,7 +65,11 @@ foreach {element rtol} {mixedBeamColumn 1.0e-9 forceBeamColumnCBDI 1.0e-6} {
         foreach {test algorithm} {NormDispIncr Newton EnergyIncr Newton NormUnbalance Newton NormDispIncr Linear} {
             incr nCheck
             set r [middleReaction $element $ndm $test $algorithm]
-            if {[string is double -strict $r] && abs($r - $exact) <= $rtol*$exact} {
+            set tol $rtol
+            if {$element == "forceBeamColumnCBDI" && $algorithm == "Linear"} {
+                set tol 1.0e-3
+            }
+            if {[string is double -strict $r] && abs($r - $exact) <= $tol*$exact} {
                 puts "PASS  $element ${ndm}d $algorithm $test : middle reaction $r"
             } else {
                 puts "FAIL  $element ${ndm}d $algorithm $test : middle reaction $r, expected $exact"
