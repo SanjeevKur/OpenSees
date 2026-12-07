@@ -38,7 +38,10 @@ proc build {element load} {
         forceBeamColumn3d   { element forceBeamColumn 1 1 2 1 1 }
         range               { element forceBeamColumn 1 1 2 1 1 }
         elasticBeamColumn3d { element elasticBeamColumn 1 1 2 $A $E $G $J $I $I 1 }
-        gradientInelastic2d { element gradientInelasticBeamColumn 1 1 2 1 1 0.5 }
+        gradientInelastic2d {
+            # Tcl form: numIntgrPts endSec intSec endSec secLR1 secLR2 lc transf
+            element gradientInelasticBeamColumn 1 1 2 5 1 1 1 0.1 0.1 0.5 1
+        }
         BeamGT2d {
             uniaxialMaterial Elastic 11 1.0e9
             uniaxialMaterial Elastic 12 1.0e9
