@@ -685,7 +685,8 @@ BeamElementLoads::addBasicReactionSensitivity3d(int type, const Vector &data,
     double dVdh = 0.5*(wy*dLdh + dwydh*L);
     dp0dh[1] -= dVdh;
     dp0dh[2] -= dVdh;
-    dVdh = 0.5*(wz*L + dwzdh*L);
+    //V = 0.5*wz*L;
+    dVdh = 0.5*(wz*dLdh + dwzdh*L);
     dp0dh[3] -= dVdh;
     dp0dh[4] -= dVdh;
   }
@@ -819,7 +820,7 @@ BeamElementLoads::addSectionForceSensitivity3d(int type, const Vector &data,
           break;
         case SECTION_RESPONSE_VZ:
           //sp(ii) += Vz1;
-          dspdh(ii) -= shearSign*dVz1dh;
+          dspdh(ii) += shearSign*dVz1dh;
           break;
         default:
           break;
@@ -841,7 +842,7 @@ BeamElementLoads::addSectionForceSensitivity3d(int type, const Vector &data,
           break;
         case SECTION_RESPONSE_VZ:
           //sp(ii) -= Vz2;
-          dspdh(ii) += shearSign*dVz2dh;
+          dspdh(ii) -= shearSign*dVz2dh;
           break;
         default:
           break;
