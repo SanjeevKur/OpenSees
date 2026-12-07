@@ -928,6 +928,15 @@ ForceBeamColumnCBDI2d::update()
 
         index++;
       }
+
+      if (numEleLoads > 0) {
+	Vector sp(order);
+	this->computeSectionForces(sp, i);
+	int orderi = order*i;
+	for (int ii = 0; ii < order; ii++) {
+	  dstilde(orderi + ii) += sp(ii);
+	}
+      }
     }
     
     kEtilde.Zero();
@@ -1005,6 +1014,15 @@ ForceBeamColumnCBDI2d::update()
 
         index++;
       }
+
+      if (numEleLoads > 0) {
+	Vector sp(order);
+	this->computeSectionForces(sp, i);
+	int orderi = order*i;
+	for (int ii = 0; ii < order; ii++) {
+	  dstilde(orderi + ii) += sp(ii);
+	}
+      }
      
       int orderi = order*i;
       for (int j = 0; j < numSections; j++) {
@@ -1070,6 +1088,15 @@ ForceBeamColumnCBDI2d::update()
 	  stilde(index) = -wp(i)*SeTrial(0) - oneOverL*(SeTrial(1)+SeTrial(2));
 
         index++;
+      }
+
+      if (numEleLoads > 0) {
+	Vector sp(order);
+	this->computeSectionForces(sp, i);
+	int orderi = order*i;
+	for (int ii = 0; ii < order; ii++) {
+	  stilde(orderi + ii) += sp(ii);
+	}
       }
     }
 
