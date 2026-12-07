@@ -2,8 +2,9 @@
 #
 # The same cases as test_element_load_refused.py: a cantilever (L = 4, node 1 fixed)
 # loaded with an element load its element cannot apply. analyze must return a
-# negative value (before this change it returned 0 and the tip did not move), and
-# the reactions and reset commands must return an error. Each case has a control
+# negative value (before this change it returned 0: the load was lost without a
+# word, or, in the -range case, after the zeroLength's warning), and the
+# reactions and reset commands must return an error. Each case has a control
 # with a load the element takes: it must return 0 and bend the tip down, and match
 # w L^4 / 8 E I or P L^3 / 3 E I where the element is exact for it.
 #

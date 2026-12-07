@@ -1763,8 +1763,9 @@ void
 int
 ForceBeamColumn3dThermal::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
-  // the load is evaluated later (computeReactions, computeSectionForces), which
-  // apply these types only: refuse any other now
+  // the load is evaluated later, in computeReactions and computeSectionForces;
+  // these are the types they recognise (ThermalActionWrapper only in
+  // computeSectionForces): refuse any other now
   int type;
   theLoad->getData(type, loadFactor);
   if (type != LOAD_TAG_Beam3dUniformLoad && type != LOAD_TAG_Beam3dPartialUniformLoad &&

@@ -8,9 +8,12 @@ that its element cannot apply:
 - forceBeamColumn 3-D and elasticBeamColumn 3-D with beamUniformMoment,
 - eleLoad -range over a forceBeamColumn and a zeroLength (2-D).
 
-Before this change every one of them ran to rc = 0 with the load missing (the
-tip did not move). Now analyze() returns a negative value, every time it is
-called, and the reactions and reset commands report the failure as well.
+Before this change every one of them ran to rc = 0. In the first five the load
+was missing without a word (the tip did not move). In the -range case the
+zeroLength printed a warning and the analysis went on with the beam's load
+applied (tip -0.003158), the spring's share silently not. Now analyze() returns
+a negative value, every time it is called, and the reactions and reset
+commands report the failure as well.
 
 Each refused model has a control: the same model with a load the element does
 take. A control must still converge and match the closed form where the element
@@ -18,6 +21,10 @@ is exact for it (a force-based element under a uniform load, w L^4 / 8 E I; any
 of these elements under a tip load, P L^3 / 3 E I), so the failure comes from the
 load and not from the model.
 """
+
+import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -175,6 +182,69 @@ def test_static_integrators_stop_on_the_refused_load(integrator):
     static_analysis(integrator)
     assert ops.analyze(1) < 0
     assert ops.getTime() == 0.0
+
+
+def test_failed_domain_changed_is_redone_by_the_next_analyze():
+    # DisplacementControl forms its reference load in domainChanged. When that
+    # fails, the analysis must not record the domain as set up: the next analyze
+    # has to run domainChanged again (and fail there again), not go on to
+    # newStep with an integrator that never found its control degree of freedom.
+    # Run in a child process so its messages can be read whatever stream they use.
+    script = (
+        "import sys\n"
+        "sys.path.insert(0, %r)\n"
+        "import test_element_load_refused as t\n"
+        "t.ops.wipe()\n"
+        "t.build('gradientInelastic2d_uniform')\n"
+        "t.static_analysis(('DisplacementControl', 2, 2, -0.001))\n"
+        "print('RC', t.ops.analyze(1), t.ops.analyze(1), flush=True)\n"
+    ) % str(pathlib.Path(__file__).resolve().parent)
+    run = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    out = run.stdout + run.stderr
+    rc = [line for line in out.splitlines() if line.startswith("RC")]
+    assert rc and all(int(v) < 0 for v in rc[0].split()[1:]), out
+    assert out.count("domainChanged failed") == 2, out
+
+
+def test_refused_step_leaves_load_control_step_size_unchanged():
+    # LoadControl scales its step by Jd / (iterations of the last step). A step
+    # refused by a load must leave that step size as it was: once the refused
+    # load is removed, the next step is the one a run without the refusals takes.
+    def first_two_steps(refusals):
+        ops.wipe()
+        ops.model("basic", "-ndm", 2, "-ndf", 3)
+        ops.node(1, 0.0, 0.0)
+        ops.node(2, L, 0.0)
+        ops.node(3, L, 0.0)
+        ops.fix(1, 1, 1, 1)
+        ops.fix(3, 1, 1, 1)
+        ops.geomTransf("Linear", 1)
+        ops.element("elasticBeamColumn", 1, 1, 2, A, E, I, 1)
+        ops.uniaxialMaterial("Elastic", 1, 1.0e3)
+        ops.element("zeroLength", 2, 2, 3, "-mat", 1, "-dir", 2)
+        ops.timeSeries("Linear", 1)
+        ops.pattern("Plain", 1, 1)
+        ops.load(2, 0.0, P, 0.0)
+        ops.system("BandGen")
+        ops.numberer("Plain")
+        ops.constraints("Plain")
+        ops.test("NormDispIncr", 1.0e-12, 25)
+        ops.algorithm("Newton")
+        ops.integrator("LoadControl", 0.1, 3, 0.001, 1.0)
+        ops.analysis("Static")
+        assert ops.analyze(1) == 0
+        if refusals:
+            ops.pattern("Plain", 2, 1)
+            ops.eleLoad("-ele", 2, "-type", "-beamUniform", W)
+            for _ in range(refusals):
+                assert ops.analyze(1) < 0
+            ops.remove("loadPattern", 2)
+        assert ops.analyze(1) == 0
+        return ops.getTime()
+
+    reference = first_two_steps(0)
+    assert reference != pytest.approx(0.2)     # the scaling is active (factor != 1)
+    assert first_two_steps(3) == reference
 
 
 def test_transient_analysis_stops_on_the_refused_load():
