@@ -977,35 +977,11 @@ RemoveRecorder::elimElem(int theEleTag, double timeStamp)
 
   Element *theEle = theDomain->removeElement(theEleTag);
   if (theEle != 0) {
-    // we also have to remove any elemental loads from the domain
-    LoadPatternIter &theLoadPatterns = theDomain->getLoadPatterns();
-    LoadPattern *thePattern;
+    // the element's loads go with it (before: removed here while iterating
+    // the pattern's loads)
+    theDomain->removeElementalLoads(theEleTag);
 
-    // go through all load patterns
-    while ((thePattern = theLoadPatterns()) != 0) {
-
-      ElementalLoadIter theEleLoads = thePattern->getElementalLoads();
-      ElementalLoad *theLoad;
-      
-      // go through all elemental loads in the pattern
-      while ((theLoad = theEleLoads()) != 0) {
-	
-	// remove & destroy elemental from elemental load if there
-	// Note - if last element in load, remove the load and delete it
-
-	int loadEleTag = theLoad->getElementTag();
-	if (loadEleTag == theEleTag) {
-	  opserr << "RemoveRecorder::elimElem() -3 removing  eleLoad\n";
-
-	  ElementalLoad *theElementalLoad = thePattern->removeElementalLoad(theLoad->getTag());
-	  if (theElementalLoad != 0) {
-	    delete theElementalLoad;
-	  }
-	}
-      }
-    }
-
-    // finally invoke the destructor on the element 
+    // finally invoke the destructor on the element
     //	delete theEle;
     /////////////// M.Talaat : Avoid recorder trouble at element removal and just set it to zero after removing it from the domain!
     theEle->revertToStart();
