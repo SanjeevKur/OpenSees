@@ -29,20 +29,21 @@ integrator stops, a failed domainChanged is redone, the transient path stops)
 is the guard behind the definition check: ElementalLoad::applyLoad asks the
 element again (ElementalLoad::isTakenBy) and refuses with the base addLoad. A
 load defined by a script has passed that question already, so these tests get
-a refused load into the domain the one way a script still can: a load whose
-element was removed and replaced, under the same tag, by an element that cannot
-take it, saved to a database and restored into a fresh domain
-(LoadPattern::recvSelf adds the loads without Domain::addElementalLoad). That
-route rests on `remove element` keeping the element's loads, a recorded defect
-(analyzing such a model before the restore uses the removed element); if that
-is fixed, the store has to be made another way. LoadControl's step size after
-refused steps (a good step first, then refused ones) is not reachable this way:
-restoring into a live analysis is itself a recorded crash.
+a refused load into the domain by restoring a database in which one is saved
+(LoadPattern::recvSelf adds the loads without Domain::addElementalLoad):
+data/element_load_refused_store, a load whose element was removed and replaced,
+under the same tag, by an element that cannot take it. Since `remove element`
+removes the element's loads no script can make that model any more; the
+store was saved by a build before that fix (data/make_element_load_refused_store.py
+says how). LoadControl's step size after refused steps (a good step first, then
+refused ones) is not reachable this way: restoring into a live analysis is itself
+a crash (a separate defect).
 """
 
 import contextlib
 import io
 import pathlib
+import shutil
 import subprocess
 import sys
 
@@ -217,40 +218,27 @@ def test_load_on_a_missing_element_fails_at_eleload():
 
 # --- the guard behind the definition check: a refused load restored from a database ---
 
-def restore_refused_model(store, mass=False):
+STORE = pathlib.Path(__file__).resolve().parent / "data" / "element_load_refused_store"
+
+
+def restore_refused_model(work):
     """Restore a 2-D cantilever whose element 1 carries a load it cannot take.
 
     The point load was defined on an elasticBeamColumn 1, which was then removed
     and replaced by an ElasticTimoshenkoBeam 1 (it takes only uniform loads; its
     own addLoad refuses others with its own message, so the message shows which
-    refusal ran: the guard's names the classes); the model was saved before any
-    analysis and is restored into a fresh domain. Pattern 2 holds a supported tip
-    load, so the reference load of the path-following integrators is not zero."""
+    refusal ran: the guard's names the classes). Pattern 2 holds a supported tip
+    load, so the reference load of the path-following integrators is not zero;
+    node 2 has a mass (used by the transient case). The saved store
+    (data/element_load_refused_store) is copied into `work` first, so that the
+    database never writes to the test's own files."""
+    work = pathlib.Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    for f in STORE.iterdir():
+        shutil.copy(f, work / f.name)
     ops.wipe()
     ops.model("basic", "-ndm", 2, "-ndf", 3)
-    ops.node(1, 0.0, 0.0)
-    ops.node(2, L, 0.0)
-    ops.node(3, L, 0.0)
-    ops.fix(1, 1, 1, 1)
-    ops.fix(3, 1, 1, 1)
-    if mass:
-        ops.mass(2, 1.0, 1.0, 1.0)
-    ops.geomTransf("Linear", 1)
-    ops.element("elasticBeamColumn", 1, 1, 2, A, E, I, 1)
-    ops.uniaxialMaterial("Elastic", 1, 1.0e3)
-    ops.element("zeroLength", 2, 2, 3, "-mat", 1, "-dir", 2)
-    ops.timeSeries("Linear", 1)
-    ops.pattern("Plain", 1, 1)
-    ops.eleLoad("-ele", 1, "-type", "-beamPoint", P, 0.5)
-    ops.pattern("Plain", 2, 1)
-    ops.load(2, 0.0, P, 0.0)
-    ops.remove("element", 1)
-    ops.element("ElasticTimoshenkoBeam", 1, 1, 2, E, G, A, I, A, 1)
-    ops.database("File", str(store))
-    ops.save(1)
-    ops.wipe()
-    ops.model("basic", "-ndm", 2, "-ndf", 3)
-    ops.database("File", str(store))
+    ops.database("File", str(work / "element_load_refused_store"))
     with contextlib.redirect_stderr(io.StringIO()):
         ops.restore(1)
 
@@ -350,7 +338,7 @@ def test_failed_domain_changed_is_redone_by_the_next_analyze(tmp_path):
 
 def test_transient_analysis_stops_on_the_refused_load(tmp_path):
     # Newmark applies the loads in updateDomain(t, dT)
-    restore_refused_model(tmp_path / "s", mass=True)
+    restore_refused_model(tmp_path / "s")
     ops.system("BandGen")
     ops.numberer("Plain")
     ops.constraints("Plain")
