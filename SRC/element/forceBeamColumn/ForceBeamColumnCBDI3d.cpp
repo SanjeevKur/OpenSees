@@ -273,7 +273,7 @@ ForceBeamColumnCBDI3d::ForceBeamColumnCBDI3d():
   kv(NEBD,NEBD), Se(NEBD),
   kvcommit(NEBD,NEBD), Secommit(NEBD),
   fs(0), vs(0), Ssr(0), vscommit(0), 
-  numEleLoads(0), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0),
+  numEleLoads(0), eleLoadsChanged(false), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0),
   Ki(0), parameterID(0)
 {
   theNodes[0] = 0;  
@@ -296,7 +296,7 @@ ForceBeamColumnCBDI3d::ForceBeamColumnCBDI3d (int tag, int nodeI, int nodeJ,
   kv(NEBD,NEBD), Se(NEBD), 
   kvcommit(NEBD,NEBD), Secommit(NEBD),
   fs(0), vs(0),Ssr(0), vscommit(0), 
-  numEleLoads(0), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0),
+  numEleLoads(0), eleLoadsChanged(false), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0),
   Ki(0), parameterID(0)
 {
   theNodes[0] = 0;
@@ -589,6 +589,13 @@ ForceBeamColumnCBDI3d::getInitialStiff(void)
 const Matrix &
 ForceBeamColumnCBDI3d::getTangentStiff(void)
 {
+  // The element loads enter the internal forces only through the state determination
+  // (update()), and an integrator may apply new loads without updating the domain
+  // (LoadControl): bring them up to date first, so that the step's first residual
+  // includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   crdTransf->update();	// Will remove once we clean up the corotational 2d transformation -- MHS
   return crdTransf->getGlobalStiffMatrix(kv, Se);
 }
@@ -730,6 +737,13 @@ ForceBeamColumnCBDI3d::computeReactionSensitivity(double *dp0dh, int gradNumber)
 const Vector &
 ForceBeamColumnCBDI3d::getResistingForce(void)
 {
+  // The element loads enter the internal forces only through the state determination
+  // (update()), and an integrator may apply new loads without updating the domain
+  // (LoadControl): bring them up to date first, so that the step's first residual
+  // includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   // Will remove once we clean up the corotational 2d transformation -- MHS
   crdTransf->update();
   
@@ -777,7 +791,12 @@ ForceBeamColumnCBDI3d::update()
 
   dv = crdTransf->getBasicIncrDeltaDisp();    
 
-  if (initialFlag != 0 && dv.Norm() <= DBL_EPSILON && numEleLoads == 0)
+  // a change of the element loads (also their removal) needs a new state determination even
+  // when dv = 0
+  bool loadsChanged = eleLoadsChanged;
+  eleLoadsChanged = false;
+
+  if (initialFlag != 0 && dv.Norm() <= DBL_EPSILON && numEleLoads == 0 && !loadsChanged)
     return 0;
 
   static Vector vin(NEBD);
@@ -1447,6 +1466,9 @@ ForceBeamColumnCBDI3d::getMass(void)
 void 
 ForceBeamColumnCBDI3d::zeroLoad(void)
 {
+  if (numEleLoads > 0)
+    eleLoadsChanged = true;
+
   // This is a semi-hack -- MHS
   numEleLoads = 0;
 
@@ -1480,6 +1502,7 @@ ForceBeamColumnCBDI3d::addLoad(ElementalLoad *theLoad, double loadFactor)
   eleLoadFactors[numEleLoads] = loadFactor;
   eleLoads[numEleLoads] = theLoad;
   numEleLoads++;
+  eleLoadsChanged = true;
 
   return 0;
 }

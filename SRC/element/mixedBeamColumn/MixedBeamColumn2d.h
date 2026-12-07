@@ -132,6 +132,7 @@ class MixedBeamColumn2d : public Element
 
     // Element Load Variables
     Matrix *sp;
+    bool eleLoadsChanged; // element loads added or removed since the last state determination
     double p0[3]; // Reactions in the basic system due to element loads
 
 

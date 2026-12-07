@@ -264,7 +264,7 @@ MixedBeamColumn2d::MixedBeamColumn2d (int tag, int nodeI, int nodeJ, int numSec,
   naturalForce(NDM_NATURAL), committedNaturalForce(NDM_NATURAL),
   internalForce(NDM_NATURAL), committedInternalForce(NDM_NATURAL),
   lastNaturalDisp(NDM_NATURAL), committedLastNaturalDisp(NDM_NATURAL),
-  sp(0),
+  sp(0), eleLoadsChanged(false),
   Hinv(NDM_NATURAL,NDM_NATURAL), committedHinv(NDM_NATURAL,NDM_NATURAL),
   GMH(NDM_NATURAL,NDM_NATURAL), committedGMH(NDM_NATURAL,NDM_NATURAL),
   kv(NDM_NATURAL,NDM_NATURAL),
@@ -436,7 +436,7 @@ MixedBeamColumn2d::MixedBeamColumn2d():
   naturalForce(NDM_NATURAL), committedNaturalForce(NDM_NATURAL),
   internalForce(NDM_NATURAL), committedInternalForce(NDM_NATURAL),
   lastNaturalDisp(NDM_NATURAL), committedLastNaturalDisp(NDM_NATURAL),
-  sp(0),
+  sp(0), eleLoadsChanged(false),
   Hinv(NDM_NATURAL,NDM_NATURAL), committedHinv(NDM_NATURAL,NDM_NATURAL),
   GMH(NDM_NATURAL,NDM_NATURAL), committedGMH(NDM_NATURAL,NDM_NATURAL),
   kv(NDM_NATURAL,NDM_NATURAL), kvcommit(NDM_NATURAL,NDM_NATURAL),
@@ -821,6 +821,13 @@ const Matrix & MixedBeamColumn2d::getInitialStiff(void) {
 }
 
 const Matrix & MixedBeamColumn2d::getTangentStiff(void) {
+  // The element loads enter the internal forces only through the state determination
+  // (update()), and an integrator may apply new loads without updating the domain
+  // (LoadControl): bring them up to date first, so that the step's first residual
+  // includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   // If things haven't be initialized, then do so
   if (initialFlag == 0) {
     this->revertToStart();
@@ -830,12 +837,21 @@ const Matrix & MixedBeamColumn2d::getTangentStiff(void) {
 }
 
 const Vector & MixedBeamColumn2d::getResistingForce(void) {
+  // The element loads enter the internal forces only through the state determination
+  // (update()), and an integrator may apply new loads without updating the domain
+  // (LoadControl): bring them up to date first, so that the step's first residual
+  // includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   crdTransf->update();  // Will remove once we clean up the corotational 3d transformation -- MHS
   Vector p0Vec(p0, NDM_NATURAL);
   return crdTransf->getGlobalResistingForce(internalForce, p0Vec);
 }
 
 int MixedBeamColumn2d::update() {
+
+  eleLoadsChanged = false;
 
   // If things haven't be initialized, then do so
   if (initialFlag == 0) {
@@ -1076,8 +1092,10 @@ const Matrix & MixedBeamColumn2d::getDamp(void) {
 }
 
 void MixedBeamColumn2d::zeroLoad(void) {
-  if (sp != 0)
+  if (sp != 0) {
     sp->Zero();
+    eleLoadsChanged = true;  // the loads applied before are removed
+  }
 
   p0[0] = 0.0;
   p0[1] = 0.0;
@@ -1162,6 +1180,8 @@ int MixedBeamColumn2d::addLoad(ElementalLoad *theLoad, double loadFactor) {
 
     return -1;
   }
+
+  eleLoadsChanged = true;
 
   return 0;
 }
