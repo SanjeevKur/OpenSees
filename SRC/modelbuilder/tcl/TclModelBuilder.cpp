@@ -2404,6 +2404,7 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 			  }
 			  else {
 				  opserr << "WARNING eleLoad - invalid input for -shellThermal\n";
+				  return TCL_ERROR;
 			  }
 
 			  for (int i = 0; i<theEleTags.Size(); i++) {
@@ -2426,6 +2427,7 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 				  }
 				  eleLoadTag++;
 			  }
+			  return TCL_OK;
 		  }
 		  //if not using nodal thermal action input
 		  else {
@@ -2775,7 +2777,10 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 
 					  if (ArgStart != ArgEnd) {
 						  for (int i = ArgStart; i<ArgEnd; i++) {
-							  Tcl_GetDouble(interp, argv[i], &data);
+							  if (Tcl_GetDouble(interp, argv[i], &data) != TCL_OK) {
+								  opserr << "WARNING eleLoad - invalid loc " << argv[i] << " for -beamThermal\n";
+								  return TCL_ERROR;
+							  }
 							  locs(i - ArgStart) = data;
 						  }
 					  }
@@ -2784,6 +2789,7 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 				  //end of receiving 9 arguments
 				  else {
 					  opserr << "WARNING eleLoad - invalid input for -beamThermal\n";
+					  return TCL_ERROR;
 				  }
 #ifdef _DEBUG 
 				  opserr << "TclModelBuilder:: locs" << locs << endln;
@@ -2890,6 +2896,10 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 
 			  }
 			  //end for 2 inputs
+			  else {
+				  opserr << "WARNING eleLoad -beamThermal: invalid number of temperature arguments, looking for 18, 10 or 4\n";
+				  return TCL_ERROR;
+			  }
 
 			  for (int i = 0; i<theEleTags.Size(); i++) {
 				  theLoad = new Beam2dThermalAction(eleLoadTag,
@@ -3292,7 +3302,11 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 				  opserr << "WARNING eleLoad Beam3dThermalAction: invalid number of temperature arguments,/n looking for arguments for Temperatures and coordinates.\n";
 			  }
 		  } //end for not sourced pattern
-	  }//else if ndm=3  
+	  }//else if ndm=3
+	  else {
+		  opserr << "WARNING eleLoad -beamThermal is only valid for ndm=2 or 3\n";
+		  return TCL_ERROR;
+	  }
   }//else if '-beamThermal'
 
    //--Adding identifier for ThermalAction:[END] [SIF]--//
@@ -3381,6 +3395,7 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 	  }
 	  eleLoadTag++;
 	}
+	return TCL_OK;
       }
       // One twmp change give, uniform temp change in element
       else if (argc-count == 1) {
@@ -3421,11 +3436,18 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
     } else {
       opserr << "WARNING eleLoad -beamTempLoad type currently only valid only for ndm=2\n";
       return TCL_ERROR;
-    }  
+    }
   }
 
-  // if get here we have successfully created the load and added it to the domain
-  return TCL_OK;
+  else {
+    opserr << "WARNING eleLoad - unknown load type " << argv[count] << "\n";
+    return TCL_ERROR;
+  }
+
+  // every load type above returns once its loads are added; reaching this
+  // point means its arguments were not accepted and no load was created
+  // (the reason has been printed above)
+  return TCL_ERROR;
 }
 
 

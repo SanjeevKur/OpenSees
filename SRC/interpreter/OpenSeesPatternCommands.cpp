@@ -390,7 +390,11 @@ int OPS_ElementalLoad()
 	if (OPS_GetDoubleInput(&numdata, data) < 0) {
 	  opserr<<"WARNING eleLoad - invalid value for beamUniformMoment\n";
 	  return -1;
-	}	
+	}
+      }
+      if (ndm != 2 && ndm != 3) {
+	opserr << "WARNING eleLoad - beamUniformMoment is only valid for ndm=2 or 3\n";
+	return -1;
       }
       for (int i=0; i<theEleTags.Size(); i++) {
 	theLoad = new BeamUniformMoment(eleLoadTag, data[0], data[1], data[2], theEleTags(i));
@@ -726,6 +730,7 @@ int OPS_ElementalLoad()
             }
             eleLoadTag++;
         }
+	return 0;
 	} // for the if (ndm==2)
 	else {//if (ndm=3)
 	  double t1, locY1, t2, locY2, t3, locY3, t4, locY4, t5, locY5,
@@ -836,6 +841,7 @@ int OPS_ElementalLoad()
             }
             eleLoadTag++;	    
 	  }
+	  return 0;
 	} // ndm==3
     }
     //--Adding identifier for Beam2dThermalAction:[END] by UoE OpenSees Group--//
@@ -882,9 +888,12 @@ int OPS_ElementalLoad()
 	    delete theLoad;
 	    return -1;
 	  }
-	  eleLoadTag++;	  
+	  eleLoadTag++;
 	}
+	return 0;
       }
+      opserr << "WARNING eleLoad -shellThermal: invalid number of temperature arguments, looking for 4\n";
+      return -1;
     }
 
 
@@ -955,6 +964,7 @@ int OPS_ElementalLoad()
 		    }
 		    eleLoadTag++;
 		}
+		return 0;
 	    }
 	    // One twmp change give, uniform temp change in element
 	    else if (numdata == 1) {
@@ -1002,9 +1012,14 @@ int OPS_ElementalLoad()
 	}
     }
 
-    // if get here we have successfully created the load and added it to the domain
+    else {
+	opserr << "WARNING eleLoad - unknown load type " << type << "\n";
+	return -1;
+    }
 
-    return 0;
+    // every load type above returns once its loads are added; reaching this
+    // point means its arguments were not accepted and no load was created
+    return -1;
 }
 
 
