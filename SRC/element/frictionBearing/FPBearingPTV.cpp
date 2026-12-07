@@ -1040,15 +1040,6 @@ void FPBearingPTV::zeroLoad()
 }
 
 
-int FPBearingPTV::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"FPBearingPTV::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << ".\n";
-    
-    return -1;
-}
-
 
 int FPBearingPTV::addInertiaLoadToUnbalance(const Vector &accel)
 {

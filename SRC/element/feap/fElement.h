@@ -85,7 +85,6 @@ class fElement : public Element
     virtual const Matrix &getMass(void);    
 
     virtual void zeroLoad(void);	
-    virtual int addLoad(ElementalLoad *theLoad, double loadFactor);
     virtual int addInertiaLoadToUnbalance(const Vector &accel);
 
     virtual const Vector &getResistingForce(void);

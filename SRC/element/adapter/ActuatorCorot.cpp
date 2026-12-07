@@ -577,15 +577,6 @@ void ActuatorCorot::zeroLoad()
 }
 
 
-int ActuatorCorot::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"ActuatorCorot::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int ActuatorCorot::addInertiaLoadToUnbalance(const Vector &accel)
 {

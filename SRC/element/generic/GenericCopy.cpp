@@ -326,15 +326,6 @@ void GenericCopy::zeroLoad()
 }
 
 
-int GenericCopy::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"GenericCopy::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int GenericCopy::addInertiaLoadToUnbalance(const Vector &accel)
 {

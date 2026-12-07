@@ -612,15 +612,6 @@ void ElastomericBearingBoucWen2d::zeroLoad()
 }
 
 
-int ElastomericBearingBoucWen2d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"ElastomericBearingBoucWen2d::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << ".\n";
-    
-    return -1;
-}
-
 
 int ElastomericBearingBoucWen2d::addInertiaLoadToUnbalance(const Vector &accel)
 {

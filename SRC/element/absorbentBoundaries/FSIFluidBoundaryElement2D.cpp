@@ -265,12 +265,6 @@ void FSIFluidBoundaryElement2D::zeroLoad()
         m_load->Zero();
 }
 
-int FSIFluidBoundaryElement2D::addLoad(ElementalLoad* theLoad, double loadFactor)
-{
-    opserr << "FSIFluidBoundaryElement2D::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-    return -1;
-}
-
 int FSIFluidBoundaryElement2D::addInertiaLoadToUnbalance(const Vector& accel)
 {
     // only if mass terms are included

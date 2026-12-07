@@ -584,15 +584,6 @@ void ElastomericBearingPlasticity2d::zeroLoad()
 }
 
 
-int ElastomericBearingPlasticity2d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"ElastomericBearingPlasticity2d::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << ".\n";
-    
-    return -1;
-}
-
 
 int ElastomericBearingPlasticity2d::addInertiaLoadToUnbalance(const Vector &accel)
 {

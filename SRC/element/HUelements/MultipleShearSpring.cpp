@@ -815,15 +815,6 @@ void MultipleShearSpring::zeroLoad()
 }
 
 
-int MultipleShearSpring::addLoad(ElementalLoad *theLoad, double loadFactor)
-{  
-  opserr <<"MultipleShearSpring::addLoad() - "
-	 << "load type unknown for element: "
-	 << this->getTag() << endln;
-  
-  return -1;
-}
-
 
 int MultipleShearSpring::addInertiaLoadToUnbalance(const Vector &accel)
 {

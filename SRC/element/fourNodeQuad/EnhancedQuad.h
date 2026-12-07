@@ -81,7 +81,6 @@ class EnhancedQuad : public Element {
 
     //zero the load -- what load?
     void zeroLoad( ) ;
-    int addLoad(ElementalLoad *theLoad, double loadFactor);
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     //get residual

@@ -572,13 +572,6 @@ CoupledZeroLength::zeroLoad(void)
 }
 
 int 
-CoupledZeroLength::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "CoupledZeroLength::addLoad - load type unknown for truss with tag: " << this->getTag() << endln;
-  return -1;
-}
-
-int 
 CoupledZeroLength::addInertiaLoadToUnbalance(const Vector &accel)
 {
   // does nothing as element has no mass yet!

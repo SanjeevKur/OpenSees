@@ -681,15 +681,6 @@ void TwoNodeLinkSection::zeroLoad()
 }
 
 
-int TwoNodeLinkSection::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"TwoNodeLinkSection::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int TwoNodeLinkSection::addInertiaLoadToUnbalance(const Vector &accel)
 {

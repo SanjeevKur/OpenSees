@@ -665,14 +665,6 @@ void
 }
 
 int 
-	Truss2::addLoad(ElementalLoad *theLoad, double loadFactor)
-
-{  
-	opserr <<"Truss2::addLoad - load type unknown for truss with tag: " << this->getTag() << endln; 
-	return -1;
-}
-
-int 
 	Truss2::addInertiaLoadToUnbalance(const Vector &accel)
 {
 	// check for a quick return

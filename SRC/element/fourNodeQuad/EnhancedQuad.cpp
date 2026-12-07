@@ -710,13 +710,6 @@ void  EnhancedQuad::zeroLoad( )
 }
 
 int
-EnhancedQuad::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "EnhancedQuad::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-  return -1;
-}
-
-int
 EnhancedQuad::addInertiaLoadToUnbalance(const Vector &accel)
 {
   static const int numberGauss = 4 ;

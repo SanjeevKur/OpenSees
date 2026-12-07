@@ -644,14 +644,6 @@ CorotTruss2::zeroLoad(void)
 	return;
 }
 
-int 
-CorotTruss2::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "CorotTruss2::addLoad - load type unknown for truss with tag: " << this->getTag() << endln;
-  
-  return -1;
-}
-
 
 
 int 

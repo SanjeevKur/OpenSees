@@ -683,15 +683,6 @@ void RJWatsonEQS2d::zeroLoad()
 }
 
 
-int RJWatsonEQS2d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"RJWatsonEQS2d::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << ".\n";
-    
-    return -1;
-}
-
 
 int RJWatsonEQS2d::addInertiaLoadToUnbalance(const Vector &accel)
 {

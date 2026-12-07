@@ -719,15 +719,6 @@ void HDR::zeroLoad()
 }
 
 
-int HDR::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"HDR::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int HDR::addInertiaLoadToUnbalance(const Vector &accel)
 {

@@ -1202,13 +1202,6 @@ RockingBC::zeroLoad(void)
   return;
 }
 
-int 
-RockingBC::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	opserr << "RockingBC::addLoad()  -- load type unknown for element with tag: " << this->getTag() << endln;
-	return -1;
-}
-
 int
 RockingBC::addInertiaLoadToUnbalance(const Vector &accel)
 {

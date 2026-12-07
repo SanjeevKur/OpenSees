@@ -603,13 +603,6 @@ CorotTrussSection::zeroLoad(void)
 }
 
 int 
-CorotTrussSection::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "CorotTrussSection::addLoad - load type unknown for truss with tag: " <<  this->getTag() << endln;
-  return -1;
-}
-
-int 
 CorotTrussSection::addInertiaLoadToUnbalance(const Vector &accel)
 {
     // check for quick return

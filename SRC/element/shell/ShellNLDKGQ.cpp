@@ -1223,13 +1223,6 @@ void  ShellNLDKGQ::zeroLoad( )
 }
 
 
-int 
-ShellNLDKGQ::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "ShellNLDKGQ::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-  return -1;
-}
-
 
 
 int 

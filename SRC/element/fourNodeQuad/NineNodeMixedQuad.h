@@ -95,7 +95,6 @@ class NineNodeMixedQuad : public Element {
     const Matrix &getMass();
 
     void zeroLoad( ) ;
-    int addLoad(ElementalLoad *theLoad, double loadFactor);
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     //get residual

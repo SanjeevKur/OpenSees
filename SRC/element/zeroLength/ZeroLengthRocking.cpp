@@ -587,14 +587,6 @@ ZeroLengthRocking::zeroLoad(void)
 }
 
 int 
-ZeroLengthRocking::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr << "ZeroLengthRocking::addLoad - load type unknown for element with tag: " << this->getTag() << endln;
-
-    return -1;
-}
-
-int 
 ZeroLengthRocking::addInertiaLoadToUnbalance(const Vector &accel)
 {
     // does nothing as element has no mass yet!
