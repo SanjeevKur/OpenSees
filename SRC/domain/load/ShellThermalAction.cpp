@@ -156,17 +156,18 @@ ShellThermalAction::getData(int &type, double loadFactor)
 	return data;
 }
 
-void 
-ShellThermalAction::applyLoad(const Vector &factors) 
+int
+ShellThermalAction::applyLoad(const Vector &factors)
 {
 	for(int i=0; i<9 ;i++) {
 		TempApp[i]= Temp[i]*factors(i);
 	}
-	if (theElement != 0)
-    theElement->addLoad(this, factors(0));
+	if (theElement == 0)
+	  return ElementalLoad::applyLoad(factors);  // reports the missing element
+	return theElement->addLoad(this, factors(0));
 }
 
-void 
+int
 ShellThermalAction::applyLoad(double loadfactor)
 {
 	// first determine the load factor
@@ -181,8 +182,9 @@ ShellThermalAction::applyLoad(double loadfactor)
 		  TempApp[i]=Temp[i]*loadfactor;
 		}
 	}
-	if (theElement != 0)
-    theElement->addLoad(this, loadfactor);
+	if (theElement == 0)
+	  return ElementalLoad::applyLoad(loadfactor);  // reports the missing element
+	return theElement->addLoad(this, loadfactor);
 }
 
 

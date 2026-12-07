@@ -915,10 +915,10 @@ PartitionedDomain::getNumElements(void) const
   return result;
 }
 
-void
+int
 PartitionedDomain::applyLoad(double timeStep)
 {
-  this->Domain::applyLoad(timeStep);
+  int result = this->Domain::applyLoad(timeStep);
 
   // do the same for all the subdomains
   if (theSubdomains != 0) {
@@ -926,9 +926,11 @@ PartitionedDomain::applyLoad(double timeStep)
     TaggedObject *theObject;
     while ((theObject = theSubsIter()) != 0) {
       Subdomain *theSub = (Subdomain *)theObject;
-      theSub->applyLoad(timeStep);
+      if (theSub->applyLoad(timeStep) < 0 && result == 0)
+        result = -1;
     }
   }
+  return result;
 }
 
 
@@ -1074,8 +1076,10 @@ PartitionedDomain::barrierCheck(int res)
 int
 PartitionedDomain::update(double newTime, double dT)
 {
-  this->applyLoad(newTime);
+  int loadResult = this->applyLoad(newTime);
   int res = this->Domain::update();
+  if (loadResult < 0 && res == 0)
+    res = loadResult;
 
   // do the same for all the subdomains
   if (theSubdomains != 0) {

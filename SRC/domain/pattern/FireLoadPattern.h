@@ -56,7 +56,7 @@ class FireLoadPattern : public LoadPattern
     ~FireLoadPattern();
     FireLoadPattern(int tag, int classTag);
     
-    void applyLoad(double time);
+    int applyLoad(double time);
 	
     bool addSP_Constraint(SP_Constraint *);
 

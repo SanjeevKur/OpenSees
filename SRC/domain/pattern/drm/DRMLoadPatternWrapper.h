@@ -47,7 +47,7 @@ class DRMLoadPatternWrapper : public LoadPattern
 
     void initialize();
 
-    void applyLoad(double time);
+    int applyLoad(double time);
 
     int sendSelf(int commitTag, Channel& theChannel); 
 

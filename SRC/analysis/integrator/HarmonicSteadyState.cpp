@@ -126,7 +126,8 @@ HarmonicSteadyState::newStep(void)
     double currentLambda = theModel->getCurrentDomainTime();
 
     currentLambda += deltaLambda;
-    theModel->applyLoadDomain(currentLambda);
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+        return -1;
 
     numIncrLastStep = 0;
 

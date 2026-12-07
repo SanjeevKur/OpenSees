@@ -1608,13 +1608,13 @@ int OPS_recorderValue(ClientData clientData, Tcl_Interp *interp, int argc, TCL_C
 int 
 resetModel(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv)
 {
-	theDomain.revertToStart();
+	int res = theDomain.revertToStart();
 
 	if (theTransientIntegrator != 0) {
 		theTransientIntegrator->revertToStart();
 	}
-	
-	return TCL_OK;
+
+	return (res < 0) ? TCL_ERROR : TCL_OK;
 }
 
 int
@@ -7759,7 +7759,8 @@ calculateNodalReactions(ClientData clientData, Tcl_Interp *interp, int argc, TCL
       incInertia = 2;
   }
 
-  theDomain.calculateNodalReactions(incInertia);
+  if (theDomain.calculateNodalReactions(incInertia) < 0)
+    return TCL_ERROR;
 
   return TCL_OK;
 }
@@ -8608,15 +8609,15 @@ InitialStateAnalysis(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Ch
     opserr << "InitialStateAnalysis OFF" <<endln;
     
     // call revert to start to zero the displacements
-    theDomain.revertToStart();
-    
+    int res = theDomain.revertToStart();
+
     // set global variable to false
     // FMK changes for parallel
     // ops_InitialStateAnalysis = false;
     InitialStateParameter theP(false);
     theP.setDomain(&theDomain);
 
-    return TCL_OK;
+    return (res < 0) ? TCL_ERROR : TCL_OK;
     
   } else {
     opserr << "WARNING: Incorrect arguments - want InitialStateAnalysis on, or InitialStateAnalysis off" << endln;

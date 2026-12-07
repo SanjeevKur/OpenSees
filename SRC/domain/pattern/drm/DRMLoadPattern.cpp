@@ -62,7 +62,7 @@ DRMLoadPattern::setMaps()
   this->myHandler->seteleMap(this->elem,this->storage,this->storage2);
 }
 
-void
+int
 DRMLoadPattern::applyLoad(double time)
 {
   DRMBoundaryLayerDecorator *myDecorator = new DRMBoundaryLayerDecorator();
@@ -91,4 +91,5 @@ DRMLoadPattern::applyLoad(double time)
     }
   }
   delete myDecorator;
+  return 0;
 }

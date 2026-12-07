@@ -119,26 +119,24 @@ NodalLoad::getNodeTag(void) const
 }
 
 
-void
+int
 NodalLoad::applyLoad(double loadFactor)
 {
     if (myNodePtr == 0) {
       Domain *theDomain=this->getDomain();
-      if ((theDomain == 0) || 
+      if ((theDomain == 0) ||
 	  (myNodePtr = theDomain->getNode(myNode)) == 0) {
 	opserr << "WARNING NodalLoad::applyLoad() - No associated Node node " ;
 	opserr << " for NodalLoad " << *this;
-	return;
+	return -1;
       }
     }
 
     // add the load times the loadfactor to nodal unbalanced load
     if (konstant == false)
-	myNodePtr->addUnbalancedLoad(*load,loadFactor);
+	return myNodePtr->addUnbalancedLoad(*load,loadFactor);
     else
-	myNodePtr->addUnbalancedLoad(*load,1.0);	
-    
-    //    opserr << "loadFactor: " << loadFactor << *myNodePtr;
+	return myNodePtr->addUnbalancedLoad(*load,1.0);
 }
 
 void
@@ -327,9 +325,9 @@ NodalLoad::getExternalForceSensitivity(int gradNumber)
 
 
 //Adding general function for using NodalThermalAction, L.Jiang [SIF]
-void
+int
 NodalLoad::applyLoad(Vector& loadFactors) {
-
+  return 0;
 }
 
 const Vector&

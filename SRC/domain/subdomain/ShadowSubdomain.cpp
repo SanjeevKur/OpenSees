@@ -891,7 +891,7 @@ ShadowSubdomain::getNodeGraph(void)
 }
 
     
-void 
+int
 ShadowSubdomain::applyLoad(double time)
 {
   DomainDecompositionAnalysis *theDDA = this->getDDAnalysis();
@@ -899,10 +899,18 @@ ShadowSubdomain::applyLoad(double time)
     msgData(0) = ShadowActorSubdomain_applyLoad;
     Vector data(4);
     data(0) = time;
-  
+
     this->sendID(msgData);
-    this->sendVector(data);    
+    this->sendVector(data);
+
+    // the actor replies with the result of applying its loads
+    if (this->recvID(msgData) != 0) {
+      opserr << "ShadowSubdomain::applyLoad - failed to receive the result\n";
+      return -1;
+    }
+    return msgData(0);
   }
+  return 0;
 }
 
 

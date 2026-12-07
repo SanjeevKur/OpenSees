@@ -224,7 +224,8 @@ int HHTHSFixedNumIter::newStep(double _deltaT)
     // increment the time to t+alpha*deltaT and apply the load
     double time = theModel->getCurrentDomainTime();
     time += alphaF*deltaT;
-    theModel->applyLoadDomain(time);
+    if (theModel->applyLoadDomain(time) < 0)
+        return -1;
     
     return 0;
 }
