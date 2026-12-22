@@ -32,14 +32,14 @@ def material(tag=1):
 
 
 def test_abandoned_plastic_trial_is_not_committed():
-    # a plastic trial (strain 2), then an elastic one (strain 0.5) is committed:
-    # nothing plastic was committed, so the stress at strain 0 is 0
+    # a plastic trial (strain 2), then an elastic one (strain 0.5) is committed
+    # (setStrain sets the trial strain and commits it): nothing plastic was
+    # committed, so the stress at strain 0 is 0
     ops.model("basic", "-ndm", 1, "-ndf", 1)
     material()
     ops.testUniaxialMaterial(1)
     ops.setTrialStrain(2.0)
-    ops.setTrialStrain(0.5)
-    ops.commitState()
+    ops.setStrain(0.5)
     ops.setTrialStrain(0.0)
     assert ops.getStress() == 0.0
     assert ops.getTangent() == E
@@ -53,9 +53,8 @@ def test_committed_plastic_state_is_kept():
     material()
     ops.testUniaxialMaterial(1)
     eps_p = (2.0 * E - FY) / (E + HISO + HKIN)
-    ops.setTrialStrain(2.0)
+    ops.setStrain(2.0)
     assert ops.getStress() == pytest.approx(2.0 * E - E * eps_p, rel=1e-14)
-    ops.commitState()
     ops.setTrialStrain(0.0)
     assert ops.getStress() == pytest.approx(-E * eps_p, rel=1e-14)
 
