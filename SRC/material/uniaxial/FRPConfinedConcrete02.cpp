@@ -165,6 +165,12 @@ m_fc0(-fc0), m_Ec(Ec), m_epsc0(-ec0), m_Ets(Ets), m_ft(-ft), m_Unit(Unit)
 	m_bUltimate = false;
 	m_trialTangentlast = m_trialTangent;
 
+	// the trial history not set above, then the committed copies of all of
+	// it: every trial starts from the committed state
+	m_Ere = m_sigunn1 = m_epsun = m_sigun = m_epsre = m_sigre = 0.0;
+	m_epsref = m_sigref = m_signew = m_omg = m_omgful = 0.0;
+	this->commitState();
+
 	// AddingSensitivity:BEGIN /////////////////////////////////////
 	parameterID = 0;
 	SHVs = 0;
@@ -218,6 +224,12 @@ FRPConfinedConcrete02::FRPConfinedConcrete02(int tag, double fc0, double Ec, dou
 	m_bSmallStress = false;
 	m_bUltimate = false;
 	m_trialTangentlast = m_trialTangent;
+
+	// the trial history not set above, then the committed copies of all of
+	// it: every trial starts from the committed state
+	m_Ere = m_sigunn1 = m_epsun = m_sigun = m_epsre = m_sigre = 0.0;
+	m_epsref = m_sigref = m_signew = m_omg = m_omgful = 0.0;
+	this->commitState();
 
 	// AddingSensitivity:BEGIN /////////////////////////////////////
 	parameterID = 0;
@@ -279,6 +291,12 @@ FRPConfinedConcrete02::FRPConfinedConcrete02(int tag, double fc0, double Ec, dou
 	m_bUltimate = false;
 	m_trialTangentlast = m_trialTangent;
 
+	// the trial history not set above, then the committed copies of all of
+	// it: every trial starts from the committed state
+	m_Ere = m_sigunn1 = m_epsun = m_sigun = m_epsre = m_sigre = 0.0;
+	m_epsref = m_sigref = m_signew = m_omg = m_omgful = 0.0;
+	this->commitState();
+
 	// AddingSensitivity:BEGIN /////////////////////////////////////
 	parameterID = 0;
 	SHVs = 0;
@@ -306,14 +324,16 @@ FRPConfinedConcrete02::~FRPConfinedConcrete02()
 int 
 FRPConfinedConcrete02::setTrialStrain(double strain, double strainRate)
 {
+	// every trial starts from the committed state (the loading flag, the
+	// cycle counts, the plastic strain, the ultimate flag and the rest of the
+	// history are otherwise left by the previous trial)
+	this->revertToLastCommit();
 
 	m_Tstrain = -strain;
 
 	if (m_bUltimate)
 	{
 		m_Tstress = 0.0;
-		m_trialStrainlast = m_Tstrain;
-		m_trialStresslast = m_Tstress;
 		m_trialTangent = 1e-15;
 		return 0;
 	}
@@ -321,8 +341,6 @@ FRPConfinedConcrete02::setTrialStrain(double strain, double strainRate)
 	if (m_Tstrain == m_trialStrainlast && m_trialStrainlast == 0.0)
 	{
 		m_Tstress = 0.0;
-		m_trialStrainlast = m_Tstrain;
-		m_trialStresslast = m_Tstress;
 		return 0;
 	}
 	if (fabs(m_Tstrain - m_trialStrainlast) <= 1e-15) //Lu JY add  2009.06.06
@@ -339,8 +357,6 @@ FRPConfinedConcrete02::setTrialStrain(double strain, double strainRate)
 		if (m_Tstrain > m_epscu)
 		{
 			m_Tstress = 0.0;
-			m_trialStrainlast = m_Tstrain;
-			m_trialStresslast = m_Tstress;
 			m_trialTangent = 1e-15;
 			m_bUltimate = true;
 			return 0;
@@ -386,9 +402,9 @@ FRPConfinedConcrete02::setTrialStrain(double strain, double strainRate)
 				}
 				// Calculate reference point
 				GetRefPoint();
-				if (m_n >= 2 && (m_epsreflast - m_epspl)!=0)
+				if (m_n >= 2 && (m_epsref - m_epspl)!=0)
 				{
-					m_gamare = (m_epsun - m_epspl)/(m_epsreflast - m_epspl); // Eq.29 (Lam and Teng 2009)
+					m_gamare = (m_epsun - m_epspl)/(m_epsref - m_epspl); // Eq.29 (Lam and Teng 2009)
 					// Calculate effective cyclic loading num
 					if (m_gamare > 0.7 && m_betaun > 0.7) // Eq.30 (Lam and Teng 2009)
 						m_ne +=1;
@@ -1108,9 +1124,6 @@ FRPConfinedConcrete02::GetRefPoint()
 	{
 		m_epsref = m_epsunenv;
 		m_sigref = m_sigunenv;
-
-		m_epsreflast = m_epsref;
-		m_sigreflast = m_sigref;
 	}
 	else if (m_n >= 2)
 	{
@@ -1121,11 +1134,11 @@ FRPConfinedConcrete02::GetRefPoint()
 		}
 		else
 		{
-			m_epsref = m_epsun;	
-			m_sigref = m_sigun;	
+			m_epsref = m_epsun;
+			m_sigref = m_sigun;
 		}
-		m_epsreflast = m_epsref;
-		m_sigreflast = m_sigref;
+		// the committed reference point (m_epsreflast) is read above and
+		// is written only by commitState
 	}
 }
 
