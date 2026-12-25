@@ -59,6 +59,7 @@ class FilePlotter : public Recorder
     int plotFiles();
 
     int record(int commitTag, double timeStamp);
+    int timeSet(double newTime) {nextTimeStampToRecord = newTime; return 0;}
     int playback(int commitTag);
     int restart(void);    
 

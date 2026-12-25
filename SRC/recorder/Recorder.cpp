@@ -53,6 +53,12 @@ Recorder::restart(void)
   return 0;
 }
 
+int
+Recorder::timeSet(double newTime)
+{
+  return 0;
+}
+
 int 
 Recorder::flush(void)
 {
