@@ -1696,6 +1696,13 @@ int OPS_CTest()
     	return -1;
     }
 
+    // a test refused by its reader (it printed why) is an error, and the
+    // test defined before stays: setCTest(0) would delete it
+    if (theTest == 0) {
+	opserr << "WARNING test " << type << " was not created; the test defined before is kept\n";
+	return -1;
+    }
+
     // set test
     if (cmds != 0) {
 	cmds->setCTest(theTest);
