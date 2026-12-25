@@ -175,7 +175,9 @@ Dodd_Restrepo::Dodd_Restrepo(int tag,
   FpsLast = 0.0;
   YpTan = Youngs;
   YpTanLast = Youngs;
-    
+  Fs = 0.0;
+  YTan = Youngs;
+
   this->commitState();
 }
 
@@ -218,23 +220,11 @@ Dodd_Restrepo::setTrialStrain(double strain, double strainRate)
   if (fabs(strain-tStrain) > DBL_EPSILON) {
     tStrain = strain;
 
-    Epr[1]= cEpr[1];     Epr[0]= cEpr[0];   
-    Fpr[1]= cFpr[1];     Fpr[0]= cFpr[0];   
-    Epa[1]= cEpa[1];     Epa[0]= cEpa[0];   
-    Fpa[1]= cFpa[1];     Fpa[0]= cFpa[0];   
-    Epo[1]= cEpo[1];     Epo[0]= cEpo[0];   
-    EpoMax  = cEpoMax; 
-    EpsuSh[1]= cEpsuSh[1];  EpsuSh[0]= cEpsuSh[0];
-    YoungsUn = cYoungsUn;
-    Power[1]= cPower[1];  Power[0]= cPower[0]; 
-    BFlag[1]= cBFlag[1];   BFlag[0]= cBFlag[0];
-    LMR = cLMR;
-    EprM[1]= cEprM[1];    EprM[0]= cEprM[0];  
-    FprM[1]= cFprM[1];    FprM[0]= cFprM[0];  
-    EpaM[1]= cEpaM[1];    EpaM[0]= cEpaM[0];  
-    FpaM[1]= cFpaM[1];    FpaM[0]= cFpaM[0];  
-    YpTanM[1]= cYpTanM[1]; YpTanM[0]= cYpTanM[0];
-    PowerM[1]= cPowerM[1]; PowerM[0]= cPowerM[0];
+    // the history arrays, and the values the Fortran routine writes besides
+    // them (Fy and Fpsu through Bausch1 and the rupture path; Fs, YpTan and
+    // YTan, which the rupture path leaves as they were), from the committed
+    // state
+    this->restoreCommitted();
     
     steel_ (&tStrain, &EpsLast, &FpsLast, &YpTanLast, 
 	     &EpsOld, &Fy, &Epy,  &EpSH, &Epsu, 
@@ -258,23 +248,11 @@ Dodd_Restrepo::setTrial(double strain, double &stress, double &stiff, double str
     // Store the strain
     tStrain = strain;
 
-    Epr[1]= cEpr[1];     Epr[0]= cEpr[0];   
-    Fpr[1]= cFpr[1];     Fpr[0]= cFpr[0];   
-    Epa[1]= cEpa[1];     Epa[0]= cEpa[0];   
-    Fpa[1]= cFpa[1];     Fpa[0]= cFpa[0];   
-    Epo[1]= cEpo[1];     Epo[0]= cEpo[0];   
-    EpoMax  = cEpoMax; 
-    EpsuSh[1]= cEpsuSh[1];  EpsuSh[0]= cEpsuSh[0];
-    YoungsUn = cYoungsUn;
-    Power[1]= cPower[1];  Power[0]= cPower[0]; 
-    BFlag[1]= cBFlag[1];   BFlag[0]= cBFlag[0];
-    LMR = cLMR;
-    EprM[1]= cEprM[1];    EprM[0]= cEprM[0];  
-    FprM[1]= cFprM[1];    FprM[0]= cFprM[0];  
-    EpaM[1]= cEpaM[1];    EpaM[0]= cEpaM[0];  
-    FpaM[1]= cFpaM[1];    FpaM[0]= cFpaM[0];  
-    YpTanM[1]= cYpTanM[1]; YpTanM[0]= cYpTanM[0];
-    PowerM[1]= cPowerM[1]; PowerM[0]= cPowerM[0];
+    // the history arrays, and the values the Fortran routine writes besides
+    // them (Fy and Fpsu through Bausch1 and the rupture path; Fs, YpTan and
+    // YTan, which the rupture path leaves as they were), from the committed
+    // state
+    this->restoreCommitted();
 
     steel_ (&tStrain, &EpsLast, &FpsLast, &YpTanLast, 
 	    &EpsOld, &Fy, &Epy,  &EpSH, &Epsu, 
@@ -398,8 +376,41 @@ Dodd_Restrepo::commitState(void)
   cYpTanM[1]= YpTanM[1];  cYpTanM[0]= YpTanM[0];
   cPowerM[1]= PowerM[1];  cPowerM[0]= PowerM[0];
 
-  
+  cFy = Fy;
+  cFpsu = Fpsu;
+  cFs = Fs;
+  cYpTan = YpTan;
+  cYTan = YTan;
+
   return 0;
+}
+
+void
+Dodd_Restrepo::restoreCommitted(void)
+{
+  Epr[1]= cEpr[1];     Epr[0]= cEpr[0];
+  Fpr[1]= cFpr[1];     Fpr[0]= cFpr[0];
+  Epa[1]= cEpa[1];     Epa[0]= cEpa[0];
+  Fpa[1]= cFpa[1];     Fpa[0]= cFpa[0];
+  Epo[1]= cEpo[1];     Epo[0]= cEpo[0];
+  EpoMax  = cEpoMax;
+  EpsuSh[1]= cEpsuSh[1];  EpsuSh[0]= cEpsuSh[0];
+  YoungsUn = cYoungsUn;
+  Power[1]= cPower[1];  Power[0]= cPower[0];
+  BFlag[1]= cBFlag[1];   BFlag[0]= cBFlag[0];
+  LMR = cLMR;
+  EprM[1]= cEprM[1];    EprM[0]= cEprM[0];
+  FprM[1]= cFprM[1];    FprM[0]= cFprM[0];
+  EpaM[1]= cEpaM[1];    EpaM[0]= cEpaM[0];
+  FpaM[1]= cFpaM[1];    FpaM[0]= cFpaM[0];
+  YpTanM[1]= cYpTanM[1]; YpTanM[0]= cYpTanM[0];
+  PowerM[1]= cPowerM[1]; PowerM[0]= cPowerM[0];
+
+  Fy = cFy;
+  Fpsu = cFpsu;
+  Fs = cFs;
+  YpTan = cYpTan;
+  YTan = cYTan;
 }
 
 int
@@ -408,6 +419,8 @@ Dodd_Restrepo::revertToLastCommit(void)
   tStrain = cStrain;
   tStress = cStress;
   tTangent = cTangent;
+
+  this->restoreCommitted();
 
   return 0;
 }
