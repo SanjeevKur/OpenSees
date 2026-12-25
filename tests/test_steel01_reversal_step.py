@@ -19,20 +19,49 @@ import pytest
 #     sigma = b E0 eps + shiftP fy (1 - b),
 #     shiftP = 1 + a3 ((eps_max - eps_min) / (2 a4 eps_y))^0.8.
 #
-# A step that reverses and goes on to the bound must give that stress whether
-# it is one step or many. The default a1 = a3 = 0 has no shift and is a control.
-# Steel01Thermal at ambient temperature carries the same code.
+# The first step after a reversal already lies on the band the reversal sets.
+# When that step reaches the opposite edge (one step, or the first of a few
+# large ones), its stress must be on the widened edge; later steps of the same
+# leg return to it in any case, so every step is compared, not only the last.
+# The default a1 = a3 = 0 has no shift and is a control. Steel01Thermal at
+# ambient temperature carries the same code.
 
 FY, E0, B = 420.0, 2.0e5, 0.01
 EPSY = FY / E0
 
-HARDENING = [(0.05, 5.0, 0.05, 5.0), (0.2, 2.0, 0.2, 2.0), (0.0, 1.0, 0.0, 1.0)]
+HARDENING = [(0.05, 5.0, 0.05, 5.0), (0.2, 2.0, 0.2, 2.0), (0.2, 1.0, 0.1, 1.0), (0.0, 1.0, 0.0, 1.0)]
 AMPLITUDES = [0.005, 0.010, 0.030]
 STEPS = [1, 2, 3, 5, 20]
 
 
 def _shift(a, a_scale, strain_range):
    return 1.0 + a * (strain_range / (2.0 * a_scale * EPSY)) ** 0.8
+
+
+def _band_rule(path, a):
+   """The stress at every strain of the path by the band rule above, written
+   from the rule: at a reversal (an increment of the opposite sign to the last
+   one, at the committed strain) record the extreme and set the shift of the
+   edge being approached, then clip the elastic trial to the band."""
+   a1, a2, a3, a4 = a
+   eps_c, sig_c, eps_max, eps_min, shift_p, shift_n, loading = 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0
+   stresses = []
+   for eps in path:
+      d = eps - eps_c
+      if d > 0.0 and loading == -1:
+         eps_min = min(eps_min, eps_c)
+         shift_p = _shift(a3, a4, eps_max - eps_min)
+      if d < 0.0 and loading == 1:
+         eps_max = max(eps_max, eps_c)
+         shift_n = _shift(a1, a2, eps_max - eps_min)
+      if d != 0.0:
+         loading = 1 if d > 0.0 else -1
+      upper = B * E0 * eps + shift_p * FY * (1.0 - B)
+      lower = B * E0 * eps - shift_n * FY * (1.0 - B)
+      sig = max(lower, min(upper, sig_c + E0 * d))
+      stresses.append(sig)
+      eps_c, sig_c = eps, sig
+   return stresses
 
 
 def _material_path(material, a, path):
@@ -56,7 +85,11 @@ def test_a_reversal_gives_the_band_whatever_the_number_of_steps(material, a, amp
    A = amplitude
    down = [A - 2.0 * A * k / n for k in range(1, n + 1)]
    up = [-A + 2.0 * A * k / n for k in range(1, n + 1)]
-   stresses = _material_path(material, a, [A] + down + up + down)
+   path = [A] + down + up + down
+   stresses = _material_path(material, a, path)
+   for step, (s, expected) in enumerate(zip(stresses, _band_rule(path, a))):
+      assert s == pytest.approx(expected, rel=1e-12, abs=1e-9 * FY), (step, path[step])
+
    s_first_down = stresses[n]
    s_up = stresses[2 * n]
    s_second_down = stresses[3 * n]
