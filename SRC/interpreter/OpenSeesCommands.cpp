@@ -1874,6 +1874,7 @@ int OPS_Integrator()
 
     } else {
 	opserr<<"WARNING unknown integrator type "<<type<<"\n";
+	return -1;
     }
 
     // set integrator
@@ -1885,6 +1886,10 @@ int OPS_Integrator()
 	if (cmds != 0) {
 	    cmds->setTransientIntegrator(ti);
 	}
+    } else {
+	// the integrator could not be made (its arguments were refused): an
+	// error, not a success that leaves the previous integrator in place
+	return -1;
     }
 
     return 0;
@@ -1943,6 +1948,7 @@ int OPS_Algorithm()
 
     } else {
 	opserr<<"WARNING unknown algorithm type "<<type<<"\n";
+	return -1;
     }
 
     // set algorithm
@@ -1950,6 +1956,10 @@ int OPS_Algorithm()
 	if (cmds != 0) {
 	    cmds->setAlgorithm(theAlgo);
 	}
+    } else {
+	// the algorithm could not be made (its arguments were refused): an
+	// error, not a success that leaves the previous algorithm in place
+	return -1;
     }
 
     return 0;
@@ -1997,6 +2007,7 @@ int OPS_Analysis() {
 
   } else {
     opserr << "WARNING unknown analysis type " << type << "\n";
+    return -1;
   }
 
   return 0;
