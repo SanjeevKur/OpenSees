@@ -104,6 +104,9 @@ class KikuchiAikenHDR : public UniaxialMaterial
   double c;   //c
   double xm;  //maximum strain
   double fm;  //maximum stress
+  // committed values of the parameters above (they are set by a trial
+  // reaching a new maximum and read by later trials)
+  double commitGeq, commitU, commitN, commitA, commitC, commitXm, commitFm;
   //double x;   //normarized strain
   //double alpha; //
   //double q1Tan; //tangent of Q1
