@@ -85,6 +85,10 @@ class LoadPattern : public DomainComponent
     // applyLoad applies every load and returns 0, or a negative value if a
     // load could not be applied
     virtual int applyLoad(double pseudoTime = 0.0);
+    // true if applyLoad applies each element load with a vector of load
+    // factors (ElementalLoad::applyLoad(const Vector &), FireLoadPattern) rather
+    // than one factor; Domain::addElementalLoad asks the element accordingly
+    virtual bool appliesLoadFactorVector(void) const {return false;}
     virtual void setLoadConstant(void);
 	virtual void unsetLoadConstant(void);
     virtual double getLoadFactor(void);

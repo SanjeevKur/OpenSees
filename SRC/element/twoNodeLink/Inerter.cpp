@@ -638,15 +638,6 @@ void Inerter::zeroLoad()
 }
 
 
-int Inerter::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"Inerter::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int Inerter::addInertiaLoadToUnbalance(const Vector &accel)
 {

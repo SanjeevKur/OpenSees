@@ -228,6 +228,14 @@ Beam3dThermalAction::getData(int &type, double loadFactor)
 }
 
 
+// applyLoad(const Vector &) applies this load through the element's
+// addLoad(load, factor), so both paths ask that addLoad's list
+bool
+Beam3dThermalAction::isTakenBy(const Element &theEle, bool loadFactorVector) const
+{
+	return theEle.canTakeLoad(this->getLoadType());
+}
+
 int
 Beam3dThermalAction::applyLoad(const Vector &factors)
 {
@@ -243,8 +251,8 @@ Beam3dThermalAction::applyLoad(const Vector &factors)
 	}
 
 
-	if (theElement == 0)
-	  return ElementalLoad::applyLoad(factors);  // reports the missing element
+	if (theElement == 0 || this->isTakenBy(*theElement, true) == false)
+	  return ElementalLoad::applyLoad(factors);  // reports the missing element or the refusal
 	return theElement->addLoad(this, factors(0));
 }
 
@@ -279,8 +287,8 @@ Beam3dThermalAction::applyLoad(double loadfactor)
 	}
 
 	//This will be called to send load factor to element
-	if (theElement == 0)
-	  return ElementalLoad::applyLoad(loadfactor);  // reports the missing element
+	if (theElement == 0 || this->isTakenBy(*theElement, false) == false)
+	  return ElementalLoad::applyLoad(loadfactor);  // reports the missing element or the refusal
 	return theElement->addLoad(this, loadfactor);
 }
 int 

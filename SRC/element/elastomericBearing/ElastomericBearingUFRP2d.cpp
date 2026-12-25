@@ -624,15 +624,6 @@ void ElastomericBearingUFRP2d::zeroLoad()
 }
 
 
-int ElastomericBearingUFRP2d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"ElastomericBearingUFRP2d::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << ".\n";
-    
-    return -1;
-}
-
 
 int ElastomericBearingUFRP2d::addInertiaLoadToUnbalance(const Vector &accel)
 {

@@ -594,13 +594,6 @@ beam3d02::zeroLoad(void)
     load.Zero();
 }
 
-int 
-beam3d02::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "beam3d02::addLoad() - beam " << this->getTag() << "load type unknown\n";
-  return -1;
-}
-
 int
 beam3d02::addInertiaLoadToUnbalance(const Vector &accel)
 {

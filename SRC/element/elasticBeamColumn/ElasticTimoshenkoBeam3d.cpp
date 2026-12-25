@@ -537,6 +537,12 @@ void ElasticTimoshenkoBeam3d::zeroLoad()
 }
 
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool ElasticTimoshenkoBeam3d::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam3dUniformLoad;
+}
+
 int ElasticTimoshenkoBeam3d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
     int type;

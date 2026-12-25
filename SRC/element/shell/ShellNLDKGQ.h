@@ -97,7 +97,6 @@ class ShellNLDKGQ : public Element {
 
     // methods for applying loads
     void zeroLoad( void );	
-    int addLoad( ElementalLoad *theLoad, double loadFactor );
     int addInertiaLoadToUnbalance( const Vector &accel );
 
     //get residual

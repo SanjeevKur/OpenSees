@@ -65,6 +65,7 @@ public:
     const Vector &getResistingForceIncInertia() override;
     void zeroLoad() override;
     int addLoad(ElementalLoad *load, double factor) override;
+    bool canTakeLoad(int loadType) const override;
     int addInertiaLoadToUnbalance(const Vector &accel) override;
     int sendSelf(int commitTag, Channel &channel) override;
     int recvSelf(int commitTag, Channel &channel, FEM_ObjectBroker &broker) override;

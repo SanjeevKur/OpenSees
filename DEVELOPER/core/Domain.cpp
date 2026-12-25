@@ -34,6 +34,7 @@
 
 #include <stdlib.h>
 #include <math.h>
+#include <vector>
 
 #include <OPS_Globals.h>
 #include <Domain.h>
@@ -908,7 +909,32 @@ Domain::addElementalLoad(ElementalLoad *load, int pattern)
 
 	return false;
     }
+
     LoadPattern *theLoadPattern = (LoadPattern *)thePattern;
+
+    // the element must exist and be able to apply the load as its pattern
+    // applies it: checked here, where the load is defined, so that eleLoad fails
+    // at the line that caused it (the element is asked again before the load is
+    // applied)
+    Element *theEle = this->getElement(load->getElementTag());
+    if (theEle == 0) {
+      opserr << "WARNING Domain::addElementalLoad - load " << load->getTag()
+             << ": element " << load->getElementTag() << " does not exist\n";
+      return false;
+    }
+    bool loadFactorVector = theLoadPattern->appliesLoadFactorVector();
+    if (load->isTakenBy(*theEle, loadFactorVector) == false) {
+      opserr << "WARNING " << theEle->getClassType() << " (element " << theEle->getTag()
+             << ", class tag " << theEle->getClassTag() << ") cannot take the element load "
+             << load->getClassType() << " (load " << load->getTag()
+             << ", type " << load->getLoadType() << ")";
+      if (loadFactorVector)
+        opserr << " in load pattern " << pattern
+               << ", which applies each load with a vector of load factors (Fire)";
+      opserr << "\n";
+      return false;
+    }
+
     bool result = theLoadPattern->addElementalLoad(load);
     if (result == false) {
       opserr << "Domain::addElementalLoad() - no pattern with tag" << 
@@ -1327,7 +1353,48 @@ Domain::removeElementalLoad(int tag, int loadPattern)
     return 0;
     
   return theLoadPattern->removeElementalLoad(tag);
-}    
+}
+
+
+// The element loads that name element eleTag, in every load pattern, removed
+// from their patterns and deleted. Called by whoever removes an element to
+// delete it (the remove element command, a failure removal), so that no load
+// is left pointing at the deleted element. removeElement alone leaves them:
+// it also moves elements (the partitioner moves their loads after them).
+// Prints how many loads each pattern lost; returns the number removed.
+int
+Domain::removeElementalLoads(int eleTag)
+{
+  int numRemoved = 0;
+  LoadPatternIter &thePatterns = this->getLoadPatterns();
+  LoadPattern *thePattern;
+  while ((thePattern = thePatterns()) != 0) {
+    // collect the tags first: the pattern's iterator cannot outlive a removal
+    std::vector<int> loadTags;
+    ElementalLoadIter &theLoads = thePattern->getElementalLoads();
+    ElementalLoad *theLoad;
+    while ((theLoad = theLoads()) != 0)
+      if (theLoad->getElementTag() == eleTag)
+        loadTags.push_back(theLoad->getTag());
+
+    int numPattern = 0;
+    for (size_t i = 0; i < loadTags.size(); i++) {
+      ElementalLoad *removed = thePattern->removeElementalLoad(loadTags[i]);
+      if (removed != 0) {
+        delete removed;
+        numPattern++;
+      }
+    }
+    if (numPattern > 0)
+      opserr << "Domain::removeElementalLoads - element " << eleTag << ": " << numPattern
+             << " element load(s) removed from load pattern " << thePattern->getTag() << endln;
+    numRemoved += numPattern;
+  }
+
+  if (numRemoved > 0)
+    this->domainChange();
+  return numRemoved;
+}
 
 
 SP_Constraint *

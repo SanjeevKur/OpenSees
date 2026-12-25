@@ -417,7 +417,14 @@ LysmerTriangle::zeroLoad(void)
   return;
 }
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+LysmerTriangle::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_LysmerVelocityLoader;
+}
+
+int
 LysmerTriangle::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
 	int type;

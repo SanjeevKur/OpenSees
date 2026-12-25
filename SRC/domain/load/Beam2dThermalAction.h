@@ -71,6 +71,8 @@ class Beam2dThermalAction : public ElementalLoad
   ~Beam2dThermalAction();
   
   const Vector &getData(int &type, double loadFactor);
+  int getLoadType(void) const {return ThermalActionType;}
+  bool isTakenBy(const Element &theEle, bool loadFactorVector) const;
   const char *getClassType(void) const {return "Beam2dThermalAction";}
   virtual int applyLoad(const Vector &loadFactors);
   virtual int applyLoad(double loadFactor);

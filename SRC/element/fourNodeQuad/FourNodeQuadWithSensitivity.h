@@ -76,6 +76,7 @@ class FourNodeQuadWithSensitivity : public Element
 
     void zeroLoad();
     int addLoad(ElementalLoad *theLoad, double loadFactor);
+    bool canTakeLoad(int loadType) const;
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     const Vector &getResistingForce(void);

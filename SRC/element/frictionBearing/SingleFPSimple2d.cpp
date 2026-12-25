@@ -666,15 +666,6 @@ void SingleFPSimple2d::zeroLoad(void)
 }
 
 
-int SingleFPSimple2d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"SingleFPSimple2d::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << ".\n";
-    
-    return -1;
-}
-
 
 int SingleFPSimple2d::addInertiaLoadToUnbalance(const Vector &accel)
 {

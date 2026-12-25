@@ -1164,13 +1164,6 @@ void  ASDShellQ4::zeroLoad()
 }
 
 int
-ASDShellQ4::addLoad(ElementalLoad* theLoad, double loadFactor)
-{
-    opserr << "ASDShellQ4::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-    return -1;
-}
-
-int
 ASDShellQ4::addInertiaLoadToUnbalance(const Vector& accel)
 {
     // Allocate load vector if necessary

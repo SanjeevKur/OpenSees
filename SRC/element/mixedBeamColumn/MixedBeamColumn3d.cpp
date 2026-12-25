@@ -1226,6 +1226,12 @@ void MixedBeamColumn3d::zeroLoad(void) {
   p0[4] = 0.0;
 }
 
+// the element loads addLoad applies (those BeamElementLoads evaluates):
+// asked when a load is defined and before it is applied
+bool MixedBeamColumn3d::canTakeLoad(int loadType) const {
+  return BeamElementLoads::supports3d(loadType);
+}
+
 int MixedBeamColumn3d::addLoad(ElementalLoad *theLoad, double loadFactor) {
   int type;
   const Vector &data = theLoad->getData(type, loadFactor);

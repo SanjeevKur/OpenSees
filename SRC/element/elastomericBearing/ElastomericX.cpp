@@ -776,15 +776,6 @@ void ElastomericX::zeroLoad()
 }
 
 
-int ElastomericX::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"ElastomericX::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int ElastomericX::addInertiaLoadToUnbalance(const Vector &accel)
 {

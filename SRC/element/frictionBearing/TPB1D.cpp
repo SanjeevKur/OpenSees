@@ -526,14 +526,6 @@ TPB1D::zeroLoad(void)
 }
 
 int 
-TPB1D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "TPB1D::addLoad - load type unknown for truss with tag: " << this->getTag() << endln;
-  
-  return -1;
-}
-
-int 
 TPB1D::addInertiaLoadToUnbalance(const Vector &accel)
 {
   // does nothing as element has no mass yet!

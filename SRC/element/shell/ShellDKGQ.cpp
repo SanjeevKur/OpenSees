@@ -1045,13 +1045,6 @@ void  ShellDKGQ::zeroLoad( )
 }
 
 
-int 
-ShellDKGQ::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "ShellDKGQ::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-  return -1;
-}
-
 
 
 int 

@@ -148,6 +148,7 @@ Mesh::clearEles() {
     for (int i = 0; i < eletags.Size(); ++i) {
         Element *ele = domain->removeElement(eletags(i));
         if (ele != 0) {
+            domain->removeElementalLoads(eletags(i));   // its loads go with it
             delete ele;
         }
     }

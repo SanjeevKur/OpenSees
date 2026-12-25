@@ -511,15 +511,6 @@ void Adapter::zeroLoad()
 }
 
 
-int Adapter::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"Adapter::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int Adapter::addInertiaLoadToUnbalance(const Vector &accel)
 {

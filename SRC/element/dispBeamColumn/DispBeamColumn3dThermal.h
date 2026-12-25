@@ -79,6 +79,7 @@ class DispBeamColumn3dThermal : public Element
 
     void zeroLoad();
     int addLoad(ElementalLoad *theLoad, double loadFactor);
+    bool canTakeLoad(int loadType) const;
     //int addLoad(ElementalLoad *theLoad, const Vector &loadFactors);
     int addInertiaLoadToUnbalance(const Vector &accel);
 

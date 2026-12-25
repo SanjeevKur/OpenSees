@@ -942,13 +942,6 @@ void  ASDShellT3::zeroLoad()
 }
 
 int
-ASDShellT3::addLoad(ElementalLoad* theLoad, double loadFactor)
-{
-    opserr << "ASDShellT3::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-    return -1;
-}
-
-int
 ASDShellT3::addInertiaLoadToUnbalance(const Vector& accel)
 {
     // Allocate load vector if necessary

@@ -734,6 +734,13 @@ DispBeamColumn3dID::zeroLoad(void)
     return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+DispBeamColumn3dID::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam3dUniformLoad || loadType == LOAD_TAG_Beam3dPointLoad;
+}
+
 int
 DispBeamColumn3dID::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

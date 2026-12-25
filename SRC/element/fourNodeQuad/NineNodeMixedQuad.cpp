@@ -576,13 +576,6 @@ NineNodeMixedQuad::zeroLoad( )
 
 
 
-int 
-NineNodeMixedQuad::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "NineNodeMixedQuad::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-  return -1;
-}
-
 int
 NineNodeMixedQuad::addInertiaLoadToUnbalance(const Vector &accel)
 {

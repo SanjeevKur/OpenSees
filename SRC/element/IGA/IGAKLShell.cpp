@@ -2085,6 +2085,14 @@ void  IGAKLShell::zeroLoad( )
 }
 
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+IGAKLShell::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight || loadType == LOAD_TAG_SurfaceLoader ||
+         loadType == LOAD_TAG_IGAFollowerLoad;
+}
+
 int
 IGAKLShell::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

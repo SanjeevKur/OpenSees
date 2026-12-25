@@ -1410,6 +1410,14 @@ void
     return;
   }
 
+// the element loads addLoad applies (those BeamElementLoads evaluates):
+// asked when a load is defined and before it is applied
+bool
+ForceBeamColumn3d::canTakeLoad(int loadType) const
+{
+  return BeamElementLoads::supports3d(loadType);
+}
+
 int
 ForceBeamColumn3d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

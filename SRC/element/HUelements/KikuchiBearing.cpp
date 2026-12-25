@@ -1352,15 +1352,6 @@ void KikuchiBearing::zeroLoad()
 }
 
 
-int KikuchiBearing::addLoad(ElementalLoad *theLoad, double loadFactor)
-{  
-  opserr <<"KikuchiBearing::addLoad() - "
-	 << "load type unknown for element: "
-	 << this->getTag() << endln;
-  
-  return -1;
-}
-
 
 int KikuchiBearing::addInertiaLoadToUnbalance(const Vector &accel)
 {

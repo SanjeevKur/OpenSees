@@ -300,12 +300,6 @@ void FSIFluidElement2D::zeroLoad()
         m_load->Zero();
 }
 
-int FSIFluidElement2D::addLoad(ElementalLoad* theLoad, double loadFactor)
-{
-    opserr << "FSIFluidElement2D::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-    return -1;
-}
-
 int FSIFluidElement2D::addInertiaLoadToUnbalance(const Vector& accel)
 {
     // allocate load vector if necessary

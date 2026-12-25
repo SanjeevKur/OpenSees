@@ -247,13 +247,6 @@ beam2d02::zeroLoad(void)
 }
 
 
-int 
-beam2d02::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "ElasticBeam2d::addLoad() - beam " << this->getTag() << ", does not handle ele loads\n";
-  return -1;
-}
-
 
 int
 beam2d02::addInertiaLoadToUnbalance(const Vector &accel)

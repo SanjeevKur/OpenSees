@@ -350,6 +350,11 @@ const Matrix &CurvedPipe::getMass() {
 
 void CurvedPipe::zeroLoad(void) { pipeEle->initLoad(); }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool CurvedPipe::canTakeLoad(int loadType) const {
+  return loadType == LOAD_TAG_Beam3dUniformLoad;
+}
+
 int CurvedPipe::addLoad(ElementalLoad *theLoad, double loadFactor) {
     int type;
     const Vector &data = theLoad->getData(type, loadFactor);

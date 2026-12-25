@@ -514,14 +514,6 @@ InertiaTruss::zeroLoad(void)
 }
 
 int 
-InertiaTruss::addLoad(ElementalLoad *theLoad, double loadFactor)
-
-{  
-  opserr <<"InertiaTruss::addLoad - load type unknown for InertiaTruss with tag: " << this->getTag() << endln; 
-  return -1;
-}
-
-int 
 InertiaTruss::addInertiaLoadToUnbalance(const Vector &accel)
 {
   // check for a quick return

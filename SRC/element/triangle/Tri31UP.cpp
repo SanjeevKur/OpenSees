@@ -238,6 +238,11 @@ void Tri31UP::zeroLoad() {
     unbalance.Zero(); loaded=false;
     for (int a=0;a<Dim;++a) appliedBody[a]=0;
 }
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool Tri31UP::canTakeLoad(int loadType) const
+{
+    return loadType == LOAD_TAG_SelfWeight;
+}
 int Tri31UP::addLoad(ElementalLoad *load, double factor)
 {
     int type;

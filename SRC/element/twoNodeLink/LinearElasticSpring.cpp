@@ -597,15 +597,6 @@ void LinearElasticSpring::zeroLoad()
 }
 
 
-int LinearElasticSpring::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"LinearElasticSpring::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int LinearElasticSpring::addInertiaLoadToUnbalance(const Vector &accel)
 {

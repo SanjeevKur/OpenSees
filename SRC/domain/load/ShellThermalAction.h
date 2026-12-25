@@ -63,6 +63,8 @@ class ShellThermalAction : public ElementalLoad
   ~ShellThermalAction();
   
   const Vector &getData(int &type, double loadFactor);
+  int getLoadType(void) const {return ThermalActionType;}
+  bool isTakenBy(const Element &theEle, bool loadFactorVector) const;
   const char *getClassType(void) const {return "ShellThermalAction";}
   virtual int applyLoad(const Vector &factors);
   virtual int applyLoad(double loadFactor);

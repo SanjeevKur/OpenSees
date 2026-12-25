@@ -280,12 +280,6 @@ void FSIInterfaceElement2D::zeroLoad()
         m_load->Zero();
 }
 
-int FSIInterfaceElement2D::addLoad(ElementalLoad* theLoad, double loadFactor)
-{
-    opserr << "FSIInterfaceElement2D::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-    return -1;
-}
-
 int FSIInterfaceElement2D::addInertiaLoadToUnbalance(const Vector& accel)
 {
     // allocate load vector if necessary

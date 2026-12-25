@@ -493,14 +493,6 @@ ZeroLengthND::zeroLoad(void)
 }
 
 int 
-ZeroLengthND::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "ZeroLength::addLoad - load type unknown for ZeroLengthND\n";
-  
-  return -1;
-}
-
-int 
 ZeroLengthND::addInertiaLoadToUnbalance(const Vector &accel)
 {
 	// does nothing as element has no mass yet!

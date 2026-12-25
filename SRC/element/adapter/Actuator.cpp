@@ -501,15 +501,6 @@ void Actuator::zeroLoad()
 }
 
 
-int Actuator::addLoad(ElementalLoad *theLoad, double loadFactor)
-{  
-    opserr <<"Actuator::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int Actuator::addInertiaLoadToUnbalance(const Vector &accel)
 {

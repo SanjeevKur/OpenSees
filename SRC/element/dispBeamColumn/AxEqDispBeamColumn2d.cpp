@@ -1054,6 +1054,13 @@ AxEqDispBeamColumn2d::zeroLoad(void)
 
 
 // method adding element loads (uniform or point) if defined
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+AxEqDispBeamColumn2d::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam2dUniformLoad || loadType == LOAD_TAG_Beam2dPointLoad;
+}
+
 int
 AxEqDispBeamColumn2d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

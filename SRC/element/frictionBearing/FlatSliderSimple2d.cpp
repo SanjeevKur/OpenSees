@@ -633,15 +633,6 @@ void FlatSliderSimple2d::zeroLoad()
 }
 
 
-int FlatSliderSimple2d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"FlatSliderSimple2d::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << ".\n";
-    
-    return -1;
-}
-
 
 int FlatSliderSimple2d::addInertiaLoadToUnbalance(const Vector &accel)
 {

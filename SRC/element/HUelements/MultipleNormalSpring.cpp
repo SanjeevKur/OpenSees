@@ -740,15 +740,6 @@ void MultipleNormalSpring::zeroLoad()
 }
 
 
-int MultipleNormalSpring::addLoad(ElementalLoad *theLoad, double loadFactor)
-{  
-  opserr <<"MultipleNormalSpring::addLoad() - "
-	 << "load type unknown for element: "
-	 << this->getTag() << endln;
-  
-  return -1;
-}
-
 
 int MultipleNormalSpring::addInertiaLoadToUnbalance(const Vector &accel)
 {

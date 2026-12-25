@@ -1195,13 +1195,6 @@ void  ShellNLDKGT::zeroLoad( )
 }
 
 
-int 
-ShellNLDKGT::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "ShellNLDKGT::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-  return -1;
-}
-
 
 
 int 

@@ -821,15 +821,6 @@ void LeadRubberX::zeroLoad()
 }
 
 
-int LeadRubberX::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"LeadRubberX::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int LeadRubberX::addInertiaLoadToUnbalance(const Vector &accel)
 {

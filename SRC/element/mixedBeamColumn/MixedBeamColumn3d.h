@@ -79,6 +79,7 @@ class MixedBeamColumn3d : public Element
 
     void zeroLoad(void);
     int addLoad(ElementalLoad *theLoad, double loadFactor);
+    bool canTakeLoad(int loadType) const;
 
     const Vector &getResistingForce(void);
     const Vector &getResistingForceIncInertia(void);

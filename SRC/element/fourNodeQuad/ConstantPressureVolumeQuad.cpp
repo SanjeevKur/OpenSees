@@ -802,13 +802,6 @@ void ConstantPressureVolumeQuad :: zeroLoad( )
   return ;
 }
 
-int 
-ConstantPressureVolumeQuad::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "ConstantPressureVolumeQuad::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-  return -1;
-}
-
 int
 ConstantPressureVolumeQuad::addInertiaLoadToUnbalance(const Vector &accel)
 {

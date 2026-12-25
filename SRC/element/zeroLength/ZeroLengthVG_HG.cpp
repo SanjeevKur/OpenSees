@@ -822,14 +822,6 @@ ZeroLengthVG_HG::zeroLoad(void)
 }
 
 int 
-ZeroLengthVG_HG::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "ZeroLengthVG_HG::addLoad - load type unknown for truss with tag: " << this->getTag() << endln;
-  
-  return -1;
-}
-
-int 
 ZeroLengthVG_HG::addInertiaLoadToUnbalance(const Vector &accel)
 {
   // does nothing as element has no mass yet!

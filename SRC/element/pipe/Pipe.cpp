@@ -544,6 +544,11 @@ void Pipe::zeroLoad(void) {
     }
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool Pipe::canTakeLoad(int loadType) const {
+  return loadType == LOAD_TAG_Beam3dUniformLoad;
+}
+
 int Pipe::addLoad(ElementalLoad *theLoad, double loadFactor) {
     if (theCoordTransf == 0) {
         return 0;

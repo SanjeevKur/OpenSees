@@ -1227,6 +1227,19 @@ void IGASurfacePatch::Print(OPS_Stream & s, int flag)
 }
 
 
+// a load on the patch is applied to every child element, so the patch can
+// take a load type only if every child exists and can take it
+bool IGASurfacePatch::canTakeLoad(int loadType) const
+{
+    for (int ele = 0; ele < noElems; ++ele)
+    {
+        Element *theElement = opsDomain->getElement(this->getTag() + 1 + ele);
+        if (theElement == 0 || theElement->canTakeLoad(loadType) == false)
+            return false;
+    }
+    return noElems > 0;
+}
+
 int IGASurfacePatch::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
     // opserr << "IGASurfacePatch::addLoad - Element tag = " << this->getTag() << endln;

@@ -79,7 +79,6 @@ public:
 
     // methods for applying loads
     void zeroLoad();
-    int addLoad(ElementalLoad* theLoad, double loadFactor);
     int addInertiaLoadToUnbalance(const Vector& accel);
 
     // methods for obtaining resisting force (force includes elemental loads)

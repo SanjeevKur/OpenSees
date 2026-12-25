@@ -549,6 +549,13 @@ SSPquadUP::zeroLoad(void)
     return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+SSPquadUP::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_SelfWeight;
+}
+
 int
 SSPquadUP::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

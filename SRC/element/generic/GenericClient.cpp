@@ -552,15 +552,6 @@ void GenericClient::zeroLoad()
 }
 
 
-int GenericClient::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    opserr <<"GenericClient::addLoad() - "
-        << "load type unknown for element: "
-        << this->getTag() << endln;
-    
-    return -1;
-}
-
 
 int GenericClient::addInertiaLoadToUnbalance(const Vector &accel)
 {

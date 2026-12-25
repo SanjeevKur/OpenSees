@@ -435,7 +435,15 @@ ModElasticBeam2d::zeroLoad(void)
   return;
 }
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+ModElasticBeam2d::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam2dUniformLoad || loadType == LOAD_TAG_Beam2dPointLoad ||
+         loadType == LOAD_TAG_Beam2dTempLoad;
+}
+
+int
 ModElasticBeam2d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
   int type;

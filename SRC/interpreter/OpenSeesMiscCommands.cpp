@@ -251,30 +251,8 @@ int OPS_removeObject()
 	}
 	Element *theEle = theDomain->removeElement(tag);
 	if (theEle != 0) {
-	    // we also have to remove any elemental loads from the domain
-	    LoadPatternIter &theLoadPatterns = theDomain->getLoadPatterns();
-	    LoadPattern *thePattern;
-
-	    // go through all load patterns
-	    while ((thePattern = theLoadPatterns()) != 0) {
-		ElementalLoadIter theEleLoads = thePattern->getElementalLoads();
-		ElementalLoad *theLoad;
-
-		// go through all elemental loads in the pattern
-		while ((theLoad = theEleLoads()) != 0) {
-
-		    // remove & destroy elemental from elemental load if there
-		    // note - if last element in load, remove the load and delete it
-
-		    /* *****************
-		       int numLoadsLeft = theLoad->removeElement(tag);
-		       if (numLoadsLeft == 0) {
-		       thePattern->removeElementalLoad(theLoad->getTag());
-		       delete theLoad;
-		       }
-		    *********************/
-		}
-	    }
+	    // the element's loads go with it (none may point at a deleted element)
+	    theDomain->removeElementalLoads(tag);
 
 	    // finally invoke the destructor on the element
 	    delete theEle;
@@ -2167,6 +2145,8 @@ int OPS_partition() {
         if (epart[i] != pid) {
             Element *ele = domain->removeElement(etag[i]);
             if (ele != 0) {
+                // its loads belong to the rank that keeps the element
+                domain->removeElementalLoads(etag[i]);
                 delete ele;
             }
             continue;

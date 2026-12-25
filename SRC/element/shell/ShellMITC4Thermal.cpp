@@ -867,7 +867,15 @@ void  ShellMITC4Thermal::zeroLoad( )
 }
 
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+ShellMITC4Thermal::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_ShellThermalAction || loadType == LOAD_TAG_NodalThermalAction ||
+         loadType == LOAD_TAG_ThermalActionWrapper;
+}
+
+int
 ShellMITC4Thermal::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
   int type;

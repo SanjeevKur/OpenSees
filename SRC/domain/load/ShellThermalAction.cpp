@@ -156,14 +156,22 @@ ShellThermalAction::getData(int &type, double loadFactor)
 	return data;
 }
 
+// applyLoad(const Vector &) applies this load through the element's
+// addLoad(load, factor), so both paths ask that addLoad's list
+bool
+ShellThermalAction::isTakenBy(const Element &theEle, bool loadFactorVector) const
+{
+	return theEle.canTakeLoad(this->getLoadType());
+}
+
 int
 ShellThermalAction::applyLoad(const Vector &factors)
 {
 	for(int i=0; i<9 ;i++) {
 		TempApp[i]= Temp[i]*factors(i);
 	}
-	if (theElement == 0)
-	  return ElementalLoad::applyLoad(factors);  // reports the missing element
+	if (theElement == 0 || this->isTakenBy(*theElement, true) == false)
+	  return ElementalLoad::applyLoad(factors);  // reports the missing element or the refusal
 	return theElement->addLoad(this, factors(0));
 }
 
@@ -182,8 +190,8 @@ ShellThermalAction::applyLoad(double loadfactor)
 		  TempApp[i]=Temp[i]*loadfactor;
 		}
 	}
-	if (theElement == 0)
-	  return ElementalLoad::applyLoad(loadfactor);  // reports the missing element
+	if (theElement == 0 || this->isTakenBy(*theElement, false) == false)
+	  return ElementalLoad::applyLoad(loadfactor);  // reports the missing element or the refusal
 	return theElement->addLoad(this, loadfactor);
 }
 

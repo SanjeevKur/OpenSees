@@ -371,6 +371,16 @@ Element::addLoad(ElementalLoad *theLoad, const Vector &loadFactors) {
   return refuseElementalLoad(*this, theLoad);
 }
 
+bool
+Element::canTakeLoad(int loadType) const {
+  return false;
+}
+
+bool
+Element::canTakeLoadFactors(int loadType) const {
+  return false;
+}
+
 /*
 int 
 Element::addInertiaLoadToUnbalance(const Vector &accel)

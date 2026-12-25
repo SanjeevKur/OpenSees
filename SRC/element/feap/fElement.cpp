@@ -565,13 +565,6 @@ fElement::zeroLoad(void)
     theLoad->Zero();
 }
 
-int
-fElement::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr <<"fElement::addLoad - load type unknown for truss with tag: " << this->getTag() << endln;
-  return -1;
-}
-
 
 
 int 

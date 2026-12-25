@@ -78,7 +78,11 @@ ElementalLoad::setDomain(Domain *theDomain)
 }
 
 // the element's refusal of the load (a negative return of addLoad) is the
-// load's failure, passed up through the pattern and the domain to the analysis
+// load's failure, passed up through the pattern and the domain to the analysis.
+// Every load reaches its element here: the element is asked first whether it
+// takes the load (isTakenBy, the same question asked when the load was
+// defined) and a load it does not take gets the base refusal, so no element's
+// addLoad sees a type outside its list.
 int
 ElementalLoad::applyLoad(double loadFactor)
 {
@@ -87,6 +91,8 @@ ElementalLoad::applyLoad(double loadFactor)
            << ": element " << eleTag << " does not exist\n";
     return -1;
   }
+  if (this->isTakenBy(*theElement, false) == false)
+    return theElement->Element::addLoad(this, loadFactor);
   return theElement->addLoad(this, loadFactor);
 }
 
@@ -98,7 +104,17 @@ ElementalLoad::applyLoad(const Vector &loadFactors)
            << ": element " << eleTag << " does not exist\n";
     return -1;
   }
+  if (this->isTakenBy(*theElement, true) == false)
+    return theElement->Element::addLoad(this, loadFactors);
   return theElement->addLoad(this, loadFactors);
+}
+
+bool
+ElementalLoad::isTakenBy(const Element &theEle, bool loadFactorVector) const
+{
+  if (loadFactorVector)
+    return theEle.canTakeLoadFactors(this->getLoadType());
+  return theEle.canTakeLoad(this->getLoadType());
 }
 
 const Vector&
@@ -110,9 +126,15 @@ ElementalLoad::getSensitivityData(int gradIndex)
 }
 
 int
-ElementalLoad::getElementTag(void) 
+ElementalLoad::getElementTag(void)
 {
    return eleTag;
+}
+
+int
+ElementalLoad::getLoadType(void) const
+{
+  return this->getClassTag();
 }
 
 

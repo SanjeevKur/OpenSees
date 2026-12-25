@@ -92,6 +92,7 @@ public:
     void clearAll(void) ;
 
     virtual int addLoad(ElementalLoad *theLoad, double loadFactor);
+    virtual bool canTakeLoad(int loadType) const;
 
     Response* setResponse( const char **argv, int argc, OPS_Stream &output );
     int getResponse( int responseID, Information &eleInfo );

@@ -57,7 +57,8 @@ class FireLoadPattern : public LoadPattern
     FireLoadPattern(int tag, int classTag);
     
     int applyLoad(double time);
-	
+    bool appliesLoadFactorVector(void) const {return true;}  // nine factors per load
+
     bool addSP_Constraint(SP_Constraint *);
 
     

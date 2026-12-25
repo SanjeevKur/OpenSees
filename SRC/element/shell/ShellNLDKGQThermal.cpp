@@ -998,7 +998,15 @@ void  ShellNLDKGQThermal::zeroLoad( )
 }
 
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+ShellNLDKGQThermal::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_ShellThermalAction || loadType == LOAD_TAG_NodalThermalAction ||
+         loadType == LOAD_TAG_ThermalActionWrapper;
+}
+
+int
 ShellNLDKGQThermal::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
   int type;

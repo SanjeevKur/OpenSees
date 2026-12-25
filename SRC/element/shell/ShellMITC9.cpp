@@ -799,13 +799,6 @@ void  ShellMITC9::zeroLoad( )
 }
 
 int 
-ShellMITC9::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  opserr << "ShellMITC9::addLoad - load type unknown for ele with tag: " << this->getTag() << endln;
-  return -1;
-}
-
-int 
 ShellMITC9::addInertiaLoadToUnbalance(const Vector &accel)
 {
   static Vector r(54);

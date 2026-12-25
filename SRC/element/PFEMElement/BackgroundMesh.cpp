@@ -2818,6 +2818,7 @@ int BackgroundMesh::gridFSInoDT() {
             Element* ele = domain->removeElement(oldContactEles[i]);
             opserr << ele->getExternalNodes() << " is removed\n";
             if (ele != 0) {
+                domain->removeElementalLoads(oldContactEles[i]);   // its loads go with it
                 delete ele;
             }
         }
@@ -3262,6 +3263,7 @@ int BackgroundMesh::gridFSI() {
             Element* ele = domain->removeElement(oldContactEles[i]);
             opserr << ele->getExternalNodes() << " is removed\n";
             if (ele != 0) {
+                domain->removeElementalLoads(oldContactEles[i]);   // its loads go with it
                 delete ele;
             }
         }

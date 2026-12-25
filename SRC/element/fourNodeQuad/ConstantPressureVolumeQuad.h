@@ -75,7 +75,6 @@ class ConstantPressureVolumeQuad : public Element
 
     // public methods for updating ele load information
     void zeroLoad( ) ;
-    int addLoad(ElementalLoad *theLoad, double loadFactor);
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     const Vector &getResistingForce( ) ;

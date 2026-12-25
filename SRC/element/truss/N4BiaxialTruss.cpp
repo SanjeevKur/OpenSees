@@ -737,13 +737,6 @@ N4BiaxialTruss::zeroLoad(void)
 }
 
 int 
-N4BiaxialTruss::addLoad(ElementalLoad *theLoad, double loadFactor)
-{  
-	opserr <<"N4BiaxialTruss::addLoad - load type unknown for N4BiaxialTruss with tag: " << this->getTag() << endln; 
-	return -1;
-}
-
-int 
 N4BiaxialTruss::addInertiaLoadToUnbalance(const Vector &accel)
 {
 	// check for a quick return

@@ -1173,6 +1173,13 @@ ForceBeamColumnWarping2d::zeroLoad(void)
   return;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+ForceBeamColumnWarping2d::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam2dUniformLoad || loadType == LOAD_TAG_Beam2dPointLoad;
+}
+
 int
 ForceBeamColumnWarping2d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {

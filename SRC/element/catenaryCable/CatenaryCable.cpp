@@ -641,7 +641,14 @@ CatenaryCable::zeroLoad(void)
   w3 = weight;
 }
 
-int 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+CatenaryCable::canTakeLoad(int loadType) const
+{
+  return loadType == LOAD_TAG_Beam3dUniformLoad;
+}
+
+int
 CatenaryCable::addLoad(ElementalLoad *theLoad, double loadFactor)
 
 {  

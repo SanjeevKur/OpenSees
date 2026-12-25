@@ -771,15 +771,6 @@ void YamamotoBiaxialHDR::zeroLoad()
 }
 
 
-int YamamotoBiaxialHDR::addLoad(ElementalLoad *theLoad, double loadFactor)
-{  
-  opserr <<"YamamotoBiaxialHDR::addLoad() - "
-	 << "load type unknown for element: "
-	 << this->getTag() << endln;
-  
-  return -1;
-}
-
 
 int YamamotoBiaxialHDR::addInertiaLoadToUnbalance(const Vector &accel)
 {

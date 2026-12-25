@@ -259,6 +259,11 @@ void SSPtetUP::zeroLoad() {
     unbalance.Zero(); loaded=false;
     for (int a=0;a<3;++a) appliedBody[a]=0;
 }
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool SSPtetUP::canTakeLoad(int loadType) const
+{
+    return loadType == LOAD_TAG_BrickSelfWeight || loadType == LOAD_TAG_SelfWeight;
+}
 int SSPtetUP::addLoad(ElementalLoad *load, double factor)
 {
     int type;

@@ -413,6 +413,13 @@ TenNodeTetrahedronUP::zeroLoad()
     appliedBodyForce[2] = 0.0;
 }
 
+// the element loads addLoad applies: asked when a load is defined and before it is applied
+bool
+TenNodeTetrahedronUP::canTakeLoad(int loadType) const
+{
+    return loadType == LOAD_TAG_SelfWeight;
+}
+
 int
 TenNodeTetrahedronUP::addLoad(ElementalLoad *elementLoad, double loadFactor)
 {
