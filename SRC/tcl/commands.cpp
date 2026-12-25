@@ -8706,6 +8706,10 @@ setElementRayleighDampingFactors(ClientData clientData,
   }        
 
   Element *theEle = theDomain.getElement(eleTag);
+  if (theEle == 0) {
+    opserr << "WARNING setElementRayleighDampingFactors - element " << eleTag << " does not exist\n";
+    return TCL_ERROR;
+  }
   theEle->setRayleighDampingFactors(alphaM, betaK, betaK0, betaKc);
   return TCL_OK;
 }
