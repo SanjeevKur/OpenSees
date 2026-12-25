@@ -66,6 +66,7 @@ Journal of Structural Engineering, Approved for publication, February 2007.
 #include <Information.h>
 #include <Parameter.h>
 #include <ForceBeamColumn2d.h>
+#include "ForceBeamColumnSectionBalance.h"
 #include <MatrixUtil.h>
 #include <Domain.h>
 #include <Channel.h>
@@ -1279,6 +1280,7 @@ ForceBeamColumn2d::update()
   int numSubdivide = 1;
   bool converged = false;
   static Vector dSe(NEBD);
+  static Vector SsKept[maxNumSections];   // section forces asked, per section, for the balance check
   static Vector dvToDo(NEBD);
   static Vector dvTrial(NEBD);
   static Vector SeTrial(NEBD);
@@ -1435,6 +1437,7 @@ ForceBeamColumn2d::update()
 	    // dvs = fs * (Ss - Ssr);
 	    dSs = Ss;
 	    dSs.addVector(1.0, SsrSubdivide[i], -1.0);  // dSs = Ss - Ssr[i];
+	    SsKept[i] = Ss;
 	    
 	    dvs.addMatrixVector(0.0, fsSubdivide[i], dSs, 1.0);
 	    
@@ -1543,7 +1546,11 @@ ForceBeamColumn2d::update()
 	  SeTrial += dSe;
 	  
 	  // check for convergence of this interval
-	  if (fabs(dW) < tol) { 
+	  // converged only if, besides the energy norm, every section gives the
+	  // forces the element asks of it (a later attempt can reach a tiny dW
+	  // with a section out of balance)
+	  if (fabs(dW) < tol &&
+	      forceBeamColumnSectionsBalanced(sections, numSections, SsKept, SsrSubdivide, tol)) { 
 	    
 	    // set the target displacement
 	    dvToDo -= dvTrial;
