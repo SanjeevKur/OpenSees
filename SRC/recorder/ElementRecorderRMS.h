@@ -62,6 +62,7 @@ class ElementRecorderRMS: public Recorder
     int flush(void);    
 
     int setDomain(Domain &theDomain);
+    int removedElement(int eleTag);
     int sendSelf(int commitTag, Channel &theChannel);  
     int recvSelf(int commitTag, Channel &theChannel, 
 		 FEM_ObjectBroker &theBroker);
@@ -79,6 +80,9 @@ class ElementRecorderRMS: public Recorder
     ID *dof;
 
     Response **theResponses;
+    ID *responseTags;   // element tag of each response slot
+    ID *removedWidth;   // columns of a slot whose element was removed (NaN, not summed)
+    Vector *columnCount; // values summed per column (a removed element's stop)
 
     Domain *theDomain;
     OPS_Stream *theHandler;
