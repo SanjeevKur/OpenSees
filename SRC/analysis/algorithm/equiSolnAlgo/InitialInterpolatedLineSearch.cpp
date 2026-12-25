@@ -40,8 +40,8 @@
 InitialInterpolatedLineSearch::InitialInterpolatedLineSearch(double tol, int mIter, double mnEta,
 							     double mxEta, int pFlag)
 :LineSearch(LINESEARCH_TAGS_InitialInterpolatedLineSearch),
- x(0), tolerance(tol), maxIter(mIter), minEta(mnEta), maxEta(mxEta), printFlag(pFlag)
-{   
+ x(0), direction(0), tolerance(tol), maxIter(mIter), minEta(mnEta), maxEta(mxEta), printFlag(pFlag)
+{
 
 }
 
@@ -49,6 +49,8 @@ InitialInterpolatedLineSearch::~InitialInterpolatedLineSearch()
 {
   if (x != 0)
     delete x;
+  if (direction != 0)
+    delete direction;
 }
 
 int 
@@ -62,6 +64,14 @@ InitialInterpolatedLineSearch::newStep(LinearSOE &theSOE)
   if (x->Size() != dU.Size()) {
     delete x;
     x = new Vector(dU);
+  }
+
+  if (direction == 0)
+    direction = new Vector(dU);
+
+  if (direction->Size() != dU.Size()) {
+    delete direction;
+    direction = new Vector(dU);
   }
 
   return 0;
@@ -88,7 +98,12 @@ InitialInterpolatedLineSearch::search(double s0,
   double etaPrev = 1.0;
   double r = r0;
 
-  const Vector &dU = theSOE.getX();
+  // The search direction is the solution the search starts from. Keep a copy:
+  // an integrator's update() may set the system's X to each step it is given
+  // (LoadControl, DisplacementControl, ArcLength, ...), and a reference to X
+  // would then change during the search.
+  *direction = theSOE.getX();
+  const Vector &dU = *direction;
 
   int count = 0; //initial value of iteration counter 
 
