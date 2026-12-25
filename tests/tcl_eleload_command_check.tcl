@@ -8,7 +8,11 @@
 # return (-shellThermal -source with two locations, -beamTemp with two
 # temperatures) and the other valid forms must still succeed.
 #
-# Only the command's result is checked: no analysis is run.
+# Only the command's result is checked: no analysis is run. Since eleLoad also asks
+# the element whether it takes the load (Element::canTakeLoad), each form is given
+# to an element that takes its type (a thermal beam for -beamThermal, a thermal
+# shell for -shellThermal): "accepted" then means the parser accepted it, and an
+# invalid form the parser let through would be accepted, not refused by the element.
 #
 # Run:  OpenSees tcl_eleload_command_check.tcl
 # Exit code 0 = all checks passed, 1 = at least one failed (look for "all checks
@@ -37,22 +41,47 @@ proc expect {what mustFail args} {
     }
 }
 
-proc model2d {} {
+# element 1: an elastic beam, or (thermal) a displacement-based thermal beam
+proc model2d {{kind elastic}} {
     wipe
     model basic -ndm 2 -ndf 3
     node 1 0.0 0.0; node 2 4.0 0.0; fix 1 1 1 1
     geomTransf Linear 1
-    element elasticBeamColumn 1 1 2 0.02 200.0e6 4.0e-4 1
+    if {$kind == "thermal"} {
+        section Elastic 1 200.0e6 0.02 4.0e-4
+        beamIntegration Lobatto 1 1 5
+        element dispBeamColumnThermal 1 1 2 1 1
+    } else {
+        element elasticBeamColumn 1 1 2 0.02 200.0e6 4.0e-4 1
+    }
     timeSeries Linear 1
     pattern Plain 1 1 {}
 }
 
-proc model3d {} {
+proc model3d {{kind elastic}} {
     wipe
     model basic -ndm 3 -ndf 6
     node 1 0.0 0.0 0.0; node 2 4.0 0.0 0.0; fix 1 1 1 1 1 1 1
     geomTransf Linear 1 0.0 0.0 1.0
-    element elasticBeamColumn 1 1 2 0.02 200.0e6 8.0e7 8.0e-4 4.0e-4 4.0e-4 1
+    if {$kind == "thermal"} {
+        section Elastic 1 200.0e6 0.02 4.0e-4 4.0e-4 8.0e7 8.0e-4
+        beamIntegration Lobatto 1 1 5
+        element dispBeamColumnThermal 1 1 2 1 1
+    } else {
+        element elasticBeamColumn 1 1 2 0.02 200.0e6 8.0e7 8.0e-4 4.0e-4 4.0e-4 1
+    }
+    timeSeries Linear 1
+    pattern Plain 1 1 {}
+}
+
+# element 1: a thermal shell (takes ShellThermalAction)
+proc modelShell {} {
+    wipe
+    model basic -ndm 3 -ndf 6
+    node 1 0.0 0.0 0.0; node 2 1.0 0.0 0.0; node 3 1.0 1.0 0.0; node 4 0.0 1.0 0.0
+    fix 1 1 1 1 1 1 1; fix 2 1 1 1 1 1 1
+    section ElasticMembranePlateSection 1 200.0e6 0.3 0.1 0.0
+    element ShellMITC4Thermal 1 1 2 3 4 1
     timeSeries Linear 1
     pattern Plain 1 1 {}
 }
@@ -76,11 +105,16 @@ expect "-beamTemp, 2 temperatures"                   0 -ele 1 -type -beamTemp 10
 expect "-beamTemp, 4 temperatures"                   0 -ele 1 -type -beamTemp 10.0 20.0 10.0 20.0
 expect "-beamTemp, 1 temperature"                    0 -ele 1 -type -beamTemp 10.0
 expect "-beamTemp, 3 temperatures"                   1 -ele 1 -type -beamTemp 10.0 20.0 30.0
+
+model2d thermal
 expect "-beamThermal 2-D, 4 values"                  0 -ele 1 -type -beamThermal 100.0 -0.1 20.0 0.1
 expect "-beamThermal 2-D, 5 values"                  1 -ele 1 -type -beamThermal 100.0 -0.1 20.0 0.1 5.0
 expect "-beamThermal 2-D -source, 2 locations"       0 -ele 1 -type -beamThermal -source $thermalFile -0.1 0.1
 expect "-beamThermal 2-D -source, 3 locations"       1 -ele 1 -type -beamThermal -source $thermalFile -0.1 0.0 0.1
 expect "-beamThermal 2-D -source, a location not a number" 1 -ele 1 -type -beamThermal -source $thermalFile -0.1 -0.075 -0.05 -0.025 x 0.025 0.05 0.075 0.1
+
+# ---- shells
+modelShell
 expect "-shellThermal, 4 values"                     0 -ele 1 -type -shellThermal 100.0 -0.1 20.0 0.1
 expect "-shellThermal, 3 values"                     1 -ele 1 -type -shellThermal 100.0 -0.1 20.0
 expect "-shellThermal -source, 2 locations"          0 -ele 1 -type -shellThermal -source $thermalFile -0.1 0.1
@@ -89,6 +123,7 @@ expect "-shellThermal -source, 3 locations"          1 -ele 1 -type -shellTherma
 # ---- 3-D
 model3d
 expect "unknown type 3-D"                            1 -ele 1 -type -beamPiont -1.0 -1.0 0.5
+model3d thermal
 expect "-beamThermal 3-D, 4 values"                  0 -ele 1 -type -beamThermal 100.0 -0.1 20.0 0.1
 expect "-beamThermal 3-D, 5 values"                  1 -ele 1 -type -beamThermal 100.0 -0.1 20.0 0.1 5.0
 expect "-beamThermal 3-D -source, 3 values"          1 -ele 1 -type -beamThermal -source $thermalFile -0.1 0.0 0.1
