@@ -59,7 +59,11 @@ void* OPS_ModifiedNewton()
   while (OPS_GetNumRemainingInputArgs() > 0) {
     const char* type = OPS_GetString();
     if (strcmp(type,"-secant") == 0 || strcmp(type,"-Secant") == 0) {
-      formTangent = CURRENT_SECANT;
+      // no element or integrator forms a secant stiffness: the system
+      // matrix would be left unformed (zero), so refuse the option
+      opserr << "WARNING algorithm ModifiedNewton: -secant is not available "
+	     << "(no element forms a secant stiffness)\n";
+      return 0;
     } else if (strcmp(type,"-factorOnce") == 0 || strcmp(type,"-factoronce") == 0
 	       || strcmp(type,"-FactorOnce") == 0) {
       factoronce = 1;
