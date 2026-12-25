@@ -901,7 +901,9 @@ CorotTruss::sendSelf(int commitTag, Channel &theChannel)
   // truss packs it's data into a Vector and sends this to theChannel
   // along with it's dbTag and the commitTag passed in the arguments
 
-  static Vector data(9);
+  // (9-12: the Rayleigh factors, which were not sent: a restored truss had
+  // no stiffness-proportional damping)
+  static Vector data(13);
   data(0) = this->getTag();
   data(1) = numDIM;
   data(2) = numDOF;
@@ -909,6 +911,10 @@ CorotTruss::sendSelf(int commitTag, Channel &theChannel)
   data(6) = rho;
   data(7) = doRayleighDamping;
   data(8) = cMass;
+  data(9) = alphaM;
+  data(10) = betaK;
+  data(11) = betaK0;
+  data(12) = betaKc;
   
   data(4) = theMaterial->getClassTag();
   int matDbTag = theMaterial->getDbTag();
@@ -954,12 +960,12 @@ CorotTruss::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBr
   // truss creates a Vector, receives the Vector and then sets the 
   // internal data with the data in the Vector
 
-  static Vector data(9);
+  static Vector data(13);
   res = theChannel.recvVector(dataTag, commitTag, data);
   if (res < 0) {
     opserr << "WARNING Truss::recvSelf() - failed to receive Vector\n";
     return -1;
-  }	      
+  }
 
   this->setTag((int)data(0));
   numDIM = (int)data(1);
@@ -968,6 +974,10 @@ CorotTruss::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBr
   rho = data(6);
   doRayleighDamping = (int)data(7);
   cMass = (int)data(8);
+  alphaM = data(9);
+  betaK = data(10);
+  betaK0 = data(11);
+  betaKc = data(12);
 
   // truss now receives the tags of it's two external nodes
   res = theChannel.recvID(dataTag, commitTag, connectedExternalNodes);

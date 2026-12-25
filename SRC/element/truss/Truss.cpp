@@ -877,7 +877,9 @@ Truss::sendSelf(int commitTag, Channel &theChannel)
   // truss packs it's data into a Vector and sends this to theChannel
   // along with it's dbTag and the commitTag passed in the arguments
 
-  static Vector data(13);
+  // (13-16: the Rayleigh factors, which were not sent: a restored truss had
+  // no stiffness-proportional damping)
+  static Vector data(17);
   data(0) = this->getTag();
   data(1) = dimension;
   data(2) = numDOF;
@@ -885,6 +887,10 @@ Truss::sendSelf(int commitTag, Channel &theChannel)
   data(6) = rho;
   data(7) = doRayleighDamping;
   data(8) = cMass;
+  data(13) = alphaM;
+  data(14) = betaK;
+  data(15) = betaK0;
+  data(16) = betaKc;
   
   data(4) = theMaterial->getClassTag();
   int matDbTag = theMaterial->getDbTag();
@@ -937,12 +943,12 @@ Truss::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
   // truss creates a Vector, receives the Vector and then sets the 
   // internal data with the data in the Vector
 
-  static Vector data(13);
+  static Vector data(17);
   res = theChannel.recvVector(dataTag, commitTag, data);
   if (res < 0) {
     opserr <<"WARNING Truss::recvSelf() - failed to receive Vector\n";
     return -1;
-  }	      
+  }
 
   this->setTag((int)data(0));
   dimension = (int)data(1);
@@ -951,6 +957,10 @@ Truss::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
   rho = data(6);
   doRayleighDamping = (int)data(7);
   cMass = (int)data(8);
+  alphaM = data(13);
+  betaK = data(14);
+  betaK0 = data(15);
+  betaKc = data(16);
 
   useInitialDisp = data(12) > 0.0 ? true : false;
   if (initialDisp != 0)
