@@ -247,8 +247,9 @@ NewtonLineSearch::solveCurrentStep(void)
 	//line search direction 
 	const Vector &dx0 = theSOE->getX() ;
 
-	//initial value of s
-	double s0 = - (dx0 ^ Resid0) ; 
+	//initial value of s: s(eta) = dU . R(U + eta dU), the sign the line
+	//searches use for the values they compute themselves
+	double s0 = dx0 ^ Resid0;
 
 	if (theIntegrator->update(theSOE->getX()) < 0) {
 	    opserr << "WARNING NewtonLineSearch::solveCurrentStep() -";
@@ -270,8 +271,8 @@ NewtonLineSearch::solveCurrentStep(void)
 	  //new residual 
 	  const Vector &Resid = theSOE->getB() ;
 	  
-	  //new value of s 
-	  double s = - ( dx0 ^ Resid ) ;
+	  //new value of s
+	  double s = dx0 ^ Resid;
 	  
 	  if (theLineSearch != 0)
 	    theLineSearch->search(s0, s, *theSOE, *theIntegrator);
