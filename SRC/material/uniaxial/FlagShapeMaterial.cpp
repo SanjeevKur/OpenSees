@@ -106,6 +106,10 @@ FlagShapeMaterial::FlagShapeMaterial()
 int
 FlagShapeMaterial::setTrialStrain(double strain, double strainRate)
 {
+    // every trial starts from the committed state: the elastic branch below
+    // sets neither the plastic strain nor the back stress, and the early
+    // return keeps the whole trial state
+    this->revertToLastCommit();
 
     if (fabs(Tstrain - strain) < DBL_EPSILON)
         return 0;
@@ -217,12 +221,24 @@ FlagShapeMaterial::commitState(void)
     CplasticStrain = TplasticStrain;
     CbackStress = TbackStress;
 
+    // Commit state variables
+    Cstrain = Tstrain;
+    Cstress = Tstress;
+    Ctangent = Ttangent;
+
     return 0;
 }
 
 int
 FlagShapeMaterial::revertToLastCommit(void)
 {
+    TplasticStrain = CplasticStrain;
+    TbackStress = CbackStress;
+
+    Tstrain = Cstrain;
+    Tstress = Cstress;
+    Ttangent = Ctangent;
+
     return 0;
 }
 
@@ -242,6 +258,9 @@ FlagShapeMaterial::revertToStart(void)
     Tstress = 0.0;
     Ttangent = E;
 
+    Cstrain = 0.0;
+    Cstress = 0.0;
+    Ctangent = E;
 
     return 0;
 }
@@ -257,7 +276,7 @@ FlagShapeMaterial::sendSelf(int cTag, Channel& theChannel)
 {
     int res = 0;
 
-    static Vector data(10);
+    static Vector data(13);
 
     data(0) = this->getTag();
     data(1) = E;
@@ -269,6 +288,9 @@ FlagShapeMaterial::sendSelf(int cTag, Channel& theChannel)
     data(7) = Tstrain;
     data(8) = Tstress;
     data(9) = Ttangent;
+    data(10) = Cstrain;
+    data(11) = Cstress;
+    data(12) = Ctangent;
 
     res = theChannel.sendVector(this->getDbTag(), cTag, data);
     if (res < 0)
@@ -283,7 +305,7 @@ FlagShapeMaterial::recvSelf(int cTag, Channel& theChannel,
 {
     int res = 0;
 
-    static Vector data(10);
+    static Vector data(13);
     res = theChannel.recvVector(this->getDbTag(), cTag, data);
 
     if (res < 0) {
@@ -302,6 +324,11 @@ FlagShapeMaterial::recvSelf(int cTag, Channel& theChannel,
         Tstrain = data(7);
         Tstress = data(8);
         Ttangent = data(9);
+        Cstrain = data(10);
+        Cstress = data(11);
+        Ctangent = data(12);
+        TplasticStrain = CplasticStrain;
+        TbackStress = CbackStress;
     }
 
     return res;
