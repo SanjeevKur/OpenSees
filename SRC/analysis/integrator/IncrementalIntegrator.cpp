@@ -384,16 +384,17 @@ IncrementalIntegrator::addModalDampingForce(void)
     mV = new Vector(numDOF);
     tmpV1 = new Vector(numDOF);
     tmpV2 = new Vector(numDOF);
-    
+
     DOF_GrpIter &theDOFs2 = theAnalysisModel->getDOFs();
     DOF_Group *dofPtr;
-    while ((dofPtr = theDOFs2()) != 0) { 
+    while ((dofPtr = theDOFs2()) != 0) {
       const Matrix &dofEigenvectors =dofPtr->getEigenvectors();
       const ID &dofID = dofPtr->getID();
-      for (int j=0; j<numModes; j++) {
-	for (int i=0; i<dofID.Size(); i++) {
+      // a node without eigenvectors (an empty matrix) contributes nothing
+      for (int j=0; j<numModes && j<dofEigenvectors.noCols(); j++) {
+	for (int i=0; i<dofID.Size() && i<dofEigenvectors.noRows(); i++) {
 	  int id = dofID(i);
-	  if (id >= 0) 
+	  if (id >= 0)
 	    eigenVectors[j*numDOF + id] = dofEigenvectors(i,j);
 	}
       }
@@ -468,13 +469,14 @@ IncrementalIntegrator::setupModal(const Vector *modalDampingValues)
 
     DOF_GrpIter &theDOFs2 = theAnalysisModel->getDOFs();
     DOF_Group *dofPtr;
-    while ((dofPtr = theDOFs2()) != 0) { 
+    while ((dofPtr = theDOFs2()) != 0) {
       const Matrix &dofEigenvectors =dofPtr->getEigenvectors();
       const ID &dofID = dofPtr->getID();
-      for (int j=0; j<numModes; j++) {
-	for (int i=0; i<dofID.Size(); i++) {
+      // a node without eigenvectors (an empty matrix) contributes nothing
+      for (int j=0; j<numModes && j<dofEigenvectors.noCols(); j++) {
+	for (int i=0; i<dofID.Size() && i<dofEigenvectors.noRows(); i++) {
 	  int id = dofID(i);
-	  if (id >= 0) 
+	  if (id >= 0)
 	    eigenVectors[j*numDOF + id] = dofEigenvectors(i,j);
 	}
       }

@@ -282,6 +282,21 @@ OPS_NodeRecorder()
         }
     }
 
+    // refuse an unknown response word before any file is made (it used to
+    // become a request for eigenvectors, which ended the program at the first
+    // step when there were none)
+    {
+        Domain* theDomainToCheck = OPS_GetDomain();
+        if (theDomainToCheck != 0 && NodeRecorder::responseFlag(responseID, *theDomainToCheck) < 0) {
+            opserr << "WARNING recorder Node: unknown response '" << (responseID != 0 ? responseID : "")
+                   << "' (disp, vel, accel, incrDisp, incrDeltaDisp, unbalance, reaction, rayleighForces, "
+                   << "dispNorm, pressure, eigen, eigenN, sensitivityN of an existing parameter, ...)" << endln;
+            if (theTimeSeries != 0)
+                delete [] theTimeSeries;
+            return 0;
+        }
+    }
+
     if (binaryStorageSpecified && eMode != BINARY_STREAM) {
         opserr << "recorder Node: -float32/-float64 requires -binary" << endln;
         return 0;
@@ -317,6 +332,58 @@ OPS_NodeRecorder()
     return recorder;
 }
 
+
+int
+NodeRecorder::responseFlag(const char *dataToStore, Domain &theDomain)
+{
+  if (dataToStore == 0 || (strcmp(dataToStore, "disp") == 0))
+    return 0;
+  if (strcmp(dataToStore, "vel") == 0)
+    return 1;
+  if (strcmp(dataToStore, "accel") == 0)
+    return 2;
+  if (strcmp(dataToStore, "incrDisp") == 0)
+    return 3;
+  if (strcmp(dataToStore, "incrDeltaDisp") == 0)
+    return 4;
+  if (strcmp(dataToStore, "unbalance") == 0)
+    return 5;
+  if ((strcmp(dataToStore, "unbalanceInclInertia") == 0) ||
+      (strcmp(dataToStore, "unbalanceIncInertia") == 0) ||
+      (strcmp(dataToStore, "unbalanceIncludingInertia") == 0))
+    return 6;
+  if (strcmp(dataToStore, "reaction") == 0)
+    return 7;
+  if ((strcmp(dataToStore, "reactionIncInertia") == 0) ||
+      (strcmp(dataToStore, "reactionInclInertia") == 0) ||
+      (strcmp(dataToStore, "reactionIncludingInertia") == 0))
+    return 8;
+  if ((strcmp(dataToStore, "rayleighForces") == 0) ||
+      (strcmp(dataToStore, "rayleighDampingForces") == 0))
+    return 9;
+  if (strcmp(dataToStore, "nodalRayleighForces") == 0)
+    return 10001;
+  if (strcmp(dataToStore, "pressure") == 0)
+    return 10002;
+  if (strcmp(dataToStore, "dispNorm") == 0)
+    return 10000;
+  if (strncmp(dataToStore, "eigen", 5) == 0) {
+    int mode = atoi(&(dataToStore[5]));
+    return (mode > 0) ? 10 + mode : 10;
+  }
+  // sensitivities: the parameter must exist
+  const char *prefix[3] = {"sensitivity", "velSensitivity", "accSensitivity"};
+  int length[3] = {11, 14, 14};
+  for (int k = 0; k < 3; k++) {
+    if (strncmp(dataToStore, prefix[k], length[k]) == 0) {
+      int paramTag = atoi(&(dataToStore[length[k]]));
+      Parameter *theParameter = theDomain.getParameter(paramTag);
+      int grad = (theParameter != 0) ? theParameter->getGradIndex() : -1;
+      return (grad >= 0) ? 1000*(k+1) + grad : -1;
+    }
+  }
+  return -1;
+}
 
 NodeRecorder::NodeRecorder()
 :Recorder(RECORDER_TAGS_NodeRecorder),
@@ -400,85 +467,13 @@ NodeRecorder::NodeRecorder(const ID &dofs,
   // set the data flag used as a switch to get the response in a record
   //
 
-  if (dataToStore == 0 || (strcmp(dataToStore, "disp") == 0)) {
-    dataFlag = 0;
-  } else if ((strcmp(dataToStore, "vel") == 0)) {
-    dataFlag = 1;
-  } else if ((strcmp(dataToStore, "accel") == 0)) {
-    dataFlag = 2;
-  } else if ((strcmp(dataToStore, "incrDisp") == 0)) {
-    dataFlag = 3;
-  } else if ((strcmp(dataToStore, "incrDeltaDisp") == 0)) {
-    dataFlag = 4;
-  } else if ((strcmp(dataToStore, "unbalance") == 0)) {
-    dataFlag = 5;
-  } else if ((strcmp(dataToStore, "unbalanceInclInertia") == 0) ||
-	     (strcmp(dataToStore, "unbalanceIncInertia") == 0) ||
-	     (strcmp(dataToStore, "unbalanceIncludingInertia") == 0))  {
-    dataFlag = 6;
-  } else if ((strcmp(dataToStore, "reaction") == 0)) {
-    dataFlag = 7;
-  } else if (((strcmp(dataToStore, "reactionIncInertia") == 0))
-	     || ((strcmp(dataToStore, "reactionInclInertia") == 0))
-	     || ((strcmp(dataToStore, "reactionIncludingInertia") == 0))) {
-    dataFlag = 8;
-  } else if (((strcmp(dataToStore, "rayleighForces") == 0))
-	     || ((strcmp(dataToStore, "rayleighDampingForces") == 0))) {
-    dataFlag = 9;
-
-  } else if (((strcmp(dataToStore, "nodalRayleighForces") == 0))) {
-    dataFlag = 10001;
-
-  } else if (((strcmp(dataToStore, "pressure") == 0))) {
-    dataFlag = 10002;
-
-  } else if ((strcmp(dataToStore, "dispNorm") == 0)) {
-    dataFlag = 10000;
-
-  } else if ((strncmp(dataToStore, "eigen",5) == 0)) {
-    int mode = atoi(&(dataToStore[5]));
-    if (mode > 0)
-      dataFlag = 10 + mode;
-    else
-      dataFlag = 10;
-  } else if ((strncmp(dataToStore, "sensitivity",11) == 0)) {
-    int paramTag = atoi(&(dataToStore[11]));
-    Parameter *theParameter = theDomain->getParameter(paramTag);
-    int grad = -1;
-    if (theParameter != 0)
-      grad = theParameter->getGradIndex();
-
-    if (grad >= 0)
-      dataFlag = 1000 + grad;
-    else
-      dataFlag = 10;
-  } else if ((strncmp(dataToStore, "velSensitivity",14) == 0)) {
-    int paramTag = atoi(&(dataToStore[14]));
-    Parameter *theParameter = theDomain->getParameter(paramTag);
-    int grad = -1;
-    if (theParameter != 0)
-      grad = theParameter->getGradIndex();
-
-    if (grad >= 0)
-      dataFlag = 2000 + grad;
-    else
-      dataFlag = 10;
-  } else if ((strncmp(dataToStore, "accSensitivity",14) == 0)) {
-    int paramTag = atoi(&(dataToStore[14]));
-    Parameter *theParameter = theDomain->getParameter(paramTag);
-    int grad = -1;
-    if (theParameter != 0)
-      grad = theParameter->getGradIndex();
-
-    if (grad >= 0)
-      dataFlag = 3000 + grad;
-    else
-      dataFlag = 10;
-
-  } else {
-    dataFlag = 10;
+  dataFlag = responseFlag(dataToStore, theDom);
+  if (dataFlag < 0) {
+    // the commands refuse such a word; a recorder made otherwise records
+    // nothing for it (the eigenvector branch finds no modes)
     opserr << "NodeRecorder::NodeRecorder - dataToStore " << dataToStore;
-    opserr << "not recognized (disp, vel, accel, incrDisp, incrDeltaDisp)\n";
+    opserr << " not recognized (disp, vel, accel, incrDisp, incrDeltaDisp, ...)\n";
+    dataFlag = 10;
   }
 
   if (dataFlag == 7 || dataFlag == 8 || dataFlag == 9) {

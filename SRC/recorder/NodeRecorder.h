@@ -48,6 +48,10 @@ class Node;
 class NodeRecorder: public Recorder
 {
   public:
+    // the response flag of a response word, or -1 for a word the recorder
+    // does not know (or a sensitivity word naming no parameter)
+    static int responseFlag(const char *dataToStore, Domain &theDomain);
+
     NodeRecorder();
     NodeRecorder(const ID &theDof, 
 		 const ID *theNodes, 
