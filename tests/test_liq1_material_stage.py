@@ -15,7 +15,9 @@ import pytest
 # The checks, with the pore pressure from a time series: "-stage 0" gives the
 # same response as no command; "-stage 1" gives a different one; "-stage 0"
 # after "-stage 1" goes back to stage 0; "-stage 2" is refused with an error
-# and the program goes on.
+# and the program goes on. The same stages given through parameter and
+# updateParameter (the value then arrives as a double, which Parameter::update
+# now marks) give the same responses.
 
 MATERIALS = [
    ('PyLiq1', [2, 100.0, 0.01, 0.3, 0.0, 10.0], 0.1),
@@ -32,7 +34,7 @@ def _path(amp, n=12):
    return pts
 
 
-def _run(name, params, amp, stages):
+def _run(name, params, amp, stages, by_parameter=False):
    ops.wipe()
    ops.model('basic', '-ndm', 1, '-ndf', 1)
    times = [float(i) for i in range(200)]
@@ -43,8 +45,14 @@ def _run(name, params, amp, stages):
    ops.uniaxialMaterial(name, 9, *params, '-timeSeries', 1)
    ops.element('zeroLength', 1, 1, 2, '-mat', 9, '-dir', 1)
    ops.uniaxialMaterial(name, 1, *params, '-timeSeries', 1)
-   for s in stages:
-      ops.updateMaterialStage('-material', 9, '-stage', s)
+   if by_parameter and stages:
+      # the general road: the value arrives as a double
+      ops.parameter(1, 'element', 1, 'updateMaterialStage', 9)
+      for s in stages:
+         ops.updateParameter(1, float(s))
+   else:
+      for s in stages:
+         ops.updateMaterialStage('-material', 9, '-stage', s)
    ops.testUniaxialMaterial(1)
    out = []
    for i, e in enumerate(_path(amp)):
@@ -69,6 +77,17 @@ def test_stage_value_is_used(name, params, amp):
    assert _same(none, zero)
    assert not _same(zero, one)
    assert _same(none, back)
+
+
+@pytest.mark.parametrize('name,params,amp', MATERIALS, ids=lambda x: x if isinstance(x, str) else None)
+def test_stage_value_by_update_parameter(name, params, amp):
+   # parameter + updateParameter give the stage as a double: it must act as
+   # updateMaterialStage does, not leave the stage as it was
+   none = _run(name, params, amp, [])
+   one = _run(name, params, amp, [1])
+   assert _same(none, _run(name, params, amp, [0], by_parameter=True))
+   assert _same(one, _run(name, params, amp, [1], by_parameter=True))
+   assert _same(none, _run(name, params, amp, [1, 0], by_parameter=True))
 
 
 CHILD = r'''

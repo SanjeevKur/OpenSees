@@ -622,7 +622,11 @@ QzLiq1::updateParameter(int snum,Information &eleInformation)
     // updateMaterialStage meant stage 1)
     if (snum != 1)
       return -1;
+    // updateMaterialStage gives the stage as an integer, updateParameter as
+    // a double
     int stage = eleInformation.theInt;
+    if (eleInformation.theType == DoubleType)
+      stage = (eleInformation.theDouble == 0.0) ? 0 : (eleInformation.theDouble == 1.0) ? 1 : -1;
     if(stage !=0 && stage !=1){
       opserr << "WARNING updateMaterialStage for QzLiq1 material must be 0 or 1";
       opserr << endln;
