@@ -6988,6 +6988,10 @@ setNodeCoord(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **arg
   }
 
   Vector coords(theNode->getCrds());
+  if (dim < 1 || dim > coords.Size()) {
+    opserr << "WARNING setNodeCoord nodeTag? dim? value? - dim must be from 1 to " << coords.Size() << "\n";
+    return TCL_ERROR;
+  }
   coords(dim-1) = value;
   theNode->setCrds(coords);
   
