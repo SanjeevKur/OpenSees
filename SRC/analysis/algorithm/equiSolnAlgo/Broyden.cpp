@@ -215,13 +215,9 @@ Broyden::solveCurrentStep(void)
 	return -5;
     }	
 
-    // set itself as the ConvergenceTest objects EquiSolnAlgo
+    // set itself as the ConvergenceTest objects EquiSolnAlgo; the test is
+    // started below, once the step's unbalance is formed
     theTest->setEquiSolnAlgo(*this);
-    if (theTest->start() < 0) {
-      opserr << "Broyden::solveCurrentStep() -";
-      opserr << "the ConvergenceTest object failed in start()\n";
-      return -3;
-    }
 
     localTest->setEquiSolnAlgo(*this);
 
@@ -238,11 +234,19 @@ Broyden::solveCurrentStep(void)
          return -1; 
       }
 
-      //form the initial residual 
+      //form the initial residual
       if (theIntegrator->formUnbalance() < 0) {
         opserr << "WARNING Broyden::solveCurrentStep() -";
-        opserr << "the Integrator failed in formUnbalance()\n";	
-      }	    
+        opserr << "the Integrator failed in formUnbalance()\n";
+      }
+
+      // start the test on the step's first unbalance: a test taking its
+      // reference in start() (RelativeNormUnbalance) reads the system's B
+      if (count == 0 && theTest->start() < 0) {
+        opserr << "Broyden::solveCurrentStep() -";
+        opserr << "the ConvergenceTest object failed in start()\n";
+        return -3;
+      }
 
       //solve
       if (theSOE->solve() < 0) {
