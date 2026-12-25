@@ -276,6 +276,15 @@ OPS_EnvelopeNodeRecorder()
                 dofs[numDOF++] = dof - 1;
             }
         }
+        else if (option != 0 && option[0] == '-') {
+            // an option this command does not know (e.g. '-nodes' for
+            // '-node') was passed over: with no node list every node was
+            // recorded. Response words never begin with '-'.
+            opserr << "WARNING recorder EnvelopeNode: unknown option " << option << endln;
+            if (theTimeSeries != 0)
+                delete [] theTimeSeries;
+            return 0;
+        }
     }
 
     if (binaryStorageSpecified && eMode != BINARY_STREAM) {
