@@ -269,6 +269,12 @@ BFGS::solveCurrentStep(void)
         return -3;
       }
 
+      // start the inner test here too, on the unbalance this tangent was
+      // formed for (in the first cycle the step's own): started after the
+      // first solve, its reference was the residual left by that solve,
+      // nearly zero when it had almost converged
+      localTest->start();
+
       //solve
       if (theSOE->solve() < 0) {
 	  opserr << "WARNING BFGS::solveCurrentStep() -";
@@ -317,8 +323,6 @@ BFGS::solveCurrentStep(void)
 
       if ( b == 0 )
 	b = new Vector(systemSize);
-
-      localTest->start();
 
       int nBFGS = 1;
       do {
