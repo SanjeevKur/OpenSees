@@ -146,6 +146,14 @@ class Steel01 : public UniaxialMaterial
     // Row 5: committed negative-shift sensitivity
 
     double computeStressGradient(double strainSensitivity, int gradIndex);
+
+    // Trial sensitivities of the extreme strains and shifts: the committed
+    // ones, updated as detectLoadReversal updates the shifts
+    void computeShiftSensitivities(int gradIndex,
+                                   double &TminStrainSensitivity,
+                                   double &TmaxStrainSensitivity,
+                                   double &TshiftPSensitivity,
+                                   double &TshiftNSensitivity);
 // AddingSensitivity:END ///////////////////////////////////////////
 };
 

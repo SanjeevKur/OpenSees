@@ -232,10 +232,14 @@ void Steel01Thermal::determineTrialState (double dStrain)
       double fyOneMinusB = fy * (1.0 - b);
 
       double Esh = b*E0;
-      double epsy = fy/E0;
-      
+
+      // A load reversal happens at the committed strain, at the start of
+      // the step, so the whole step lies on the band the reversal sets:
+      // update the shifts before the stress is found.
+      detectLoadReversal (dStrain);
+
       double c1 = Esh*Tstrain;
-      
+
       double c2 = TshiftN*fyOneMinusB;
 
       double c3 = TshiftP*fyOneMinusB;
@@ -505,32 +509,6 @@ void Steel01Thermal::determineTrialState (double dStrain)
 	  double CT = (fy-fp)*(fy-fp)/((EpsiYT-EpsiPT)*E0-2*(fy - fp));
 	  double BT = pow(CT*(EpsiYT-EpsiPT)*E0+CT*CT, 0.5);
 	  double AT = pow((EpsiYT-EpsiPT)*(EpsiYT-EpsiPT+CT/E0),0.5);
-	  
-      if (Tloading == 0 && dStrain != 0.0) {
-	  if (dStrain > 0.0)
-	    Tloading = 1;
-	  else
-	    Tloading = -1;
-      }
-
-      // Transition from loading to unloading, i.e. positive strain increment
-      // to negative strain increment
-      if (Tloading == 1 && dStrain < 0.0) {
-	  Tloading = -1;
-	  if (Cstrain > TmaxStrain)
-	    TmaxStrain = Cstrain;
-	  TshiftN = 1 + a1*pow((TmaxStrain-TminStrain)/(2.0*a2*epsy),0.8);
-      }
-
-      // Transition from unloading to loading, i.e. negative strain increment
-      // to positive strain increment
-      if (Tloading == -1 && dStrain > 0.0) {
-	  Tloading = 1;
-	  if (Cstrain < TminStrain)
-	    TminStrain = Cstrain;
-	  TshiftP = 1 + a3*pow((TmaxStrain-TminStrain)/(2.0*a4*epsy),0.8);
-      }
-
 }
 
 void Steel01Thermal::detectLoadReversal (double dStrain)
