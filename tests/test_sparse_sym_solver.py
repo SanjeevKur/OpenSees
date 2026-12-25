@@ -5,9 +5,12 @@ except ModuleNotFoundError:
 import pytest
 
 # system SparseSYM <ordering>: the symmetric sparse profile solver, ordering
-# 1 minimum degree (the default), 2 nested dissection, 3 reverse Cuthill-McKee.
+# 1 minimum degree (the default), 2 nested dissection, 3 reverse Cuthill-McKee;
+# 0 (or any other value) keeps the equation order as one profile block and
+# skips the post ordering, so it was never affected and is checked as a control.
 #
-# Its post ordering (newordr.c) ended the program in two cases:
+# With orderings 1, 2 and 3 the post ordering (newordr.c) could corrupt memory
+# and end the program in two cases:
 # - every equation a block of its own (one equation with any ordering; a chain
 #   of an odd number of equations with minimum degree): the list of block
 #   beginnings had no negative entry after the last one, and the count read
@@ -20,7 +23,7 @@ import pytest
 # or with BandSPD (frames), for every ordering, over three load steps and a
 # second analysis in the same process.
 
-ORDERINGS = [None, 1, 2, 3]
+ORDERINGS = [None, 0, 1, 2, 3]
 K = 100.0       # each truss: E A / L
 
 
