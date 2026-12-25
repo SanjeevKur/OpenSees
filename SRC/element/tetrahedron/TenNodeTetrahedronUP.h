@@ -70,6 +70,7 @@ public:
 
     void zeroLoad() override;
     int addLoad(ElementalLoad *theLoad, double loadFactor) override;
+    bool canTakeLoad(int loadType) const override;
     int addInertiaLoadToUnbalance(const Vector &accel) override;
 
     const Vector &getResistingForce() override;
