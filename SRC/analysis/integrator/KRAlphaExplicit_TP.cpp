@@ -122,6 +122,17 @@ KRAlphaExplicit_TP::~KRAlphaExplicit_TP()
 
 int KRAlphaExplicit_TP::newStep(double _deltaT)
 {
+    // the response at t is the committed one: take it before any check that
+    // can refuse the step, so that revertToLastStep(), which the analysis
+    // calls when newStep fails, restores it (taken after the checks, a
+    // refused step, e.g. dT = 0, left the response of the step before in Ut,
+    // and the analysis went one step back)
+    if (U != 0) {
+        (*Ut) = *U;
+        (*Utdot) = *Udot;
+        (*Utdotdot) = *Udotdot;
+    }
+
     updateCount = 0;
     
     if (beta == 0 || gamma == 0 )  {
@@ -220,10 +231,7 @@ int KRAlphaExplicit_TP::newStep(double _deltaT)
         return -6;
     }
     
-    // set response at t to be that at t+deltaT of previous step
-    (*Ut) = *U;
-    (*Utdot) = *Udot;
-    (*Utdotdot) = *Udotdot;
+    // (the response at t was taken at the start)
 
     // compute the unweighted unbalance at time t without including acceleration
     alphaD = alphaR = alphaP = 1.0; // do not multiply by 1.0 - alphaF yet
