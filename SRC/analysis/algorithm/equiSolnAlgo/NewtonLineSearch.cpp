@@ -200,6 +200,14 @@ NewtonLineSearch::solveCurrentStep(void)
 
     theLineSearch->newStep(*theSOE);
 
+    // form the step's unbalance before the test starts: a test taking its
+    // reference in start() (RelativeNormUnbalance) reads the system's B
+    if (theIntegrator->formUnbalance() < 0) {
+      opserr << "WARNING NewtonLineSearch::solveCurrentStep() -";
+      opserr << "the Integrator failed in formUnbalance()\n";
+      return -2;
+    }
+
     // set itself as the ConvergenceTest objects EquiSolnAlgo
     theTest->setEquiSolnAlgo(*this);
     if (theTest->start() < 0) {
@@ -207,12 +215,6 @@ NewtonLineSearch::solveCurrentStep(void)
       opserr << "the ConvergenceTest object failed in start()\n";
       return -3;
     }
-
-    if (theIntegrator->formUnbalance() < 0) {
-      opserr << "WARNING NewtonLineSearch::solveCurrentStep() -";
-      opserr << "the Integrator failed in formUnbalance()\n";	
-      return -2;
-    }	    
 
     int result = -1;
     do {
