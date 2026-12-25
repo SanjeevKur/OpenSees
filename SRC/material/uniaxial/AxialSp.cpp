@@ -145,6 +145,11 @@ AxialSp::~AxialSp()
 int
 AxialSp::setTrialStrain(double strain, double strainRate)
 {
+  // every trial starts from the committed stage and reversal points: the
+  // previous trial's stage chose the branch below, and its reversal points
+  // were read by later trials
+  this->revertToLastCommit();
+
   //
   trialDeformation = strain;
 
@@ -464,6 +469,13 @@ AxialSp::commitState(void)
 
   commitStg = trialStg;
 
+  cuc0 = uc0;
+  cur1 = ur1; cfr1 = fr1;
+  cur2 = ur2; cfr2 = fr2;
+  cur3 = ur3; cfr3 = fr3;
+  cur4 = ur4; cfr4 = fr4;
+  cur5 = ur5; cfr5 = fr5;
+
   return 0;
 }
 
@@ -475,6 +487,13 @@ AxialSp::revertToLastCommit(void)
   trialStiffness = commitStiffness;
 
   trialStg = commitStg;
+
+  uc0 = cuc0;
+  ur1 = cur1; fr1 = cfr1;
+  ur2 = cur2; fr2 = cfr2;
+  ur3 = cur3; fr3 = cfr3;
+  ur4 = cur4; fr4 = cfr4;
+  ur5 = cur5; fr5 = cfr5;
 
   return 0;
 }
@@ -510,6 +529,10 @@ AxialSp::revertToStart(void)
   ur5  = 0.0;
   fr5  = 0.0;
 
+  cuc0 = 0.0;
+  cur1 = cfr1 = cur2 = cfr2 = cur3 = cfr3 = 0.0;
+  cur4 = cfr4 = cur5 = cfr5 = 0.0;
+
   return 0;
 }
 
@@ -534,6 +557,20 @@ AxialSp::getCopy(void)
   theCopy->commitDeformation = commitDeformation;
   theCopy->commitForce = commitForce;
   theCopy->commitStiffness = commitStiffness;
+
+  // Copy reversal points, trial and committed
+  theCopy->uc0 = uc0;
+  theCopy->ur1 = ur1; theCopy->fr1 = fr1;
+  theCopy->ur2 = ur2; theCopy->fr2 = fr2;
+  theCopy->ur3 = ur3; theCopy->fr3 = fr3;
+  theCopy->ur4 = ur4; theCopy->fr4 = fr4;
+  theCopy->ur5 = ur5; theCopy->fr5 = fr5;
+  theCopy->cuc0 = cuc0;
+  theCopy->cur1 = cur1; theCopy->cfr1 = cfr1;
+  theCopy->cur2 = cur2; theCopy->cfr2 = cfr2;
+  theCopy->cur3 = cur3; theCopy->cfr3 = cfr3;
+  theCopy->cur4 = cur4; theCopy->cfr4 = cfr4;
+  theCopy->cur5 = cur5; theCopy->cfr5 = cfr5;
 
   return theCopy;
 }
@@ -631,6 +668,14 @@ AxialSp::recvSelf(int cTag, Channel &theChannel,
     fr4 = data(24);
     ur5 = data(25);
     fr5 = data(26);
+
+    // sent after a commit, where the reversal points are the committed ones
+    cuc0 = uc0;
+    cur1 = ur1; cfr1 = fr1;
+    cur2 = ur2; cfr2 = fr2;
+    cur3 = ur3; cfr3 = fr3;
+    cur4 = ur4; cfr4 = fr4;
+    cur5 = ur5; cfr5 = fr5;
   }
 
   return res;
