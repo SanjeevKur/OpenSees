@@ -218,7 +218,10 @@ BandGenLinSOE::setSize(Graph &theGraph)
     }
 
     // get new Vector objects if size has changes
-    if (oldSize != size) {
+    // also when there are none yet: with no equations at all (every DOF
+    // constrained) the size stays 0, no Vector was made and getX() ended the
+    // program
+    if (oldSize != size || vectX == 0) {
 	if (vectX != 0) 
 	    delete vectX;
 

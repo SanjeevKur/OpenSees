@@ -234,7 +234,10 @@ SparseGenColLinSOE::setSize(Graph &theGraph)
     }
     
     // create new Vectors objects
-    if (size != oldSize) {
+    // also when there are none yet: with no equations at all (every DOF
+    // constrained) the size stays 0, no Vector was made and getX() ended the
+    // program
+    if (size != oldSize || vectX == 0) {
 	if (vectX != 0)
 	    delete vectX;
 
