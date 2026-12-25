@@ -45,6 +45,7 @@
 #include <FEM_ObjectBroker.h>
 
 #include <math.h>
+#include "ElementResponseCheck.h"
 
 
 NormElementRecorder::NormElementRecorder()
@@ -606,6 +607,9 @@ NormElementRecorder::initialize(void)
     }
 
     theOutputHandler->setOrder(responseOrder);
+
+    warnElementsWithoutResponse("NormElement", *eleID, theResponses, *theDomain,
+				(const char **)responseArgs, numArgs);
 
   } else {
 
