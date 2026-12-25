@@ -709,6 +709,8 @@ UniaxialMaterial* BarSlipMaterial::getCopy(void)
 	theCopy->CgammaF = CgammaF;
 	theCopy->gammaKUsed = gammaKUsed;
 	theCopy->gammaFUsed = gammaFUsed;
+	theCopy->CgammaKUsed = CgammaKUsed;
+	theCopy->CgammaFUsed = CgammaFUsed;
 
 	// trial material history parameters
 	theCopy->Tstate = Tstate;
@@ -831,8 +833,13 @@ int BarSlipMaterial::setTrialStrain(double strain, double CstrainRate)
 	TminStrainDmnd = CminStrainDmnd;
 	TmaxStrainDmnd = CmaxStrainDmnd;
 	TgammaF = CgammaF;
-	TgammaK = CgammaK; 
+	TgammaK = CgammaK;
 	TgammaD = CgammaD;
+
+	// the damage factors in use, and the damaged stiffnesses and envelopes
+	// built from them, are changed by getstate during a trial: start from
+	// the committed ones
+	this->restoreCommittedDamage();
 
 	dstrain = Tstrain - Cstrain;
 	if (dstrain<1e-12 && dstrain>-1e-12){
@@ -947,7 +954,24 @@ int BarSlipMaterial::commitState(void)
 	envlpPosDamgdStress = envlpPosStress*(1-gammaFUsed);
 	envlpNegDamgdStress = envlpNegStress*(1-gammaFUsed);
 
+	CgammaKUsed = gammaKUsed;
+	CgammaFUsed = gammaFUsed;
+
 	return 0;
+}
+
+void BarSlipMaterial::restoreCommittedDamage(void)
+{
+	// the same expressions as commitState, so that right after a commit
+	// they give the values already there
+	gammaKUsed = CgammaKUsed;
+	gammaFUsed = CgammaFUsed;
+	kElasticPosDamgd = kElasticPos*(1 - gammaKUsed);
+	kElasticNegDamgd = kElasticNeg*(1 - gammaKUsed);
+	for (int i = 0; i < envlpPosStress.Size(); i++) {
+		envlpPosDamgdStress(i) = envlpPosStress(i)*(1-gammaFUsed);
+		envlpNegDamgdStress(i) = envlpNegStress(i)*(1-gammaFUsed);
+	}
 }
 
 int BarSlipMaterial::revertToLastCommit(void)
@@ -969,6 +993,8 @@ int BarSlipMaterial::revertToLastCommit(void)
 	TgammaD = CgammaD;
 	TgammaK = CgammaK;
 	TgammaF = CgammaF;
+
+	this->restoreCommittedDamage();
 
 	return 0;
 }
@@ -994,7 +1020,9 @@ int BarSlipMaterial::revertToStart(void)
 	dstrain = 0.0;       
 	gammaKUsed = 0.0;
 	gammaFUsed = 0.0;
-	
+	CgammaKUsed = 0.0;
+	CgammaFUsed = 0.0;
+
 	kElasticPosDamgd = kElasticPos;
 	kElasticNegDamgd = kElasticNeg;
 	uMaxDamgd = CmaxStrainDmnd;
