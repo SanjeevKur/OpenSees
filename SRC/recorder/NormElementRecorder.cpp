@@ -189,7 +189,9 @@ NormElementRecorder::record(int commitTag, double timeStamp)
 	    for (int j=0; j<eleData.Size(); j++)
 	      normV += eleData(j)*eleData(j);
 	  } else {
-	    int dataSize = data->Size();
+	    // components of this element's response (it was compared with the
+	    // size of the whole output row)
+	    int dataSize = eleData.Size();
 	    for (int j=0; j<numDOF; j++) {
 	      int index = (*dof)(j);
 	      if (index >= 0 && index < dataSize)

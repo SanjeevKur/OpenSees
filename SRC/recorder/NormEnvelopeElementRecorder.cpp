@@ -210,10 +210,11 @@ NormEnvelopeElementRecorder::record(int commitTag, double timeStamp)
 	    int dataSize = eleData.Size();
 	    for (int j=0; j<numDOF; j++) {
 	      int index = (*dof)(j);
+	      // a component the response does not have adds nothing to the norm
+	      // (it used to write an extra 0 into the row, moving every later
+	      // element's column and writing past the row's end)
 	      if (index >= 0 && index < dataSize)
-		normV += eleData(index) * eleData(index);		
-	      else
-		(*currentData)(loc++) = 0.0;		
+		normV += eleData(index) * eleData(index);
 	    }
 	  }
 	  (*currentData)(loc++) = sqrt(normV);		

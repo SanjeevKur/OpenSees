@@ -52,6 +52,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits>
 
 void*
 OPS_ElementRecorderRMS()
@@ -468,9 +469,9 @@ ElementRecorderRMS::record(int commitTag, double timeStamp)
 	    for (int j=0; j<numDOF; j++) {
 	      int index = (*dof)(j);
 	      if (index >= 0 && index < dataSize)
-		(*currentData)(loc++) = eleData(index);		
-	      else
-		(*currentData)(loc++) = 0.0;		
+		(*currentData)(loc++) = eleData(index);
+	      else // no such component: no data, not a measured zero
+		(*currentData)(loc++) = std::numeric_limits<double>::quiet_NaN();
 	    }
 	  }
 	}
