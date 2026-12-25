@@ -132,6 +132,7 @@ int BackwardEuler::newStep(double deltaT)
     (*Utdotdot) = *Udotdot;
 
     // set the constants
+    const double c1Last = c1, c2Last = c2, c3Last = c3;
     if (step < 2)  { // trapezoidal
         c1 = 1.0;
         c2 = 2.0/deltaT;
@@ -166,9 +167,14 @@ int BackwardEuler::newStep(double deltaT)
             // mixed with 2 pt BE for accel from Liu et al
             (*Udotdot) = *Utdot;
             (*Udotdot) *= -2.0/deltaT;
-               
+
         }
     }
+
+    // the trapezoidal start applies other coefficients at the same dt: a matrix
+    // factored for it is stale once the scheme proper begins
+    if (c1 != c1Last || c2 != c2Last || c3 != c3Last)
+        this->tangentCoefficientsChanged();
 
     // set the trial response quantities
     theModel->setVel(*Udot);

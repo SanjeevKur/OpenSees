@@ -221,6 +221,8 @@ NewtonLineSearch::solveCurrentStep(void)
 	const Vector &Resid0 = theSOE->getB() ;
 	
 	//form the tangent
+	if (factorOnce == 2 && this->factorizationIsStale())
+	    factorOnce = 1;
 	if (factorOnce != 2) {
 	    SOLUTION_ALGORITHM_tangentFlag = CURRENT_TANGENT;
 	    if (theIntegrator->formTangent(CURRENT_TANGENT) < 0) {
@@ -228,12 +230,14 @@ NewtonLineSearch::solveCurrentStep(void)
 		opserr << "the Integrator failed in formTangent()\n";
 		return -1;
 	    }
+	    this->factorizationFormed();
 	    if (factorOnce == 1)
 		factorOnce = 2;
 	}
 	
 	//solve 
 	if (theSOE->solve() < 0) {
+	    this->factorizationLost();
 	    opserr << "WARNING NewtonLineSearch::solveCurrentStep() -";
 	    opserr << "the LinearSysOfEqn failed in solve()\n";	
 	    return -3;
@@ -280,6 +284,8 @@ NewtonLineSearch::solveCurrentStep(void)
     } while (result == -1);
 
     if (result == -2) {
+      // a kept matrix (-factorOnce) did not converge: form it again on the next attempt
+      this->factorizationLost();
       opserr << "NewtonLineSearch::solveCurrentStep() -";
       opserr << "the ConvergenceTest object failed in test()\n";
       return -3;

@@ -84,11 +84,25 @@ class EquiSolnAlgo: public SolutionAlgorithm
 
   protected:
     ConvergenceTest *theTest;
-    
+
+    // for an algorithm that factors its matrix once (-factorOnce, -initial): record that the
+    // matrix was formed and factored now, and ask whether anything entering it has changed
+    // since: the integrator's coefficients (a new dt, a scheme's next sub-step) or the
+    // domain's matrix data (mass, damping, coordinates, parameters, element activation),
+    // which makes that factorization stale
+    void factorizationFormed(void);
+    bool factorizationIsStale(void) const;
+    // after a failed solve or a failed step: the system may no longer hold a valid
+    // factorization (a failed in-place factorization overwrites the matrix), and a
+    // kept one did not lead to convergence, so the next solve forms the matrix again
+    void factorizationLost(void);
+
   private:
     AnalysisModel 	  *theModel;
     IncrementalIntegrator *theIntegrator;
     LinearSOE 		  *theSysOfEqn;
+    long long factoredRevision;
+    long long factoredDataStamp;
 };
 
 #endif

@@ -174,7 +174,10 @@ class Node : public DomainComponent
 
    protected:
    private:
-    // priavte methods used to create the Vector objects 
+    // tells the domain that data entering the system matrices changed
+    void matrixDataChanged(void);
+
+    // priavte methods used to create the Vector objects
     // for the committed and trial response quantities.
     int createDisp(void);
     int createVel(void);

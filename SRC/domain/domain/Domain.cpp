@@ -97,7 +97,7 @@ int           ops_Creep = 0;
 Domain::Domain()
 :theRecorders(0), numRecorders(0),
  currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
- hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
+ hasDomainChangedFlag(false), matrixDataStamp(0), theDbTag(0), lastGeoSendTag(-1),
  dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false),  nodeGraphBuiltFlag(false), theNodeGraph(0), 
  theElementGraph(0), 
@@ -155,7 +155,7 @@ Domain::Domain(int numNodes, int numElements, int numSPs, int numMPs, int numEQs
 	       int numLoadPatterns)
 :theRecorders(0), numRecorders(0),
  currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
- hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
+ hasDomainChangedFlag(false), matrixDataStamp(0), theDbTag(0), lastGeoSendTag(-1),
  dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
  theElementGraph(0),
@@ -214,7 +214,7 @@ Domain::Domain(TaggedObjectStorage &theNodesStorage,
 	       TaggedObjectStorage &theLoadPatternsStorage)
 :theRecorders(0), numRecorders(0),
  currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
- hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
+ hasDomainChangedFlag(false), matrixDataStamp(0), theDbTag(0), lastGeoSendTag(-1),
  dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
  theElementGraph(0), 
@@ -281,7 +281,7 @@ Domain::Domain(TaggedObjectStorage &theNodesStorage,
 Domain::Domain(TaggedObjectStorage &theStorage)
 :theRecorders(0), numRecorders(0),
  currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
- hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
+ hasDomainChangedFlag(false), matrixDataStamp(0), theDbTag(0), lastGeoSendTag(-1),
  dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
  theElementGraph(0), 
@@ -2369,6 +2369,9 @@ Domain::updateParameter(int tag, int value)
   Parameter *result = (Parameter *)mc;
   int res = result->update(value);
 
+  // the parameter may enter element or nodal matrices
+  this->matrixDataChanged();
+
   return res;
 }
 
@@ -2386,6 +2389,10 @@ Domain::updateParameter(int tag, double value)
 
   Parameter *theParam = (Parameter *)mc;
   int res =  theParam->update(value);
+
+  // the parameter may enter element or nodal matrices
+  this->matrixDataChanged();
+
   return res;
 }
 
@@ -2424,6 +2431,10 @@ Domain::setEigenvalues(const Vector &theValues)
 
   // now set the time at which eigen values were determined to be current domain time
   theEigenvalueSetTime = this->getCurrentTime();
+
+  // new modes change the modal damping matrix when it is included in the system matrix
+  if (theModalDampingFactors != 0 && inclModalMatrix)
+    this->matrixDataChanged();
 
   return 0;
 }
@@ -2480,6 +2491,10 @@ int Domain::getModalProperties(DomainModalProperties &dmp) const
 int
 Domain::setModalDampingFactors(Vector *theValues, bool inclMatrix)
 {
+  // the modal damping matrix enters the system matrix when it is included, before or after
+  if (inclModalMatrix || inclMatrix)
+    this->matrixDataChanged();
+
   // if theValues == 0, turn off modal damping
   if (theValues == 0) {
     if (theModalDampingFactors != 0)
@@ -2521,11 +2536,28 @@ Domain::setDomainChangeStamp(int newStamp)
     currentGeoTag = newStamp;
 }
 
+long long
+Domain::getMatrixDataStamp(void) const
+{
+    return matrixDataStamp;
+}
+
+void
+Domain::matrixDataChanged(void)
+{
+    matrixDataStamp++;
+}
+
 
 void
 Domain::domainChange(void)
 {
     hasDomainChangedFlag = true;
+
+    // any kept factorization belongs to the old domain, also for an algorithm the analysis
+    // does not tell (Linear has no domainChanged()); the domainChange command is so the
+    // user's way to invalidate it after a change no setter reports
+    matrixDataStamp++;
 }
 
 
@@ -4012,6 +4044,9 @@ int Domain::activateElements(const ID& elementList)
         if (theElement != 0)
         {
             theElement->activate();
+            // an activated element adds its matrices again, and onActivate()
+            // may re-initialise it, so its matrices may have changed
+            this->matrixDataChanged();
         }
     }
     return 0;
@@ -4030,6 +4065,8 @@ int Domain::deactivateElements(const ID& elementList)
         if (theElement != 0)
         {
             theElement->deactivate();
+            // a deactivated element no longer adds its matrices
+            this->matrixDataChanged();
         }
     }
     return 0;

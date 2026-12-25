@@ -120,6 +120,7 @@ int TRBDF3::newStep(double deltaT)
     (*Utdotdot) = *Udotdot;
 
     // set the constants
+    const double c1Last = c1, c2Last = c2, c3Last = c3;
     if (step == 0)  { // trapezoidal
         c1 = 1.0;
         c2 = 2.0/deltaT;
@@ -157,6 +158,11 @@ int TRBDF3::newStep(double deltaT)
         Udotdot->addVector(1.0, *Ut, -3/(deltaT*deltaT));
 
     }
+
+    // the three sub-steps apply different coefficients at the same dt: a matrix
+    // factored for another one is stale
+    if (c1 != c1Last || c2 != c2Last || c3 != c3Last)
+        this->tangentCoefficientsChanged();
 
     // set the trial response quantities
     theModel->setVel(*Udot);

@@ -86,6 +86,7 @@ ElementStateParameter::setDomain(Domain *theDomain)
 
   Element *theEle;
   ElementIter &theEles = theDomain->getElements();
+  bool updated = false;
 
   if (flag == 0) {
 
@@ -97,6 +98,7 @@ ElementStateParameter::setDomain(Domain *theDomain)
       int theResult = theEle->setParameter((const char **)argv, argc, *theParameter);
       if (theResult != -1) {
 	theParameter->update(currentValue);
+	updated = true;
 	theParameter->clean();
       }
     }    
@@ -114,6 +116,7 @@ ElementStateParameter::setDomain(Domain *theDomain)
 	int theResult = theEle->setParameter((const char **)argv, argc, *theParameter);
 	if (theResult != -1) {
 	  theParameter->update(currentValue);
+	updated = true;
 	  theParameter->clean();
 	}	  
       }
@@ -132,6 +135,7 @@ ElementStateParameter::setDomain(Domain *theDomain)
 	int theResult = theEle->setParameter((const char **)argv, argc, *theParameter);
 	if (theResult != -1) {
 	  theParameter->update(currentValue);
+	updated = true;
 	  theParameter->clean();
 	}
       }      
@@ -139,6 +143,11 @@ ElementStateParameter::setDomain(Domain *theDomain)
   }    
 
   delete theParameter;
+
+  // the elements' new values may enter the system matrices; a kept
+  // factorization (-factorOnce, -initial) must be formed again
+  if (updated)
+    theDomain->matrixDataChanged();
 
   return;
 }

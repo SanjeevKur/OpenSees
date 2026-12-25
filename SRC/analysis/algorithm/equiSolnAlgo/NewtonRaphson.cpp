@@ -198,6 +198,8 @@ NewtonRaphson::solveCurrentStep(void)
 	}
       }	else {
 
+	if (factorOnce == 2 && this->factorizationIsStale())
+	  factorOnce = 1;
 	if (factorOnce != 2) {
 	  SOLUTION_ALGORITHM_tangentFlag = tangent;
 	  if (theIntegrator->formTangent(tangent, iFactor, cFactor) < 0){
@@ -205,11 +207,13 @@ NewtonRaphson::solveCurrentStep(void)
 	    opserr << "the Integrator failed in formTangent()\n";
 	    return -1;
 	  }
+	  this->factorizationFormed();
 	  if (factorOnce == 1)
 	    factorOnce = 2;
 	}
       } 
       if (theSOE->solve() < 0) {
+	this->factorizationLost();
 	opserr << "WARNING NewtonRaphson::solveCurrentStep() -";
 	opserr << "the LinearSysOfEqn failed in solve()\n";	
 	return -3;
@@ -233,6 +237,8 @@ NewtonRaphson::solveCurrentStep(void)
     } while (result == -1);
 
     if (result == -2) {
+      // a kept matrix (-factorOnce) did not converge: form it again on the next attempt
+      this->factorizationLost();
       opserr << "NewtonRaphson::solveCurrentStep() -";
       opserr << "the ConvergenceTest object failed in test()\n";
       return -3;

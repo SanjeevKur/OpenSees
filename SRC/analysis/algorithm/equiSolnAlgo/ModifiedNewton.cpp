@@ -146,12 +146,15 @@ ModifiedNewton::solveCurrentStep(void)
     }	
 
     SOLUTION_ALGORITHM_tangentFlag = tangent;
+    if (factorOnce == 2 && this->factorizationIsStale())
+      factorOnce = 1;
     if (factorOnce!=2) {
       if (theIncIntegratorr->formTangent(tangent, iFactor, cFactor) < 0){
         opserr << "WARNING ModifiedNewton::solveCurrentStep() -";
         opserr << "the Integrator failed in formTangent()\n";
         return -1;
-      }	
+      }
+      this->factorizationFormed();
       if (factorOnce==1) {
         factorOnce =2;
       }
@@ -172,6 +175,7 @@ ModifiedNewton::solveCurrentStep(void)
       //Timer timer2;
       //timer2.start();
 	if (theSOE->solve() < 0) {
+	    this->factorizationLost();
 	    opserr << "WARNING ModifiedNewton::solveCurrentStep() -";
 	    opserr << "the LinearSysOfEqn failed in solve()\n";	
 	    return -3;
@@ -203,9 +207,8 @@ ModifiedNewton::solveCurrentStep(void)
     if (result == -2) {
       opserr << "ModifiedNewton::solveCurrentStep() -";
       opserr << "the ConvergenceTest object failed in test()\n";
-      if (factorOnce ==2) {
-        factorOnce = 1;
-      }
+      // a kept matrix (-factorOnce) did not converge: form it again on the next attempt
+      this->factorizationLost();
       return -3;
     }
     return result;

@@ -102,6 +102,7 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
     // if a failure - we stop the analysis & resize time step if failure
     //
 
+    theIntegratr->setStepSize(currentDt);
     if (theIntegratr->newStep(currentDt) < 0) {
       result = -2;
     }

@@ -105,12 +105,15 @@ Linear::solveCurrentStep(void)
 	return -5;
     }
 
+	if (factorOnce == 2 && this->factorizationIsStale())
+		factorOnce = 1;
 	if (factorOnce != 2) {
 		if (theIncIntegrator->formTangent(incrTangent) < 0) {
 		  opserr << "WARNING Linear::solveCurrentStep() -";
 		  opserr << "the Integrator failed in formTangent()\n";
 		  return -1;
 		}
+		this->factorizationFormed();
 		if (factorOnce == 1)
 			factorOnce = 2;
     }
@@ -123,6 +126,7 @@ Linear::solveCurrentStep(void)
     }
 
     if (theSOE->solve() < 0) {
+	this->factorizationLost();
 	opserr << "WARNING Linear::solveCurrentStep() -";
 	opserr << "the LinearSOE failed in solve()\n";	
 	return -3;
@@ -142,6 +146,16 @@ Linear::solveCurrentStep(void)
 int
 Linear::setConvergenceTest(ConvergenceTest *theNewTest)
 {
+  return 0;
+}
+
+int
+Linear::domainChanged(void)
+{
+  // the analysis has resized the system of equations (e.g. after a new
+  // numberer or eigen SOE), which cleared the matrix: form it again
+  if (factorOnce == 2)
+    factorOnce = 1;
   return 0;
 }
 
