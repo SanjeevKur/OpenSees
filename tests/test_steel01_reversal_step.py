@@ -75,9 +75,9 @@ def test_a_reversal_gives_the_band_whatever_the_number_of_steps(material, a, amp
 
 
 # DDM at a reversal step that lands on the bound. A truss of unit length and
-# area under load control: up to +P in small steps, then to -P2 in ONE step
-# (the reversal step reaches the compression bound), then to +P3 in one step,
-# then on to +P4 in small steps. The displacement at each load has a closed
+# area under load control: up to +72 in small steps, then to -200 in ONE step
+# (the reversal step reaches the compression bound), then to +400 in one step,
+# then on to +420 in small steps. The displacement at each load has a closed
 # form on the bounds, and DDM must equal central finite differences at every
 # step, including the two one-step reversals, for all seven parameters.
 # (Unloading from a bound in small steps is covered by
@@ -93,9 +93,12 @@ ABSOLUTE_FLOOR = 1.0e-7
 def _load_values():
    values = [0.0]
    values += [72.0 * k / 18 for k in range(1, 19)]     # to +72 in 18 steps
-   values += [-92.0]                                   # one-step reversal onto the bound
-   values += [100.0]                                   # one-step reversal onto the bound
-   values += [100.0 + 20.0 * k / 5 for k in range(1, 6)]      # on to +120 in 5 steps
+   # One-step reversals that end on the widened bound. (A load that the
+   # elastic unloading reaches before the bound would end the step elastic, and
+   # Newton started from the plastic tangent b E cycles on such a step.)
+   values += [-200.0]                                  # one-step reversal onto the bound
+   values += [400.0]                                   # one-step reversal onto the bound
+   values += [400.0 + 20.0 * k / 5 for k in range(1, 6)]      # on to +420 in 5 steps
    return values
 
 
@@ -144,12 +147,12 @@ def test_the_one_step_reversals_reach_the_widened_band():
    shift = lambda a, a_scale, r: 1.0 + a * (r / (2.0 * a_scale * epsy)) ** 0.8
    eps_max = (72.0 - fy * (1.0 - b)) / (b * E)
    shift_n = shift(p['a1'], p['a2'], eps_max - 0.0)
-   eps_min = (-92.0 + shift_n * fy * (1.0 - b)) / (b * E)
+   eps_min = (-200.0 + shift_n * fy * (1.0 - b)) / (b * E)
    shift_p = shift(p['a3'], p['a4'], eps_max - eps_min)
    assert u[17] == pytest.approx(eps_max, rel=1e-12)
    assert u[18] == pytest.approx(eps_min, rel=1e-12)
-   assert u[19] == pytest.approx((100.0 - shift_p * fy * (1.0 - b)) / (b * E), rel=1e-12)
-   assert u[24] == pytest.approx((120.0 - shift_p * fy * (1.0 - b)) / (b * E), rel=1e-12)
+   assert u[19] == pytest.approx((400.0 - shift_p * fy * (1.0 - b)) / (b * E), rel=1e-12)
+   assert u[24] == pytest.approx((420.0 - shift_p * fy * (1.0 - b)) / (b * E), rel=1e-12)
 
 
 @pytest.mark.parametrize('name', DDM_NAMES)
