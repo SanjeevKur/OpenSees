@@ -151,6 +151,10 @@ TzLiq1::~TzLiq1()
 int 
 TzLiq1::setTrialStrain (double newz, double zRate)
 {
+	// Start from the committed state (this class's own variables and the base
+	// class's): a trial that was tried and abandoned must leave no trace
+	TzLiq1::revertToLastCommit();
+
 	// Call the base class TzSimple1 to take care of the basic t-z behavior.
 	//
 	TzSimple1::setTrialStrain(newz, zRate);

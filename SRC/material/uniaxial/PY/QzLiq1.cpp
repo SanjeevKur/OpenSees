@@ -147,6 +147,10 @@ QzLiq1::~QzLiq1()
 int 
 QzLiq1::setTrialStrain (double newz, double zRate)
 {
+	// Start from the committed state (this class's own variables and the base
+	// class's): a trial that was tried and abandoned must leave no trace
+	QzLiq1::revertToLastCommit();
+
 	// Call the base class QzSimple1 to take care of the basic q-z behavior.
 	//
 	QzSimple1::setTrialStrain(newz, zRate);

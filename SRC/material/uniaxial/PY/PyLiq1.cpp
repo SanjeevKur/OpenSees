@@ -187,6 +187,10 @@ PyLiq1::~PyLiq1()
 int 
 PyLiq1::setTrialStrain (double newy, double yRate)
 {
+	// Start from the committed state (this class's own variables and the base
+	// class's): a trial that was tried and abandoned must leave no trace
+	PyLiq1::revertToLastCommit();
+
 	// Call the base class PySimple1 to take care of the basic p-y behavior.
 	//
 	Ty = newy;

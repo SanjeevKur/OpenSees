@@ -220,6 +220,11 @@ void TzSimple2::getNearField(double zlast, double dz, double dz_old)
 int 
 TzSimple2::setTrialStrain (double newz, double zRate)
 {
+	// Start from the committed state: a trial that was tried and abandoned
+	// (a Newton iteration) must leave no trace. Without this every trial went
+	// on from the one before it.
+	TzSimple2::revertToLastCommit();
+
 	// Set trial values for displacement and load in the material
 	// based on the last Tangent modulus.
 	//
