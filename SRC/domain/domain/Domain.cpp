@@ -1135,9 +1135,15 @@ Domain::removeElement(int tag)
 
   // otherwise mark the domain as having changed
   this->domainChange();
-  
+
+  // tell the recorders, which may keep pointers to it or to its responses
+  // (the caller may delete the element as soon as this returns)
+  for (int i = 0; i < numRecorders; i++)
+    if (theRecorders[i] != 0)
+      theRecorders[i]->removedElement(tag);
+
   // perform a downward cast to an Element (safe as only Element added to
-  // this container, 0 the Elements DomainPtr and return the result of the cast  
+  // this container, 0 the Elements DomainPtr and return the result of the cast
   Element *result = (Element *)mc;
   //  result->setDomain(0);
   return result;
@@ -1153,10 +1159,16 @@ Domain::removeNode(int tag)
   if (mc == 0) 
       return 0;  
 
-  // mark the domain has having changed 
+  // mark the domain has having changed
   this->domainChange();
 
-  // adjust node bounds 
+  // tell the recorders, which may keep pointers to it (the caller may
+  // delete the node as soon as this returns)
+  for (int i = 0; i < numRecorders; i++)
+    if (theRecorders[i] != 0)
+      theRecorders[i]->removedNode(tag);
+
+  // adjust node bounds
   resetBounds = true;
   
   // perform a downward cast to a Node (safe as only Node added to

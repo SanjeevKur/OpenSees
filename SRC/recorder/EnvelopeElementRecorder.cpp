@@ -52,6 +52,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits>
 
 void*
 OPS_EnvelopeElementRecorder()
@@ -308,7 +309,7 @@ OPS_EnvelopeElementRecorder()
 
 EnvelopeElementRecorder::EnvelopeElementRecorder()
 :Recorder(RECORDER_TAGS_EnvelopeElementRecorder),
- numEle(0), numDOF(0), eleID(0), dof(0), theResponses(0), theDomain(0),
+ numEle(0), numDOF(0), eleID(0), dof(0), theResponses(0), responseTags(0), removedWidth(0), theDomain(0),
  theHandler(0), deltaT(0.0), relDeltaTTol(0.00001), nextTimeStampToRecord(0.0),
  data(0), currentData(0), first(true),
  initializationDone(false), responseArgs(0), numArgs(0), echoTimeFlag(false), addColumnInfo(0)
@@ -328,7 +329,7 @@ EnvelopeElementRecorder::EnvelopeElementRecorder(const ID *ele,
 						 const ID *indexValues,
 						 bool closeOnW)
  :Recorder(RECORDER_TAGS_EnvelopeElementRecorder),
-  numEle(0), eleID(0), numDOF(0), dof(0), theResponses(0), theDomain(&theDom),
+  numEle(0), eleID(0), numDOF(0), dof(0), theResponses(0), responseTags(0), removedWidth(0), theDomain(&theDom),
   theHandler(&theOutputHandler), deltaT(dT), relDeltaTTol(rTolDt), nextTimeStampToRecord(0.0),
   data(0), currentData(0), first(true),
   initializationDone(false), responseArgs(0), numArgs(0), echoTimeFlag(echoTime), addColumnInfo(0), closeOnWrite(closeOnW)
@@ -406,12 +407,17 @@ EnvelopeElementRecorder::~EnvelopeElementRecorder()
   //
 
   if (theResponses != 0) {
-    for (int i = 0; i < numEle; i++) 
+    for (int i = 0; i < numEle; i++)
       if (theResponses[i] != 0)
 	delete theResponses[i];
 
     delete [] theResponses;
   }
+
+  if (responseTags != 0)
+    delete responseTags;
+  if (removedWidth != 0)
+    delete removedWidth;
 
 
 
@@ -472,12 +478,17 @@ EnvelopeElementRecorder::record(int commitTag, double timeStamp)
 	    for (int j=0; j<numDOF; j++) {
 	      int index = (*dof)(j);
 	      if (index >= 0 && index < dataSize)
-		(*currentData)(loc++) = eleData(index);		
+		(*currentData)(loc++) = eleData(index);
 	      else
-		(*currentData)(loc++) = 0.0;		
+		(*currentData)(loc++) = 0.0;
 	    }
 	  }
 	}
+      } else if (removedWidth != 0) {
+	// element removed from the domain during the analysis: NaN, which
+	// leaves its envelope as it was (every comparison with NaN is false)
+	for (int j = 0; j < (*removedWidth)(i); j++)
+	  (*currentData)(loc++) = std::numeric_limits<double>::quiet_NaN();
       }
     }
 
@@ -871,7 +882,29 @@ EnvelopeElementRecorder::recvSelf(int commitTag, Channel &theChannel,
 }
 
 int 
-EnvelopeElementRecorder::initialize(void) 
+EnvelopeElementRecorder::removedElement(int eleTag)
+{
+  // the element is still alive during this call: drop its response; its
+  // columns get NaN from now on, which leaves its envelope as it was
+  if (initializationDone == false || theResponses == 0 || responseTags == 0)
+    return 0;
+  for (int i = 0; i < numEle; i++) {
+    if (theResponses[i] != 0 && (*responseTags)(i) == eleTag) {
+      int width = numDOF;
+      if (numDOF == 0) {
+	Information &eleInfo = theResponses[i]->getInformation();
+	width = eleInfo.getData().Size();
+      }
+      (*removedWidth)(i) = width;
+      delete theResponses[i];
+      theResponses[i] = 0;
+    }
+  }
+  return 0;
+}
+
+int
+EnvelopeElementRecorder::initialize(void)
 {
   if (theDomain == 0)
     return 0;
@@ -880,6 +913,15 @@ EnvelopeElementRecorder::initialize(void)
     for (int i = 0; i < numEle; i++)
       delete theResponses[i];
     delete [] theResponses;
+    theResponses = 0;
+  }
+  if (responseTags != 0) {
+    delete responseTags;
+    responseTags = 0;
+  }
+  if (removedWidth != 0) {
+    delete removedWidth;
+    removedWidth = 0;
   }
 
   int numDbColumns = 0;
@@ -984,16 +1026,17 @@ EnvelopeElementRecorder::initialize(void)
 
     // initial size & allocation
     int numResponse = 0;
-    numEle = 12;
-    theResponses = new Response *[numEle];
+    int capacity = 12;
+    theResponses = new Response *[capacity];
 
     if (theResponses == 0) {
       opserr << "ElementRecorder::initialize() - out of memory\n";
       return -1;
     }
 
-    for (int k=0; k<numEle; k++)
+    for (int k=0; k<capacity; k++)
       theResponses[k] = 0;
+    ID tags(capacity);
 
     // loop over ele & set Responses
     ElementIter &theElements = theDomain->getElements();
@@ -1002,17 +1045,20 @@ EnvelopeElementRecorder::initialize(void)
     while ((theEle = theElements()) != 0) {
       Response *theResponse = theEle->setResponse((const char **)responseArgs, numArgs, *theHandler);
       if (theResponse != 0) {
-	if (numResponse == numEle) {
-	  Response **theNextResponses = new Response *[numEle*2];
-	  if (theNextResponses != 0) {
-	    for (int i=0; i<numEle; i++)
-	      theNextResponses[i] = theResponses[i];
-	    for (int j=numEle; j<2*numEle; j++)
-	      theNextResponses[j] = 0;
-	  }
-	  numEle = 2*numEle;
+	if (numResponse == capacity) {
+	  // enlarge: the larger array replaces the full one (it used to be
+	  // built and leaked while the full one was written past its end)
+	  Response **theNextResponses = new Response *[capacity*2];
+	  for (int i=0; i<capacity; i++)
+	    theNextResponses[i] = theResponses[i];
+	  for (int j=capacity; j<2*capacity; j++)
+	    theNextResponses[j] = 0;
+	  delete [] theResponses;
+	  theResponses = theNextResponses;
+	  capacity = 2*capacity;
 	}
 	theResponses[numResponse] = theResponse;
+	tags[numResponse] = theEle->getTag();
 
 	// from the response type determine no of cols for each
 	Information &eleInfo = theResponses[numResponse]->getInformation();
@@ -1034,7 +1080,14 @@ EnvelopeElementRecorder::initialize(void)
       }
     }
     numEle = numResponse;
+    responseTags = new ID(numEle > 0 ? numEle : 1);
+    for (int k = 0; k < numEle; k++)
+      (*responseTags)(k) = tags(k);
   }
+
+  if (responseTags == 0 && eleID != 0)
+    responseTags = new ID(*eleID);
+  removedWidth = new ID(numEle > 0 ? numEle : 1);
 
   //
   // create the matrix & vector that holds the data

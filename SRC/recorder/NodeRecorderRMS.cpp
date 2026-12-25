@@ -52,6 +52,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits>
 
 void*
 OPS_NodeRecorderRMS()
@@ -310,7 +311,7 @@ OPS_NodeRecorderRMS()
 NodeRecorderRMS::NodeRecorderRMS()
 :Recorder(RECORDER_TAGS_NodeRecorderRMS),
  theDofs(0), theNodalTags(0), theNodes(0),
- currentData(0), runningTotal(0), count(0),
+ currentData(0), runningTotal(0), count(0), removedAtCount(0),
  theDomain(0), theHandler(0),
  deltaT(0.0), relDeltaTTol(0.00001), nextTimeStampToRecord(0.0),
  initializationDone(false), 
@@ -329,7 +330,7 @@ NodeRecorderRMS::NodeRecorderRMS(const ID &dofs,
 				 TimeSeries **theSeries)
 :Recorder(RECORDER_TAGS_NodeRecorderRMS),
  theDofs(0), theNodalTags(0), theNodes(0),
- currentData(0), runningTotal(0), count(0),
+ currentData(0), runningTotal(0), count(0), removedAtCount(0),
  theDomain(&theDom), theHandler(&theOutputHandler),
  deltaT(dT), relDeltaTTol(rTolDt), nextTimeStampToRecord(0.0),
  initializationDone(false), numValidNodes(0), 
@@ -456,11 +457,21 @@ NodeRecorderRMS::~NodeRecorderRMS()
     int numResponse = runningTotal->Size();
     
     if (runningTotal != 0) {
-      for (int j=0; j<numResponse; j++)
-	if (count != 0) {
-	  double value = (*runningTotal)(j);
-	  (*runningTotal)(j) = sqrt(value/(count));
+      int numDOF = (theDofs != 0) ? theDofs->Size() : 1;
+      for (int j=0; j<numResponse; j++) {
+	// a node removed during the analysis: its mean over the steps it had
+	int n = count;
+	if (removedAtCount != 0) {
+	  int node = (dataFlag == 10000) ? j : j/numDOF;
+	  if (node < removedAtCount->Size() && (*removedAtCount)(node) >= 0)
+	    n = (*removedAtCount)(node);
 	}
+	if (n != 0) {
+	  double value = (*runningTotal)(j);
+	  (*runningTotal)(j) = sqrt(value/(n));
+	} else if (removedAtCount != 0 && count != 0)
+	  (*runningTotal)(j) = std::numeric_limits<double>::quiet_NaN();
+      }
     }
 
     theHandler->write(*runningTotal);
@@ -488,6 +499,9 @@ NodeRecorderRMS::~NodeRecorderRMS()
 
   if (runningTotal != 0)
     delete runningTotal;
+
+  if (removedAtCount != 0)
+    delete removedAtCount;
 
   if (theNodes != 0)
     delete [] theNodes;
@@ -561,6 +575,14 @@ NodeRecorderRMS::record(int commitTag, double timeStamp)
 	cnt = i;
 
       Node *theNode = theNodes[i];
+
+      if (theNode == 0) {
+	// removed from the domain during the analysis: NaN, not added below
+	int width = (dataFlag == 10000) ? 1 : numDOF;
+	for (int j = 0; j < width; j++)
+	  (*currentData)(cnt + j) = std::numeric_limits<double>::quiet_NaN();
+	continue;
+      }
 
       if (dataFlag == 0) {
 	const Vector &response = theNode->getTrialDisp();
@@ -717,7 +739,8 @@ NodeRecorderRMS::record(int commitTag, double timeStamp)
   int sizeData = currentData->Size();
   for (int i=0; i<sizeData; i++) {
     double value = (*currentData)(i);
-    (*runningTotal)(i) += value*value;;
+    if (value == value)            // not NaN (a removed node)
+      (*runningTotal)(i) += value*value;;
   }
   return 0;
 }
@@ -736,7 +759,28 @@ int
 NodeRecorderRMS::setDomain(Domain &theDom)
 {
   theDomain = &theDom;
-  initializationDone = false;  
+  initializationDone = false;
+  return 0;
+}
+
+int
+NodeRecorderRMS::removedNode(int nodeTag)
+{
+  // the node is still alive during this call; its columns are NaN from now
+  // on, not added to the totals, and its RMS divides by its own count
+  if (initializationDone == false || theNodes == 0)
+    return 0;
+  for (int i = 0; i < numValidNodes; i++) {
+    if (theNodes[i] != 0 && theNodes[i]->getTag() == nodeTag) {
+      if (removedAtCount == 0) {
+	removedAtCount = new ID(numValidNodes);
+	for (int k = 0; k < numValidNodes; k++)
+	  (*removedAtCount)(k) = -1;
+      }
+      (*removedAtCount)(i) = count;
+      theNodes[i] = 0;
+    }
+  }
   return 0;
 }
 

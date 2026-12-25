@@ -41,6 +41,7 @@
 #include <XmlFileStream.h>
 #include <elementAPI.h>
 #include <math.h>
+#include <limits>
 #include <string.h>
 
 enum outputMode {
@@ -317,17 +318,20 @@ EnvelopeDriftRecorder::record(int commitTag, double timeStamp)
     Node *nodeI = theNodes[2*i];
     Node *nodeJ = theNodes[2*i+1];
     
-    if ((*oneOverL)(i) != 0.0) {
+    if ((*oneOverL)(i) != 0.0 && nodeI != 0 && nodeJ != 0) {
       const Vector &dispI = nodeI->getTrialDisp();
       const Vector &dispJ = nodeJ->getTrialDisp();
-      
+
       double dx = dispJ(dof)-dispI(dof);
-      
+
       (*currentData)(i) =  dx* (*oneOverL)(i);
-      
+
     }
     else
-      (*currentData)(i) = 0.0;
+      // no drift to report: a pair of zero length (this was written as 0.0)
+      // or a node removed from the domain during the analysis; NaN leaves
+      // the envelope as it was (every comparison with NaN is false)
+      (*currentData)(i) = std::numeric_limits<double>::quiet_NaN();
   }
   
   // check if currentData modifies the saved data
@@ -417,6 +421,19 @@ EnvelopeDriftRecorder::setDomain(Domain &theDom)
 {
   theDomain = &theDom;
   initializationDone = false;
+  return 0;
+}
+
+int
+EnvelopeDriftRecorder::removedNode(int nodeTag)
+{
+  // the node is still alive during this call; record() writes NaN for the
+  // pairs that use it from now on, which leaves their envelopes as they were
+  if (initializationDone == false || theNodes == 0)
+    return 0;
+  for (int i = 0; i < 2*numNodes; i++)
+    if (theNodes[i] != 0 && theNodes[i]->getTag() == nodeTag)
+      theNodes[i] = 0;
   return 0;
 }
 

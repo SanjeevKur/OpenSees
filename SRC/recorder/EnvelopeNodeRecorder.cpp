@@ -52,6 +52,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits>
 
 void*
 OPS_EnvelopeNodeRecorder()
@@ -572,6 +573,15 @@ EnvelopeNodeRecorder::record(int commitTag, double timeStamp)
 
       Node *theNode = theNodes[i];
 
+      if (theNode == 0) {
+	// removed from the domain during the analysis: NaN, which leaves the
+	// envelope of this node as it was (every comparison with NaN is false)
+	int width = (dataFlag == 10000) ? 1 : numDOF;
+	for (int j = 0; j < width; j++)
+	  (*currentData)(cnt + j) = std::numeric_limits<double>::quiet_NaN();
+	continue;
+      }
+
       if (dataFlag == 0) {
 	const Vector &response = theNode->getTrialDisp();
 	for (int j=0; j<numDOF; j++) {
@@ -826,7 +836,20 @@ int
 EnvelopeNodeRecorder::setDomain(Domain &theDom)
 {
   theDomain = &theDom;
-  initializationDone = false;  
+  initializationDone = false;
+  return 0;
+}
+
+int
+EnvelopeNodeRecorder::removedNode(int nodeTag)
+{
+  // the node is still alive during this call; record() writes NaN for it
+  // from now on, which leaves its envelope as it was
+  if (initializationDone == false || theNodes == 0)
+    return 0;
+  for (int i = 0; i < numValidNodes; i++)
+    if (theNodes[i] != 0 && theNodes[i]->getTag() == nodeTag)
+      theNodes[i] = 0;
   return 0;
 }
 

@@ -52,6 +52,12 @@ class Recorder: public MovableObject, public TaggedObject
 
     virtual int restart(void);
     virtual int domainChanged(void);
+
+    // called by the Domain when it removes a node or an element (still alive
+    // during the call): a recorder that keeps pointers to it, or to its
+    // responses, drops them and writes NaN for it from then on
+    virtual int removedNode(int nodeTag);
+    virtual int removedElement(int eleTag);
     virtual int setDomain(Domain &theDomain);
     virtual int sendSelf(int commitTag, Channel &theChannel);  
     virtual int recvSelf(int commitTag, Channel &theChannel, 

@@ -39,6 +39,7 @@
 #include <StandardStream.h>
 #include <Vector.h>
 #include <XmlFileStream.h>
+#include <limits>
 #include <elementAPI.h>
 #include <math.h>
 #include <string.h>
@@ -311,18 +312,20 @@ DriftRecorder::record(int commitTag, double timeStamp)
     for (int i=0; i<numNodes; i++) {
       Node *nodeI = theNodes[2*i];
       Node *nodeJ = theNodes[2*i+1];
-      
-      if ((*oneOverL)(i) != 0.0) {
+
+      if ((*oneOverL)(i) != 0.0 && nodeI != 0 && nodeJ != 0) {
 	const Vector &dispI = nodeI->getTrialDisp();
 	const Vector &dispJ = nodeJ->getTrialDisp();
-	
+
 	double dx = dispJ(dof)-dispI(dof);
-	
+
 	(*data)(i+timeOffset) =  dx* (*oneOverL)(i);
-	
+
       }
       else
-	(*data)(i+timeOffset) = 0.0;
+	// no drift to report: a pair of zero length (this was written as 0.0)
+	// or a node removed from the domain during the analysis
+	(*data)(i+timeOffset) = std::numeric_limits<double>::quiet_NaN();
     }
     
     theOutputHandler->write(*data);
@@ -342,6 +345,19 @@ DriftRecorder::setDomain(Domain &theDom)
 {
   theDomain = &theDom;
   initializationDone = false;
+  return 0;
+}
+
+int
+DriftRecorder::removedNode(int nodeTag)
+{
+  // the node is still alive during this call; record() writes NaN for the
+  // pairs that use it from now on
+  if (initializationDone == false || theNodes == 0)
+    return 0;
+  for (int i = 0; i < 2*numNodes; i++)
+    if (theNodes[i] != 0 && theNodes[i]->getTag() == nodeTag)
+      theNodes[i] = 0;
   return 0;
 }
 

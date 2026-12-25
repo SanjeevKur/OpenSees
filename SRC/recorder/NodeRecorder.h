@@ -66,6 +66,7 @@ class NodeRecorder: public Recorder
     int flush();
 
     int domainChanged(void);
+    int removedNode(int nodeTag);
     int setDomain(Domain &theDomain);
     int sendSelf(int commitTag, Channel &theChannel);
     int recvSelf(int commitTag, Channel &theChannel,
