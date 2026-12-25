@@ -44,9 +44,8 @@ def _material_path(params, strains, rejected=None):
       if rejected is not None:
          for r in (-rejected, rejected, committed):
             ops.setTrialStrain(r)
-      ops.setTrialStrain(e)
+      ops.setStrain(e)   # the converged trial and its commit
       out.append((ops.getStress(), ops.getTangent()))
-      ops.commitState()
       committed = e
    ops.wipe()
    return out
