@@ -47,7 +47,7 @@ class NodalLoad : public Load
 
     virtual void setDomain(Domain *newDomain);
     virtual int getNodeTag(void) const;
-    virtual void applyLoad(double loadFactor);
+    virtual int applyLoad(double loadFactor);
     virtual void applyLoadSensitivity(double loadFactor);
     
     virtual int sendSelf(int commitTag, Channel &theChannel);
@@ -64,7 +64,7 @@ class NodalLoad : public Load
     // AddingSensitivity:END ///////////////////////////////////////////
 
 	//Change made by Liming for NodalThermalAction [SIF]
-	virtual void applyLoad(Vector& loadFactors);
+	virtual int applyLoad(Vector& loadFactors);
 	virtual const Vector &getData(int& type);
 	//Change made by Liming for NodalThermalAction [SIF]
 

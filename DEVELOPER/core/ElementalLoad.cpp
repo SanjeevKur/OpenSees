@@ -77,18 +77,28 @@ ElementalLoad::setDomain(Domain *theDomain)
   }
 }
 
-void 
-ElementalLoad::applyLoad(double loadFactor) 
+// the element's refusal of the load (a negative return of addLoad) is the
+// load's failure, passed up through the pattern and the domain to the analysis
+int
+ElementalLoad::applyLoad(double loadFactor)
 {
-  if (theElement != 0)
-    theElement->addLoad(this, loadFactor);
+  if (theElement == 0) {
+    opserr << "WARNING ElementalLoad::applyLoad - load " << this->getTag()
+           << ": element " << eleTag << " does not exist\n";
+    return -1;
+  }
+  return theElement->addLoad(this, loadFactor);
 }
 
-void 
-ElementalLoad::applyLoad(const Vector &loadFactors) 
+int
+ElementalLoad::applyLoad(const Vector &loadFactors)
 {
-  if (theElement != 0)
-    theElement->addLoad(this, loadFactors);
+  if (theElement == 0) {
+    opserr << "WARNING ElementalLoad::applyLoad - load " << this->getTag()
+           << ": element " << eleTag << " does not exist\n";
+    return -1;
+  }
+  return theElement->addLoad(this, loadFactors);
 }
 
 const Vector&

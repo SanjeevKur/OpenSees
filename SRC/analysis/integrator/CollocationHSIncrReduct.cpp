@@ -188,7 +188,8 @@ int CollocationHSIncrReduct::newStep(double _deltaT)
     // increment the time to t+theta*deltaT and apply the load
     double time = theModel->getCurrentDomainTime();
     time += theta*deltaT;
-    theModel->applyLoadDomain(time);
+    if (theModel->applyLoadDomain(time) < 0)
+        return -1;
     
     return 0;
 }

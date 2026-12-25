@@ -2248,16 +2248,17 @@ int OPS_eigenAnalysis()
 int OPS_resetModel()
 {
     if (cmds == 0) return 0;
+    int res = 0;
     Domain* theDomain = OPS_GetDomain();
     if (theDomain != 0) {
-	theDomain->revertToStart();
+	res = theDomain->revertToStart();
     }
     TransientIntegrator* theTransientIntegrator = cmds->getTransientIntegrator();
     if (theTransientIntegrator != 0) {
 	theTransientIntegrator->revertToStart();
     }
 
-    return 0;
+    return (res < 0) ? -1 : 0;
 }
 
 int OPS_initializeAnalysis()

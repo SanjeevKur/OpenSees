@@ -404,7 +404,7 @@ LoadPattern::removeSP_Constraint(int tag)
 }    
 
 
-void
+int
 LoadPattern::applyLoad(double pseudoTime)
 {
   // first determine the load factor
@@ -414,21 +414,28 @@ LoadPattern::applyLoad(double pseudoTime)
     lastPseudoTime = pseudoTime;
   }
 
+  // every load is applied; the first that cannot be is the pattern's result
+  int result = 0;
+
   NodalLoad *nodLoad;
   NodalLoadIter &theNodalIter = this->getNodalLoads();
 
   while ((nodLoad = theNodalIter()) != 0)
-    nodLoad->applyLoad(loadFactor);
-    
+    if (nodLoad->applyLoad(loadFactor) < 0 && result == 0)
+      result = -1;
+
   ElementalLoad *eleLoad;
   ElementalLoadIter &theElementalIter = this->getElementalLoads();
   while ((eleLoad = theElementalIter()) != 0)
-    eleLoad->applyLoad(loadFactor);
+    if (eleLoad->applyLoad(loadFactor) < 0 && result == 0)
+      result = -1;
 
   SP_Constraint *sp;
   SP_ConstraintIter &theIter = this->getSPs();
   while ((sp = theIter()) != 0)
     sp->applyConstraint(loadFactor);
+
+  return result;
 }
 
 void

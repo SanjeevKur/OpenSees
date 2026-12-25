@@ -80,6 +80,7 @@ using std::ifstream;
 #include <ElementResponse.h>
 #include <CompositeResponse.h>
 #include <ElementalLoad.h>
+#include <BeamElementLoads.h>
 #include <ElementIter.h>
 
 #define DefaultLoverGJ 1.0e-10
@@ -771,143 +772,30 @@ ForceBeamColumn3d::getInitialStiff(void)
 void
 ForceBeamColumn3d::computeReactions(double *p0)
 {
+  // the reactions of the simply supported basic system: BeamElementLoads, shared with
+  // the other force-interpolating beam-column elements
   int type;
   double L = crdTransf->getInitialLength();
-  
+
   for (int i = 0; i < numEleLoads; i++) {
-    
     double loadFactor = eleLoadFactors[i];
     const Vector &data = eleLoads[i]->getData(type, loadFactor);
-
-    if (type == LOAD_TAG_Beam3dUniformLoad) {
-      double wy = data(0)*loadFactor;  // Transverse
-      double wz = data(1)*loadFactor;  // Transverse
-      double wa = data(2)*loadFactor;  // Axial
-
-      p0[0] -= wa*L;
-      double V = 0.5*wy*L;
-      p0[1] -= V;
-      p0[2] -= V;
-      V = 0.5*wz*L;
-      p0[3] -= V;
-      p0[4] -= V;
-    }
-    else if (type == LOAD_TAG_Beam3dPartialUniformLoad) {
-      double wy = data(0) * loadFactor;  // Transverse Y at start
-      double wz = data(1) * loadFactor;  // Transverse Z at start
-      double wa = data(2) * loadFactor;  // Axial at start
-      double a = data(3) * L;
-      double b = data(4) * L;
-      double wyb = data(5) * loadFactor;  // Transverse Y at end
-      double wzb = data(6) * loadFactor;  // Transverse Z at end
-      double wab = data(7) * loadFactor;  // Axial at end
-      p0[0] -= wa * (b - a) + 0.5 * (wab - wa) * (b - a);
-      double c = a + 0.5 * (b - a);
-      double Fy = wy * (b - a); // resultant transverse load Y (uniform part)
-      p0[1] -= Fy * (1 - c / L);
-      p0[2] -= Fy * c / L;
-      double Fz = wz * (b - a); // resultant transverse load Z (uniform part)
-      p0[3] -= Fz * (1 - c / L);
-      p0[4] -= Fz * c / L;
-      c = a + 2.0 / 3.0 * (b - a);
-      Fy = 0.5 * (wyb - wy) * (b - a); // resultant transverse load Y (triang. part)
-      p0[1] -= Fy * (1 - c / L);
-      p0[2] -= Fy * c / L;
-      Fz = 0.5 * (wzb - wz) * (b - a); // resultant transverse load Z (triang. part)
-      p0[3] -= Fz * (1 - c / L);
-      p0[4] -= Fz * c / L;
-    }
-    else if (type == LOAD_TAG_Beam3dPointLoad) {
-      double Py = data(0)*loadFactor;
-      double Pz = data(1)*loadFactor;
-      double N  = data(2)*loadFactor;
-      double aOverL = data(3);
-      
-      if (aOverL < 0.0 || aOverL > 1.0)
-	continue;
-      
-      double V1 = Py*(1.0-aOverL);
-      double V2 = Py*aOverL;
-      p0[0] -= N;
-      p0[1] -= V1;
-      p0[2] -= V2;
-      V1 = Pz*(1.0-aOverL);
-      V2 = Pz*aOverL;
-      p0[3] -= V1;
-      p0[4] -= V2;
-    }
+    BeamElementLoads::addBasicReactions3d(type, data, loadFactor, L, p0);
   }
 }
 
 void
 ForceBeamColumn3d::computeReactionSensitivity(double *dp0dh, int gradNumber)
 {
+  // the derivatives of the reactions of the simply supported basic system: BeamElementLoads
   int type;
   double L = crdTransf->getInitialLength();
-  
   double dLdh = crdTransf->getdLdh();
 
   for (int i = 0; i < numEleLoads; i++) {
-    
     const Vector &data = eleLoads[i]->getData(type, 1.0);
-
-    if (type == LOAD_TAG_Beam3dUniformLoad) {
-      double wy = data(0)*1.0;  // Transverse
-      double wz = data(1)*1.0;  // Transverse
-      double wa = data(2)*1.0;  // Axial
-
-      const Vector &sens = eleLoads[i]->getSensitivityData(gradNumber);
-      double dwydh = sens(0);
-      double dwzdh = sens(1);
-      double dwadh = sens(2);
-      
-      //p0[0] -= wa*L;
-      dp0dh[0] -= wa*dLdh + dwadh*L;
-
-      //double V = 0.5*wy*L;
-      //p0[1] -= V;
-      //p0[2] -= V;
-      double dVdh = 0.5*(wy*dLdh + dwydh*L);
-      dp0dh[1] -= dVdh;
-      dp0dh[2] -= dVdh;
-      dVdh = 0.5*(wz*L + dwzdh*L);
-      dp0dh[3] -= dVdh;
-      dp0dh[4] -= dVdh;
-    }
-    else if (type == LOAD_TAG_Beam3dPointLoad) {
-      double Py = data(0)*1.0;
-      double Pz = data(1)*1.0;
-      double N  = data(2)*1.0;
-      double aOverL = data(3);
-
-      if (aOverL < 0.0 || aOverL > 1.0)
-	continue;
-      
-      const Vector &sens = eleLoads[i]->getSensitivityData(gradNumber);
-      double dPydh = sens(0);
-      double dPzdh = sens(1);
-      double dNdh  = sens(2);
-      double daLdh = sens(3);
-
-      //double a = aOverL*L;
-      
-      //double V1 = Py*(1.0-aOverL);
-      //double V2 = Py*aOverL;
-      double dV1dh = Py*(0.0-daLdh) + dPydh*(1.0-aOverL);
-      double dV2dh = Py*daLdh + dPydh*aOverL;
-      
-      //p0[0] -= N;
-      //p0[1] -= V1;
-      //p0[2] -= V2;
-      dp0dh[0] -= dNdh;
-      dp0dh[1] -= dV1dh;
-      dp0dh[2] -= dV2dh;
-
-      dV1dh = Pz*(0.0-daLdh) + dPzdh*(1.0-aOverL);
-      dV2dh = Pz*daLdh + dPzdh*aOverL;
-      dp0dh[3] -= dV1dh;
-      dp0dh[4] -= dV2dh;
-    }
+    BeamElementLoads::addBasicReactionSensitivity3d(type, data, *eleLoads[i], gradNumber,
+                                                    L, dLdh, dp0dh);
   }
 }
 
@@ -1525,6 +1413,17 @@ void
 int
 ForceBeamColumn3d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
+  // the load is evaluated later (computeReactions, computeSectionForces): refuse
+  // now one that BeamElementLoads cannot apply
+  int type;
+  theLoad->getData(type, loadFactor);
+  if (!BeamElementLoads::supports3d(type)) {
+    opserr << "WARNING ForceBeamColumn3d (element " << this->getTag()
+           << ") cannot take the element load " << theLoad->getClassType()
+           << " (load " << theLoad->getTag() << ")\n";
+    return -1;
+  }
+
   if (numEleLoads == sizeEleLoads) {
 
     //
@@ -1557,6 +1456,8 @@ ForceBeamColumn3d::addLoad(ElementalLoad *theLoad, double loadFactor)
 void
 ForceBeamColumn3d::computeSectionForces(Vector &sp, int isec)
 {
+  // the section forces of the element loads in the simply supported basic system:
+  // BeamElementLoads, shared with the other force-interpolating beam-column elements
   int type;
 
   double L = crdTransf->getInitialLength();
@@ -1565,200 +1466,16 @@ ForceBeamColumn3d::computeSectionForces(Vector &sp, int isec)
   beamIntegr->getSectionLocations(numSections, L, xi);
   double x = xi[isec]*L;
 
-  int order = sections[isec]->getOrder();
   const ID &code = sections[isec]->getType();
+  const double shearSign = 1.0;  // update() takes the section shears as V = +dM/dx (VZ = (q3+q4)/L, VY likewise)
 
   for (int i = 0; i < numEleLoads; i++) {
-
     double loadFactor = eleLoadFactors[i];
     const Vector &data = eleLoads[i]->getData(type, loadFactor);
-
-    if (type == LOAD_TAG_Beam3dUniformLoad) {
-      double wy = data(0)*loadFactor;  // Transverse
-      double wz = data(1)*loadFactor;  // Transverse
-      double wa = data(2)*loadFactor;  // Axial
-
-      for (int ii = 0; ii < order; ii++) {
-	
-	switch(code(ii)) {
-	case SECTION_RESPONSE_P:
-	  sp(ii) += wa*(L-x);
-	  break;
-	case SECTION_RESPONSE_MZ:
-	  sp(ii) += wy*0.5*x*(x-L);
-	  break;
-	case SECTION_RESPONSE_VY:
-	  sp(ii) += wy*(x-0.5*L);
-	  break;
-	case SECTION_RESPONSE_MY:
-	  sp(ii) += wz*0.5*x*(L-x);
-	  break;
-	case SECTION_RESPONSE_VZ:
-	  sp(ii) += wz*(0.5*L-x);
-	  break;
-	default:
-	  break;
-	}
-      }
-    }
-    else if (type == LOAD_TAG_Beam3dPartialUniformLoad) {
-      double wy = data(0) * loadFactor;  // Transverse Y at start
-      double wz = data(1) * loadFactor;  // Transverse Z at start
-      double wa = data(2) * loadFactor;  // Axial at start
-      double a = data(3)*L;
-      double b = data(4)*L;
-      double wyb = data(5) * loadFactor;  // Transverse Y at end
-      double wzb = data(6) * loadFactor;  // Transverse Z at end
-      double wab = data(7) * loadFactor;  // Axial at end
-      double Fa = wa * (b - a) + 0.5 * (wab - wa) * (b - a); // resultant axial load
-      double Fy = wy * (b - a); // resultant transverse load
-      double Fz = wz * (b - a); // resultant transverse load
-      double c = a + 0.5 * (b - a);
-      double VyI = Fy * (1 - c / L);
-      double VyJ = Fy * c / L;
-      double VzI = Fz * (1 - c / L);
-      double VzJ = Fz * c / L;
-      Fy = 0.5 * (wyb - wy) * (b - a); // resultant transverse load
-      Fz = 0.5 * (wzb - wz) * (b - a); // resultant transverse load
-      c = a + 2.0 / 3.0 * (b - a);
-      VyI += Fy * (1 - c / L);
-      VyJ += Fy * c / L;
-      VzI += Fz * (1 - c / L);
-      VzJ += Fz * c / L;
-     
-      for (int ii = 0; ii < order; ii++) {
-	if (x <= a) {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_P:
-	    sp(ii) += Fa;
-	    break;
-	  case SECTION_RESPONSE_MZ:
-	    sp(ii) -= VyI*x;
-	    break;
-	  case SECTION_RESPONSE_MY:
-	    sp(ii) += VzI*x;
-	    break;	    
-	  case SECTION_RESPONSE_VY:
-	    sp(ii) -= VyI;
-	    break;
-	  case SECTION_RESPONSE_VZ:
-        sp(ii) += VzI;
-	    break;	    
-	  default:
-	    break;
-	  }
-	}
-	else if (x >= b) {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_MZ:
-	    sp(ii) += VyJ*(x-L);
-	    break;
-	  case SECTION_RESPONSE_MY:
-	    sp(ii) -= VzJ*(x-L);
-	    break;	    
-	  case SECTION_RESPONSE_VY:
-	    sp(ii) += VyJ;
-	    break;
-	  case SECTION_RESPONSE_VZ:
-	    sp(ii) -= VzJ;	    
-	    break;
-	  default:
-	    break;
-	  }
-	}
-	else {
-      double wyy = wy + (wyb - wy) / (b - a) * (x - a);
-      double wzz = wz + (wzb - wz) / (b - a) * (x - a);
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_P:
-	    sp(ii) += Fa - wa * (x - a) - 0.5 * (wab - wa) / (b - a) * (x - a) * (x - a);
-	    break;
-	  case SECTION_RESPONSE_MZ:
-        sp(ii) += -VyI * x + 0.5 * wy * (x - a) * (x - a) + 0.5 * (wyy - wy) * (x - a) * (x - a) / 3.0;
-	    break;
-	  case SECTION_RESPONSE_MY:
-          sp(ii) += VzI * x - 0.5 * wz * (x - a) * (x - a) - 0.5 * (wzz - wz) * (x - a) * (x - a) / 3.0;
-	    break;	    
-	  case SECTION_RESPONSE_VY:
-        sp(ii) += -VyI + wy * (x - a) + 0.5 * (wyy - wy) * (x - a);
-        break;
-	  case SECTION_RESPONSE_VZ:	   
-        sp(ii) -= -VzI + wz * (x - a) - 0.5 * (wzz - wz) * (x - a);
-        break;
-	  default:
-	    break;
-	  }
-    }
-      }
-    }
-    else if (type == LOAD_TAG_Beam3dPointLoad) {
-      double Py = data(0)*loadFactor;
-      double Pz = data(1)*loadFactor;
-      double N  = data(2)*loadFactor;
-      double aOverL = data(3);
-      
-      if (aOverL < 0.0 || aOverL > 1.0)
-	continue;
-      
-      double a = aOverL*L;
-      
-      double Vy1 = Py*(1.0-aOverL);
-      double Vy2 = Py*aOverL;
-      
-      double Vz1 = Pz*(1.0-aOverL);
-      double Vz2 = Pz*aOverL;
-
-      for (int ii = 0; ii < order; ii++) {
-	
-	if (x <= a) {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_P:
-	    sp(ii) += N;
-	    break;
-	  case SECTION_RESPONSE_MZ:
-	    sp(ii) -= x*Vy1;
-	    break;
-	  case SECTION_RESPONSE_VY:
-	    sp(ii) -= Vy1;
-	    break;
-	  case SECTION_RESPONSE_MY:
-	    sp(ii) += x*Vz1;
-	    break;
-	  case SECTION_RESPONSE_VZ:
-	    sp(ii) += Vz1;
-	    break;
-	  default:
-	    break;
-	  }
-	}
-	else {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_MZ:
-	    sp(ii) -= (L-x)*Vy2;
-	    break;
-	  case SECTION_RESPONSE_VY:
-	    sp(ii) += Vy2;
-	    break;
-	  case SECTION_RESPONSE_MY:
-	    sp(ii) += (L-x)*Vz2;
-	    break;
-	  case SECTION_RESPONSE_VZ:
-	    sp(ii) -= Vz2;
-	    break;
-	  default:
-	    break;
-	  }
-	}
-      }
-    }
-    else {
+    if (!BeamElementLoads::addSectionForces3d(type, data, loadFactor, L, x, code, shearSign, sp))
       opserr << "ForceBeamColumn3d::addLoad -- load type unknown for element with tag: " <<
-	this->getTag() << endln;
-    }
+        this->getTag() << endln;
   }
-  
-  // Don't think we need to do this anymore -- MHS
-  //this->update(); // quick fix -- MHS
 }
 
 void
@@ -1778,137 +1495,17 @@ ForceBeamColumn3d::computeSectionForceSensitivity(Vector &dspdh, int isec,
 
   double x = xi[isec]*L;
   double dxdh = xi[isec]*dLdh + dxidh[isec]*L;
-      
-  int order = sections[isec]->getOrder();
+
+  // the derivatives of the section forces of the element loads: BeamElementLoads
   const ID &code = sections[isec]->getType();
+  const double shearSign = 1.0;  // as in computeSectionForces
 
   for (int i = 0; i < numEleLoads; i++) {
-
     const Vector &data = eleLoads[i]->getData(type, 1.0);
-    
-    if (type == LOAD_TAG_Beam3dUniformLoad) {
-      double wy = data(0)*1.0;  // Transverse
-      double wz = data(1)*1.0;  // Transverse
-      double wa = data(2)*1.0;  // Axial
-
-      const Vector &sens = eleLoads[i]->getSensitivityData(gradNumber);
-      double dwydh = sens(0);
-      double dwzdh = sens(1);
-      double dwadh = sens(2);
-
-      for (int ii = 0; ii < order; ii++) {
-	
-	switch(code(ii)) {
-	case SECTION_RESPONSE_P:
-	  //sp(ii) += wa*(L-x);
-	  dspdh(ii) += dwadh*(L-x) + wa*(dLdh-dxdh);
-	  break;
-	case SECTION_RESPONSE_MZ:
-	  //sp(ii) += wy*0.5*x*(x-L);
-	  //dspdh(ii) += 0.5*(dwydh*x*(x-L) + wy*dxdh*(x-L) + wy*x*(dxdh-dLdh));
-	  dspdh(ii) += 0.5*(dwydh*x*(x-L) + wy*(dxdh*(2*x-L)-x*dLdh));
-	  break;
-	case SECTION_RESPONSE_VY:
-	  //sp(ii) += wy*(x-0.5*L);
-	  dspdh(ii) += dwydh*(x-0.5*L) + wy*(dxdh-0.5*dLdh);
-	  break;
-    case SECTION_RESPONSE_MY:
-        //sp(ii) += wz*0.5*x*(L-x);
-        //dspdh(ii) += 0.5*(dwzdh*x*(L-x) + wz*dxdh*(L-x) + wz*x*(dLdh-dxdh));
-        dspdh(ii) += 0.5*(dwzdh*x*(L-x) + wz*(dxdh*(L-2*x) + x*dLdh));
-        break;
-    case SECTION_RESPONSE_VZ:
-        //sp(ii) += wz*(x-0.5*L);
-        dspdh(ii) += dwzdh*(0.5*L-x) + wz*(0.5*dLdh-dxdh);
-        break;
-    default:
-	  break;
-	}
-      }
-    }
-    else if (type == LOAD_TAG_Beam3dPointLoad) {
-      double Py = data(0)*1.0;
-      double Pz = data(1)*1.0;
-      double N = data(2)*1.0;
-      double aOverL = data(3);
-      
-      if (aOverL < 0.0 || aOverL > 1.0)
-	continue;
-      
-      const Vector &sens = eleLoads[i]->getSensitivityData(gradNumber);
-      double dPydh = sens(0);
-      double dPzdh = sens(1);
-      double dNdh = sens(2);
-      double daLdh = sens(3);
-
-      double a = aOverL*L;
-
-      double Vy1 = Py*(1.0-aOverL);
-      double Vy2 = Py*aOverL;
-      double dVy1dh = Py*(0.0-daLdh) + dPydh*(1.0-aOverL);
-      double dVy2dh = Py*daLdh + dPydh*aOverL;
-
-      double Vz1 = Pz*(1.0 - aOverL);
-      double Vz2 = Pz*aOverL;
-      double dVz1dh = Pz*(0.0 - daLdh) + dPzdh*(1.0 - aOverL);
-      double dVz2dh = Pz*daLdh + dPzdh*aOverL;
-
-      for (int ii = 0; ii < order; ii++) {
-	
-	if (x <= a) {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_P:
-	    //sp(ii) += N;
-	    dspdh(ii) += dNdh;
-	    break;
-	  case SECTION_RESPONSE_MZ:
-	    //sp(ii) -= x*Vy1;
-	    dspdh(ii) -= (dxdh*Vy1 + x*dVy1dh);
-	    break;
-	  case SECTION_RESPONSE_VY:
-	    //sp(ii) -= Vy1;
-	    dspdh(ii) -= dVy1dh;
-	    break;
-      case SECTION_RESPONSE_MY:
-          //sp(ii) += x*Vz1;
-          dspdh(ii) += (dxdh*Vz1 + x*dVz1dh);
-          break;
-      case SECTION_RESPONSE_VZ:
-          //sp(ii) -= Vz1;
-          dspdh(ii) -= dVz1dh;
-          break;
-      default:
-	    break;
-	  }
-	}
-	else {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_MZ:
-	    //sp(ii) -= (L-x)*Vy2;
-	    dspdh(ii) -= (dLdh-dxdh)*Vy2 + (L-x)*dVy2dh;
-	    break;
-	  case SECTION_RESPONSE_VY:
-	    //sp(ii) += Vy2;
-	    dspdh(ii) += dVy2dh;
-	    break;
-      case SECTION_RESPONSE_MY:
-          //sp(ii) += (L-x)*Vz2;
-          dspdh(ii) += (dLdh-dxdh)*Vz2 + (L-x)*dVz2dh;
-          break;
-      case SECTION_RESPONSE_VZ:
-          //sp(ii) += Vz2;
-          dspdh(ii) += dVz2dh;
-          break;
-      default:
-	    break;
-	  }
-	}
-      }
-    }
-    else {
+    if (!BeamElementLoads::addSectionForceSensitivity3d(type, data, *eleLoads[i], gradNumber,
+                                                        L, dLdh, x, dxdh, code, shearSign, dspdh))
       opserr << "ForceBeamColumn3d::computeSectionForceSensitivity -- load type unknown for element with tag: " <<
-	this->getTag() << endln;
-    }
+        this->getTag() << endln;
   }
 }
 

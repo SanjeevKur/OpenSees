@@ -1159,11 +1159,6 @@ BeamColumnJoint3d::zeroLoad(void)
   return;
 }
 
-int 
-BeamColumnJoint3d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  return 0;
-}
 
 int 
 BeamColumnJoint3d::addInertiaLoadToUnbalance(const Vector &accel)

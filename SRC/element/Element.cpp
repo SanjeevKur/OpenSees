@@ -43,6 +43,7 @@
 #include <Matrix.h>
 #include <Node.h>
 #include <Domain.h>
+#include <ElementalLoad.h>
 
 Element  *ops_TheActiveElement = 0;
 
@@ -361,14 +362,26 @@ Element::getRayleighDampingForces(void)
   return *theVector;
 }
 
-int 
-Element::addLoad(ElementalLoad *theLoad, double loadFactor) {
-  return 0;
+// An element that does not override addLoad cannot apply any element load:
+// refuse it, so that the analysis stops instead of running without the load.
+static int
+refuseElementalLoad(const Element &theEle, ElementalLoad *theLoad)
+{
+  opserr << "WARNING " << theEle.getClassType() << " (element " << theEle.getTag()
+         << ", class tag " << theEle.getClassTag() << ") cannot take the element load "
+         << theLoad->getClassType() << " (load " << theLoad->getTag()
+         << ", class tag " << theLoad->getClassTag() << ")\n";
+  return -1;
 }
 
-int 
+int
+Element::addLoad(ElementalLoad *theLoad, double loadFactor) {
+  return refuseElementalLoad(*this, theLoad);
+}
+
+int
 Element::addLoad(ElementalLoad *theLoad, const Vector &loadFactors) {
-  return 0;
+  return refuseElementalLoad(*this, theLoad);
 }
 
 /*

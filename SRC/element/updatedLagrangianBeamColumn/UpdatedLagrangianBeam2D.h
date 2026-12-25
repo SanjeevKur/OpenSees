@@ -85,8 +85,6 @@ public:
   virtual Vector &getUVLoadVector(double q1, double q2);
   void	zeroLoad(void);
   int		addLoad(const Vector &load);
-  int     addLoad(ElementalLoad *theLoad, double loadFactor)
-    { return -1;}
   int     addInertiaLoadToUnbalance(const Vector &accel)
     { return -1;}
   

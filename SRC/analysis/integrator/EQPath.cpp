@@ -139,7 +139,8 @@ EQPath::newStep(void)
     
     // update model with delta lambda and delta U
     theModel->incrDisp(*du);    
-    theModel->applyLoadDomain(currentLambda);    
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+      return -1;
     if (theModel->updateDomain() < 0) {
       opserr << "EQPath::newStep - model failed to update for new dU\n";
       return -1;
@@ -382,7 +383,8 @@ EQPath::update(const Vector &dU)
     currentLambda+=dLambda;
     // update the model
     theModel->incrDisp(*sd);    
-    theModel->applyLoadDomain(currentLambda);    
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+      return -1;
 
     if (theModel->updateDomain() < 0) {
       opserr << "EQPath::update - model failed to update for new dU\n";
@@ -460,11 +462,13 @@ EQPath::domainChanged(void)
     // and getting phat from unbalance.
     double currentLambda = theModel->getCurrentDomainTime();
     currentLambda += 1.0;
-    theModel->applyLoadDomain(currentLambda);    
+    int loadResult = theModel->applyLoadDomain(currentLambda);
     this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
     (*q) = theLinSOE->getB();
     currentLambda -= 1.0;
-    theModel->setCurrentDomainTime(currentLambda);    
+    theModel->setCurrentDomainTime(currentLambda);
+    if (loadResult < 0)
+      return -1;
 
 
     // check there is a reference load

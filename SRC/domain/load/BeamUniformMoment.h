@@ -40,6 +40,7 @@ class BeamUniformMoment : public ElementalLoad
     ~BeamUniformMoment();
 
     const Vector &getData(int &type, double loadFactor);
+    const char *getClassType(void) const {return "BeamUniformMoment";}
 
     int sendSelf(int commitTag, Channel &theChannel);  
     int recvSelf(int commitTag, Channel &theChannel,  FEM_ObjectBroker &theBroker);

@@ -50,7 +50,7 @@ class DRMLoadPattern : public LoadPattern
   
     virtual ~DRMLoadPattern();
 
-    void applyLoad(double time);
+    int applyLoad(double time);
 
     void setMaps();
 

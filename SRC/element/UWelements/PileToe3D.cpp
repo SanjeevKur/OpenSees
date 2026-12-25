@@ -341,11 +341,6 @@ PileToe3D::zeroLoad(void)
 {
 }
 
-int
-PileToe3D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  return 0;
-}
 
 int
 PileToe3D::addInertiaLoadToUnbalance(const Vector &accel)

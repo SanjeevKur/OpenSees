@@ -84,7 +84,6 @@ class AV3D4QuadWithSensitivity: public Element
     const Matrix &getDampSensitivity(int gradNumber);
 
     void zeroLoad(void);
-    int addLoad(ElementalLoad *theLoad, double loadFactor);
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     const Vector &getResistingForce(void);

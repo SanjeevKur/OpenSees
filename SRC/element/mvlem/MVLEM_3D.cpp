@@ -2175,10 +2175,6 @@ void MVLEM_3D::zeroLoad(void)
 }
 
 // addLoad
-int MVLEM_3D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	return 0;
-}
 
 int MVLEM_3D::addInertiaLoadToUnbalance(const Vector &accel)
 {

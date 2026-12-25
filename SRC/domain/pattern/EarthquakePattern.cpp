@@ -69,12 +69,12 @@ EarthquakePattern::~EarthquakePattern()
 
 
 
-void 
+int
 EarthquakePattern::applyLoad(double time)
 {
   // see if quick return, i.e. no Ground Motions or domain set
   if (numMotions == 0)
-    return;
+    return 0;
 
   // check if setLoadConstant() has been called
   if (isConstant != 0)
@@ -82,7 +82,7 @@ EarthquakePattern::applyLoad(double time)
 
   Domain *theDomain = this->getDomain();
   if (theDomain == 0)
-    return;
+    return 0;
 
 
   // set the vel and accel vector
@@ -99,8 +99,10 @@ EarthquakePattern::applyLoad(double time)
 
   ElementIter &theElements = theDomain->getElements();
   Element *theElement;
-  while ((theElement = theElements()) != 0) 
+  while ((theElement = theElements()) != 0)
     theElement->addInertiaLoadToUnbalance(*uDotDotG);
+
+  return 0;
 }
     
 void 

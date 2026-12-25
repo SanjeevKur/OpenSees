@@ -304,11 +304,6 @@ void  PML2D::zeroLoad( )
 }
 
 
-int 
-PML2D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  return -1;
-}
 
 //get residual
 const Vector&  

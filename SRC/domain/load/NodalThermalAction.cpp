@@ -157,13 +157,14 @@ NodalThermalAction::getData(int &type)
 }
 
 
-void 
-NodalThermalAction::applyLoad(const Vector &factors) 
+int
+NodalThermalAction::applyLoad(const Vector &factors)
 {
 	opserr<<"NodalThermalAction::applyLoad(Vector& factors) should not be called)"<<endln;
+	return -1;
 }
 
-void 
+int
 NodalThermalAction::applyLoad(double time)
 {
 	// first determine the load factor
@@ -186,6 +187,7 @@ NodalThermalAction::applyLoad(double time)
 			break;
 		}
 	}
+	return 0;
 }
 
 int 

@@ -543,6 +543,17 @@ ElasticForceBeamColumn3d::zeroLoad(void)
 int
 ElasticForceBeamColumn3d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
+    // the load is evaluated later (computeReactions, computeSectionForces), which
+    // apply these types only: refuse any other now
+    int type;
+    theLoad->getData(type, loadFactor);
+    if (type != LOAD_TAG_Beam3dUniformLoad && type != LOAD_TAG_Beam3dPointLoad) {
+      opserr << "WARNING ElasticForceBeamColumn3d (element " << this->getTag()
+             << ") cannot take the element load " << theLoad->getClassType()
+             << " (load " << theLoad->getTag() << ")\n";
+      return -1;
+    }
+
     if (numEleLoads == sizeEleLoads) {
 
         //

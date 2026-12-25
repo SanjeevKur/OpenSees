@@ -111,7 +111,7 @@ int OPS_calculateNodalReactions()
 
     Domain* theDomain = OPS_GetDomain();
     if (theDomain == 0) return -1;
-    theDomain->calculateNodalReactions(incInertia);
+    if (theDomain->calculateNodalReactions(incInertia) < 0) return -1;
 
     return 0;
 }
@@ -1312,7 +1312,7 @@ int OPS_InitialStateAnalysis()
 	opserr << "InitialStateAnalysis OFF" <<endln;
 
 	// call revert to start to zero the displacements
-	theDomain->revertToStart();
+	int res = theDomain->revertToStart();
 
 	// set global variable to false
 	// FMK changes for parallel
@@ -1320,7 +1320,7 @@ int OPS_InitialStateAnalysis()
 	InitialStateParameter theP(false);
 	theP.setDomain(theDomain);
 
-	return 0;
+	return (res < 0) ? -1 : 0;
 
     } else {
 	opserr << "WARNING: Incorrect arguments - want InitialStateAnalysis on, or InitialStateAnalysis off" << endln;

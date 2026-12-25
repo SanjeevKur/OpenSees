@@ -346,12 +346,6 @@ AC3D8HexWithSensitivity::zeroLoad(void)
   Q.Zero();
 }
 
-int 
-AC3D8HexWithSensitivity::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  
-  return 0;
-}
 
 int AC3D8HexWithSensitivity::addInertiaLoadToUnbalance(const Vector &accel)
 {

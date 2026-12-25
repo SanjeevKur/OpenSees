@@ -76,6 +76,7 @@ Journal of Structural Engineering, Approved for publication, February 2007.
 #include <ElementResponse.h>
 #include <CompositeResponse.h>
 #include <ElementalLoad.h>
+#include <BeamElementLoads.h>
 
 #include <elementAPI.h>
 
@@ -273,7 +274,7 @@ ForceBeamColumnCBDI2d::ForceBeamColumnCBDI2d():
   kv(NEBD,NEBD), Se(NEBD),
   kvcommit(NEBD,NEBD), Secommit(NEBD),
   fs(0), vs(0), Ssr(0), vscommit(0), 
-  numEleLoads(0), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0),
+  numEleLoads(0), eleLoadsChanged(false), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0),
   Ki(0), parameterID(0)
 {
   theNodes[0] = 0;  
@@ -296,7 +297,7 @@ ForceBeamColumnCBDI2d::ForceBeamColumnCBDI2d (int tag, int nodeI, int nodeJ,
   kv(NEBD,NEBD), Se(NEBD), 
   kvcommit(NEBD,NEBD), Secommit(NEBD),
   fs(0), vs(0),Ssr(0), vscommit(0), 
-  numEleLoads(0), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0),
+  numEleLoads(0), eleLoadsChanged(false), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0),
   Ki(0), parameterID(0)
 {
   theNodes[0] = 0;
@@ -589,6 +590,13 @@ ForceBeamColumnCBDI2d::getInitialStiff(void)
 const Matrix &
 ForceBeamColumnCBDI2d::getTangentStiff(void)
 {
+  // The element loads enter the internal forces only through the state determination
+  // (update()), and an integrator may apply new loads without updating the domain
+  // (LoadControl): bring them up to date first, so that the step's first residual
+  // includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   crdTransf->update();	// Will remove once we clean up the corotational 2d transformation -- MHS
   return crdTransf->getGlobalStiffMatrix(kv, Se);
 }
@@ -596,104 +604,43 @@ ForceBeamColumnCBDI2d::getTangentStiff(void)
 void
 ForceBeamColumnCBDI2d::computeReactions(double *p0)
 {
+  // the reactions of the simply supported basic system: BeamElementLoads, shared with
+  // the other force-interpolating beam-column elements
   int type;
   double L = crdTransf->getInitialLength();
-  
+
   for (int i = 0; i < numEleLoads; i++) {
-    
     double loadFactor = eleLoadFactors[i];
     const Vector &data = eleLoads[i]->getData(type, loadFactor);
-
-    if (type == LOAD_TAG_Beam2dUniformLoad) {
-      double wa = data(1)*loadFactor;  // Axial
-      double wy = data(0)*loadFactor;  // Transverse
-      
-      p0[0] -= wa*L;
-      double V = 0.5*wy*L;
-      p0[1] -= V;
-      p0[2] -= V;
-    }
-    else if (type == LOAD_TAG_Beam2dPointLoad) {
-      double P = data(0)*loadFactor;
-      double N = data(1)*loadFactor;
-      double aOverL = data(2);
-      
-      if (aOverL < 0.0 || aOverL > 1.0)
-	continue;
-      
-      double V1 = P*(1.0-aOverL);
-      double V2 = P*aOverL;
-      
-      p0[0] -= N;
-      p0[1] -= V1;
-      p0[2] -= V2;
-    }
+    BeamElementLoads::addBasicReactions2d(type, data, loadFactor, L, p0);
   }
 }
 
 void
 ForceBeamColumnCBDI2d::computeReactionSensitivity(double *dp0dh, int gradNumber)
 {
+  // the derivatives of the reactions of the simply supported basic system: BeamElementLoads
   int type;
   double L = crdTransf->getInitialLength();
-  
   double dLdh = crdTransf->getdLdh();
 
   for (int i = 0; i < numEleLoads; i++) {
-    
     const Vector &data = eleLoads[i]->getData(type, 1.0);
-
-    if (type == LOAD_TAG_Beam2dUniformLoad) {
-      double wy = data(0)*1.0;  // Transverse
-      double wa = data(1)*1.0;  // Axial
-
-      const Vector &sens = eleLoads[i]->getSensitivityData(gradNumber);
-      double dwydh = sens(0);
-      double dwadh = sens(1);
-      
-      //p0[0] -= wa*L;
-      dp0dh[0] -= wa*dLdh + dwadh*L;
-
-      //double V = 0.5*wy*L;
-      //p0[1] -= V;
-      //p0[2] -= V;
-      double dVdh = 0.5*(wy*dLdh + dwydh*L);
-      dp0dh[1] -= dVdh;
-      dp0dh[2] -= dVdh;
-    }
-    else if (type == LOAD_TAG_Beam2dPointLoad) {
-      double P = data(0)*1.0;
-      double N = data(1)*1.0;
-      double aOverL = data(2);
-
-      if (aOverL < 0.0 || aOverL > 1.0)
-	continue;
-      
-      const Vector &sens = eleLoads[i]->getSensitivityData(gradNumber);
-      double dPdh = sens(0);
-      double dNdh = sens(1);
-      double daLdh = sens(2);
-
-      //double a = aOverL*L;
-      
-      //double V1 = P*(1.0-aOverL);
-      //double V2 = P*aOverL;
-      double dV1dh = P*(0.0-daLdh) + dPdh*(1.0-aOverL);
-      double dV2dh = P*daLdh + dPdh*aOverL;
-      
-      //p0[0] -= N;
-      //p0[1] -= V1;
-      //p0[2] -= V2;
-      dp0dh[0] -= dNdh;
-      dp0dh[1] -= dV1dh;
-      dp0dh[2] -= dV2dh;
-    }
+    BeamElementLoads::addBasicReactionSensitivity2d(type, data, *eleLoads[i], gradNumber,
+                                                    L, dLdh, dp0dh);
   }
 }
 
 const Vector &
 ForceBeamColumnCBDI2d::getResistingForce(void)
 {
+  // The element loads enter the internal forces only through the state determination
+  // (update()), and an integrator may apply new loads without updating the domain
+  // (LoadControl): bring them up to date first, so that the step's first residual
+  // includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   // Will remove once we clean up the corotational 2d transformation -- MHS
   crdTransf->update();
   
@@ -741,7 +688,12 @@ ForceBeamColumnCBDI2d::update()
 
   dv = crdTransf->getBasicIncrDeltaDisp();    
 
-  if (initialFlag != 0 && dv.Norm() <= DBL_EPSILON && numEleLoads == 0)
+  // a change of the element loads (also their removal) needs a new state determination even
+  // when dv = 0
+  bool loadsChanged = eleLoadsChanged;
+  eleLoadsChanged = false;
+
+  if (initialFlag != 0 && dv.Norm() <= DBL_EPSILON && numEleLoads == 0 && !loadsChanged)
     return 0;
 
   static Vector vin(NEBD);
@@ -909,6 +861,15 @@ ForceBeamColumnCBDI2d::update()
 
         index++;
       }
+
+      if (numEleLoads > 0) {
+	Vector sp(order);
+	this->computeSectionForces(sp, i);
+	int orderi = order*i;
+	for (int ii = 0; ii < order; ii++) {
+	  dstilde(orderi + ii) += sp(ii);
+	}
+      }
     }
     
     kEtilde.Zero();
@@ -986,6 +947,15 @@ ForceBeamColumnCBDI2d::update()
 
         index++;
       }
+
+      if (numEleLoads > 0) {
+	Vector sp(order);
+	this->computeSectionForces(sp, i);
+	int orderi = order*i;
+	for (int ii = 0; ii < order; ii++) {
+	  dstilde(orderi + ii) += sp(ii);
+	}
+      }
      
       int orderi = order*i;
       for (int j = 0; j < numSections; j++) {
@@ -1051,6 +1021,15 @@ ForceBeamColumnCBDI2d::update()
 	  stilde(index) = -wp(i)*SeTrial(0) - oneOverL*(SeTrial(1)+SeTrial(2));
 
         index++;
+      }
+
+      if (numEleLoads > 0) {
+	Vector sp(order);
+	this->computeSectionForces(sp, i);
+	int orderi = order*i;
+	for (int ii = 0; ii < order; ii++) {
+	  stilde(orderi + ii) += sp(ii);
+	}
       }
     }
 
@@ -1254,6 +1233,9 @@ ForceBeamColumnCBDI2d::getMass(void)
 void 
 ForceBeamColumnCBDI2d::zeroLoad(void)
 {
+  if (numEleLoads > 0)
+    eleLoadsChanged = true;
+
   // This is a semi-hack -- MHS
   numEleLoads = 0;
 
@@ -1263,6 +1245,17 @@ ForceBeamColumnCBDI2d::zeroLoad(void)
 int
 ForceBeamColumnCBDI2d::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
+  // the load is evaluated later (computeReactions, computeSectionForces): refuse
+  // now one that BeamElementLoads cannot apply
+  int type;
+  theLoad->getData(type, loadFactor);
+  if (!BeamElementLoads::supports2d(type)) {
+    opserr << "WARNING ForceBeamColumnCBDI2d (element " << this->getTag()
+           << ") cannot take the element load " << theLoad->getClassType()
+           << " (load " << theLoad->getTag() << ")\n";
+    return -1;
+  }
+
   if (numEleLoads == sizeEleLoads) {
 
     //
@@ -1287,6 +1280,7 @@ ForceBeamColumnCBDI2d::addLoad(ElementalLoad *theLoad, double loadFactor)
   eleLoadFactors[numEleLoads] = loadFactor;
   eleLoads[numEleLoads] = theLoad;
   numEleLoads++;
+  eleLoadsChanged = true;
 
   return 0;
 }
@@ -1294,6 +1288,8 @@ ForceBeamColumnCBDI2d::addLoad(ElementalLoad *theLoad, double loadFactor)
 void
 ForceBeamColumnCBDI2d::computeSectionForces(Vector &sp, int isec)
 {
+  // the section forces of the element loads in the simply supported basic system:
+  // BeamElementLoads, shared with the other force-interpolating beam-column elements
   int type;
 
   double L = crdTransf->getInitialLength();
@@ -1302,87 +1298,16 @@ ForceBeamColumnCBDI2d::computeSectionForces(Vector &sp, int isec)
   beamIntegr->getSectionLocations(numSections, L, xi);
   double x = xi[isec]*L;
 
-  int order = sections[isec]->getOrder();
   const ID &code = sections[isec]->getType();
+  const double shearSign = -1.0;  // update() takes the section shear as VY = -wp N - (q1+q2)/L = -dMZ/dx
 
   for (int i = 0; i < numEleLoads; i++) {
-
     double loadFactor = eleLoadFactors[i];
     const Vector &data = eleLoads[i]->getData(type, loadFactor);
-
-    if (type == LOAD_TAG_Beam2dUniformLoad) {
-      double wa = data(1)*loadFactor;  // Axial
-      double wy = data(0)*loadFactor;  // Transverse
-      
-      for (int ii = 0; ii < order; ii++) {
-	
-	switch(code(ii)) {
-	case SECTION_RESPONSE_P:
-	  sp(ii) += wa*(L-x);
-	  break;
-	case SECTION_RESPONSE_MZ:
-	  sp(ii) += wy*0.5*x*(x-L);
-	  break;
-	case SECTION_RESPONSE_VY:
-	  sp(ii) += wy*(x-0.5*L);
-	  break;
-	default:
-	  break;
-	}
-      }
-    }
-    else if (type == LOAD_TAG_Beam2dPointLoad) {
-      double P = data(0)*loadFactor;
-      double N = data(1)*loadFactor;
-      double aOverL = data(2);
-      
-      if (aOverL < 0.0 || aOverL > 1.0)
-	continue;
-      
-      double a = aOverL*L;
-      
-      double V1 = P*(1.0-aOverL);
-      double V2 = P*aOverL;
-      
-      for (int ii = 0; ii < order; ii++) {
-	
-	if (x <= a) {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_P:
-	    sp(ii) += N;
-	    break;
-	  case SECTION_RESPONSE_MZ:
-	    sp(ii) -= x*V1;
-	    break;
-	  case SECTION_RESPONSE_VY:
-	    sp(ii) -= V1;
-	    break;
-	  default:
-	    break;
-	  }
-	}
-	else {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_MZ:
-	    sp(ii) -= (L-x)*V2;
-	    break;
-	  case SECTION_RESPONSE_VY:
-	    sp(ii) += V2;
-	    break;
-	  default:
-	    break;
-	  }
-	}
-      }
-    }
-    else {
+    if (!BeamElementLoads::addSectionForces2d(type, data, loadFactor, L, x, code, shearSign, sp))
       opserr << "ForceBeamColumnCBDI2d::addLoad -- load type unknown for element with tag: " <<
-	this->getTag() << endln;
-    }
+        this->getTag() << endln;
   }
-  
-  // Don't think we need to do this anymore -- MHS
-  //this->update(); // quick fix -- MHS
 }
 
 void
@@ -1402,103 +1327,17 @@ ForceBeamColumnCBDI2d::computeSectionForceSensitivity(Vector &dspdh, int isec,
 
   double x = xi[isec]*L;
   double dxdh = xi[isec]*dLdh + dxidh[isec]*L;
-      
-  int order = sections[isec]->getOrder();
+
+  // the derivatives of the section forces of the element loads: BeamElementLoads
   const ID &code = sections[isec]->getType();
+  const double shearSign = -1.0;  // as in computeSectionForces
 
   for (int i = 0; i < numEleLoads; i++) {
-
     const Vector &data = eleLoads[i]->getData(type, 1.0);
-    
-    if (type == LOAD_TAG_Beam2dUniformLoad) {
-      double wy = data(0)*1.0;  // Transverse
-      double wa = data(1)*1.0;  // Axial
-
-      const Vector &sens = eleLoads[i]->getSensitivityData(gradNumber);
-      double dwydh = sens(0);
-      double dwadh = sens(1);
-      //opserr << wy << ' ' << dwydh << endln;
-      for (int ii = 0; ii < order; ii++) {
-	
-	switch(code(ii)) {
-	case SECTION_RESPONSE_P:
-	  //sp(ii) += wa*(L-x);
-	  dspdh(ii) += dwadh*(L-x) + wa*(dLdh-dxdh);
-	  break;
-	case SECTION_RESPONSE_MZ:
-	  //sp(ii) += wy*0.5*x*(x-L);
-	  //dspdh(ii) += 0.5 * (dwydh*x*(x-L) + wy*dxdh*(x-L) + wy*x*(dxdh-dLdh));
-	  dspdh(ii) += 0.5 * (dwydh*x*(x-L) + wy*(dxdh*(2*x-L)-x*dLdh));
-	  break;
-	case SECTION_RESPONSE_VY:
-	  //sp(ii) += wy*(x-0.5*L);
-	  dspdh(ii) += dwydh*(x-0.5*L) + wy*(dxdh-0.5*dLdh);
-	  break;
-	default:
-	  break;
-	}
-      }
-    }
-    else if (type == LOAD_TAG_Beam2dPointLoad) {
-      double P = data(0)*1.0;
-      double N = data(1)*1.0;
-      double aOverL = data(2);
-
-      if (aOverL < 0.0 || aOverL > 1.0)
-	continue;
-      
-      const Vector &sens = eleLoads[i]->getSensitivityData(gradNumber);
-      double dPdh = sens(0);
-      double dNdh = sens(1);
-      double daLdh = sens(2);
-
-      double a = aOverL*L;
-
-      double V1 = P*(1.0-aOverL);
-      double V2 = P*aOverL;
-      double dV1dh = P*(0.0-daLdh) + dPdh*(1.0-aOverL);
-      double dV2dh = P*daLdh + dPdh*aOverL;
-
-      for (int ii = 0; ii < order; ii++) {
-	
-	if (x <= a) {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_P:
-	    //sp(ii) += N;
-	    dspdh(ii) += dNdh;
-	    break;
-	  case SECTION_RESPONSE_MZ:
-	    //sp(ii) -= x*V1;
-	    dspdh(ii) -= (dxdh*V1 + x*dV1dh);
-	    break;
-	  case SECTION_RESPONSE_VY:
-	    //sp(ii) -= V1;
-	    dspdh(ii) -= dV1dh;
-	    break;
-	  default:
-	    break;
-	  }
-	}
-	else {
-	  switch(code(ii)) {
-	  case SECTION_RESPONSE_MZ:
-	    //sp(ii) -= (L-x)*V2;
-	    dspdh(ii) -= (dLdh-dxdh)*V2 + (L-x)*dV2dh;
-	    break;
-	  case SECTION_RESPONSE_VY:
-	    //sp(ii) += V2;
-	    dspdh(ii) += dV2dh;
-	    break;
-	  default:
-	    break;
-	  }
-	}
-      }
-    }
-    else {
+    if (!BeamElementLoads::addSectionForceSensitivity2d(type, data, *eleLoads[i], gradNumber,
+                                                        L, dLdh, x, dxdh, code, shearSign, dspdh))
       opserr << "ForceBeamColumnCBDI2d::computeSectionForceSensitivity -- load type unknown for element with tag: " <<
-	this->getTag() << endln;
-    }
+        this->getTag() << endln;
   }
 }
 
@@ -2098,8 +1937,9 @@ ForceBeamColumnCBDI2d::getInitialDeformations(Vector &v0)
 	v0(1) += xL1*dei; v0(2) += xL*dei;
 	break;
       case SECTION_RESPONSE_VY:
-	tmp = oneOverL*dei;
-	v0(1) += tmp; v0(2) += tmp; 
+	// the shear row of b is -1/L, as in update(): VY = -(q1+q2)/L
+	tmp = -oneOverL*dei;
+	v0(1) += tmp; v0(2) += tmp;
 	break;
       default:
 	break;

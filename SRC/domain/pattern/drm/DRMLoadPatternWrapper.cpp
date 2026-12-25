@@ -93,13 +93,12 @@ void DRMLoadPatternWrapper::initialize()
   initialized = true;
 }
 
-void DRMLoadPatternWrapper::applyLoad(double time) 
+int DRMLoadPatternWrapper::applyLoad(double time)
 {
-  if (!initialized) 
+  if (!initialized)
     this->initialize();
-  
-  this->myPattern->applyLoad(time); 
 
+  return this->myPattern->applyLoad(time);
 }
 
 int DRMLoadPatternWrapper::sendSelf(int commitTag, Channel& theChannel)

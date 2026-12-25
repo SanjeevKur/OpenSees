@@ -1640,10 +1640,6 @@ void SFI_MVLEM::zeroLoad(void)
 }
 
 // N/A to this model - no element loads
-int SFI_MVLEM::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	return 0;
-}
 
 // N/A to this model - no element loads
 int SFI_MVLEM::addInertiaLoadToUnbalance(const Vector &accel)

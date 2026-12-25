@@ -39,6 +39,7 @@ class Beam2dUniformLoad : public ElementalLoad
     ~Beam2dUniformLoad();
 
     const Vector &getData(int &type, double loadFactor);
+    const char *getClassType(void) const {return "Beam2dUniformLoad";}
 
     int sendSelf(int commitTag, Channel &theChannel);  
     int recvSelf(int commitTag, Channel &theChannel,  FEM_ObjectBroker &theBroker);

@@ -82,8 +82,9 @@ class Beam3dThermalAction : public ElementalLoad
 
 
   const Vector &getData(int &type, double loadFactor);
-  virtual void applyLoad(const Vector &loadFactors);
-  virtual void applyLoad(double loadFactor);
+  const char *getClassType(void) const {return "Beam3dThermalAction";}
+  virtual int applyLoad(const Vector &loadFactors);
+  virtual int applyLoad(double loadFactor);
   
   int sendSelf(int commitTag, Channel &theChannel);  
   int recvSelf(int commitTag, Channel &theChannel,  

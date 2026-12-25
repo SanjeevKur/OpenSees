@@ -915,20 +915,30 @@ PartitionedDomain::getNumElements(void) const
   return result;
 }
 
-void
+int
 PartitionedDomain::applyLoad(double timeStep)
 {
-  this->Domain::applyLoad(timeStep);
+  int result = this->Domain::applyLoad(timeStep);
 
-  // do the same for all the subdomains
+  // do the same for all the subdomains: start every one, then collect the
+  // results, so that remote subdomains apply their loads at the same time
   if (theSubdomains != 0) {
     ArrayOfTaggedObjectsIter theSubsIter(*theSubdomains);
     TaggedObject *theObject;
     while ((theObject = theSubsIter()) != 0) {
       Subdomain *theSub = (Subdomain *)theObject;
-      theSub->applyLoad(timeStep);
+      if (theSub->startApplyLoad(timeStep) < 0 && result == 0)
+        result = -1;
+    }
+
+    ArrayOfTaggedObjectsIter theSubsIter1(*theSubdomains);
+    while ((theObject = theSubsIter1()) != 0) {
+      Subdomain *theSub = (Subdomain *)theObject;
+      if (theSub->finishApplyLoad() < 0 && result == 0)
+        result = -1;
     }
   }
+  return result;
 }
 
 
@@ -1074,8 +1084,10 @@ PartitionedDomain::barrierCheck(int res)
 int
 PartitionedDomain::update(double newTime, double dT)
 {
-  this->applyLoad(newTime);
+  int loadResult = this->applyLoad(newTime);
   int res = this->Domain::update();
+  if (loadResult < 0 && res == 0)
+    res = loadResult;
 
   // do the same for all the subdomains
   if (theSubdomains != 0) {
@@ -1301,11 +1313,12 @@ PartitionedDomain::commit(void)
 int
 PartitionedDomain::revertToLastCommit(void)
 {
+  // a load that cannot be applied makes the result negative, but the revert
+  // itself has been done: the subdomains are reverted too, so that every part
+  // is back at the committed state, and the failure is returned at the end
   int result = this->Domain::revertToLastCommit();
-  if (result < 0) {
+  if (result < 0)
     opserr << "PartitionedDomain::revertToLastCommit(void) - failed in Domain::revertToLastCommit()\n";
-    return result;
-  }
 
   // do the same for all the subdomains
   if (theSubdomains != 0) {
@@ -1322,17 +1335,17 @@ PartitionedDomain::revertToLastCommit(void)
     }
   }
 
-  return 0;
+  return (result < 0) ? result : 0;
 }
 
 int
 PartitionedDomain::revertToStart(void)
 {
+  // as in revertToLastCommit: a load failure does not stop the revert of the
+  // subdomains or the barrier the actors wait at; it is returned at the end
   int result = this->Domain::revertToStart();
-  if (result < 0) {
+  if (result < 0)
     opserr << "PartitionedDomain::revertToLastCommit(void) - failed in Domain::revertToLastCommit()\n";
-    return result;
-  }
 
   // do the same for all the subdomains
   if (theSubdomains != 0) {
@@ -1353,7 +1366,7 @@ PartitionedDomain::revertToStart(void)
 #endif
   }
 
-  return 0;
+  return (result < 0) ? result : 0;
 }
 
 

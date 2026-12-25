@@ -238,12 +238,6 @@ VS3D4QuadWithSensitivity::zeroLoad(void)
   // Q.Zero();
 }
 
-int 
-VS3D4QuadWithSensitivity::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  // do nothing
-  return 0;
-}
 
 int 
 VS3D4QuadWithSensitivity::addInertiaLoadToUnbalance(const Vector &accel)

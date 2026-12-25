@@ -146,7 +146,7 @@ FireLoadPattern::setFireTimeSeries(TimeSeries *theTimeSeries1, TimeSeries *theTi
   //opserr << "FireLoadPattern set firetimeseries called\n";
 }
 
-void 
+int
 FireLoadPattern::applyLoad(double time)
 {
 	// first determine the load factor
@@ -162,16 +162,22 @@ FireLoadPattern::applyLoad(double time)
     loadFactors(8) = theSeries9->getFactor(time);
   }
   //this is a fire load pattern so we always need multiple timeseries
+  // every load is applied; the first that cannot be is the pattern's result
+  int result = 0;
+
 	NodalLoad *nodLoad;
 	NodalLoadIter &theNodalIter = this->getNodalLoads();
 	while ((nodLoad = theNodalIter()) != 0)
-		 nodLoad->applyLoad(loadFactors);
+		 if (nodLoad->applyLoad(loadFactors) < 0 && result == 0)
+		   result = -1;
 
   ElementalLoad *eleLoad;
   ElementalLoadIter &theElementalIter = this->getElementalLoads();
   while ((eleLoad = theElementalIter()) != 0)
-    eleLoad->applyLoad(loadFactors);
+    if (eleLoad->applyLoad(loadFactors) < 0 && result == 0)
+      result = -1;
 
+  return result;
 }
 
 bool
