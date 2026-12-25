@@ -170,7 +170,6 @@ FE_Element::FE_Element(int tag, int numDOF_Group, int ndof)
    myEle(0), theResidual(0), theTangent(0), theIntegrator(0)
 {
     // this is for a subtype, the subtype must set the myDOF_Groups ID array
-    numFEs++;
 
     // if this is the first FE_Element we now
     // create the arrays used to store pointers to class wide
@@ -189,6 +188,12 @@ FE_Element::FE_Element(int tag, int numDOF_Group, int ndof)
 	}
     }
     
+    // counted after the test above, as in the other constructor: counted
+    // before it, the arrays were never made when the first FE_Element was of
+    // a subtype (the penalty or Lagrange constraint elements of a model with
+    // no element), and the destructor of the last one read them
+    numFEs++;
+
     // as subtypes have no access to the tangent or residual we don't set them
     // this way we can detect if subclass does not provide all methods it should
 }
