@@ -67,8 +67,9 @@ public:
     
     int domainChanged(void);    
     int newStep(double deltaT);    
-    int revertToLastStep(void);        
+    int revertToLastStep(void);
     int update(const Vector &deltaU);
+    int commit(void); // an accepted step moves the history and the stage on
 
     const Vector &getVel(void);
     
