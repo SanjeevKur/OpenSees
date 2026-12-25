@@ -71,6 +71,7 @@ class SecantLineSearch: public LineSearch
     
   private:
     Vector *x;
+    Vector *direction;  // the search direction, copied at the start of search()
     double tolerance;
     int    maxIter;
     double minEta;
