@@ -42,9 +42,22 @@ def _model():
    ops.integrator('LoadControl', 1.0)
 
 
+def _reference():
+   # the same model with the three-iteration test and no refused command
+   _model()
+   ops.test('NormUnbalance', 1.0e-12, 3, 0)
+   ops.analysis('Static')
+   rc = ops.analyze(1)
+   result = (rc, ops.testIter(), list(ops.testNorm()))
+   ops.wipe()
+   return result
+
+
 @pytest.mark.parametrize('refused', REFUSED, ids=lambda r: '-'.join(str(x) for x in r))
 @pytest.mark.parametrize('analysis_first', [False, True])
 def test_a_refused_test_is_an_error_and_the_test_before_stays(refused, analysis_first):
+   rc_ref, iter_ref, norms_ref = _reference()
+   assert rc_ref < 0                   # three iterations are not enough
    _model()
    ops.test('NormUnbalance', 1.0e-12, 3, 0)
    if analysis_first:
@@ -53,8 +66,10 @@ def test_a_refused_test_is_an_error_and_the_test_before_stays(refused, analysis_
       ops.test(*refused)
    if not analysis_first:
       ops.analysis('Static')
-   assert ops.analyze(1) < 0           # the three-iteration test is still in force
-   assert ops.testIter() == 3
+   # the analysis runs with the three-iteration test: the same as the reference
+   assert ops.analyze(1) == rc_ref
+   assert ops.testIter() == iter_ref
+   assert list(ops.testNorm()) == norms_ref
    ops.wipe()
 
 
