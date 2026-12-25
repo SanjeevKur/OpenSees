@@ -86,6 +86,15 @@ class SectionForceDeformation : public Material
   virtual const Matrix &getInitialTangent (void) = 0;
   virtual const Matrix &getSectionFlexibility (void);
   virtual const Matrix &getInitialFlexibility (void);
+
+  // f = k^-1 (1/k for one term, Matrix::Invert otherwise); returns 0, or a
+  // negative number with f left as it is when k is singular
+  static int flexibilityFromTangent(const Matrix &k, Matrix &f);
+  // for a singular k (a section with no stiffness left in some direction,
+  // e.g. every fibre yielded): f = (k + 1e-10 diag(k0))^-1, very flexible in
+  // the singular directions, so a force-based element sees that the section
+  // cannot carry more. k0 (normally the initial tangent) sets the scale.
+  static void regularizedFlexibility(const Matrix &k, const Matrix &k0, Matrix &f);
   
   virtual double getRho(void);
   

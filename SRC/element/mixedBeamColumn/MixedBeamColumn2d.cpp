@@ -934,8 +934,15 @@ int MixedBeamColumn2d::update() {
     // Get section tangent matrix
     getSectionTangent(i,1,ks);
 
-    // Compute section flexibility matrix
-    invertMatrix(NDM_SECTION,ks,sectionFlexibility[i]);
+    // Compute section flexibility matrix (a singular tangent, e.g. every
+    // fibre yielded, gives a very flexible section, not the partly factored
+    // tangent that a failed inversion leaves: that zero flexibility made the
+    // section rigid and the element accepted forces it could not carry)
+    if (SectionForceDeformation::flexibilityFromTangent(ks, sectionFlexibility[i]) < 0) {
+      Matrix ks0(NDM_SECTION,NDM_SECTION);
+      getSectionTangent(i,2,ks0);
+      SectionForceDeformation::regularizedFlexibility(ks, ks0, sectionFlexibility[i]);
+    }
 
   }
 
