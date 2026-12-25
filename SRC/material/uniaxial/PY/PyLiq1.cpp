@@ -349,7 +349,9 @@ PyLiq1::commitState(void)
 	Cy = Ty;
 	Cp = Tp;
 	Cru= Hru;
-	
+	CmeanConsolStress = meanConsolStress;
+	ClastLoadStage = lastLoadStage;
+
     return 0;
 }
 
@@ -363,6 +365,10 @@ PyLiq1::revertToLastCommit(void)
 	Ty = Cy;
 	Tp = Cp;
 	Hru= Cru;
+	// the consolidation stress is taken by the first trial after the stage
+	// changes to 1: a trial abandoned at another time must not set it
+	meanConsolStress = CmeanConsolStress;
+	lastLoadStage = ClastLoadStage;
 
 	return 0;
 }
@@ -769,6 +775,8 @@ PyLiq1::recvSelf(int cTag, Channel &theChannel,
 	meanConsolStress  = data(12);
 	loadStage         = (int)data(13);
 	lastLoadStage     = (int)data(14);
+	CmeanConsolStress = meanConsolStress;   // sent after a commit
+	ClastLoadStage    = lastLoadStage;
 	initialTangent    = data(15);
 
 	// set the trial quantities

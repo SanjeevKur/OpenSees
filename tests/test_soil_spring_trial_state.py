@@ -64,6 +64,67 @@ def _run(name, params, strains, rejected=None):
    return out
 
 
+# The liquefaction springs scale the response with the excess pore pressure,
+# read from a time series at the domain time, and take the consolidation
+# stress when the stage first changes to 1. That stress (and the record that
+# it was taken) were not committed: a trial abandoned at another time (so at
+# another pore pressure) set them for the rest of the analysis. The check: the
+# stage changes to 1 at step 24, and before each step a trial is taken at a
+# later time (same deformation, or an overshoot), then the time is set back.
+
+LIQ_MATERIALS = [
+   ('PyLiq1', [2, 100.0, 0.01, 0.3, 0.0, 10.0], 0.1),
+   ('TzLiq1', [1, 10.0, 0.001, 0.0], 0.01),
+   ('QzLiq1', [1, 100.0, 0.005, 0.0, 0.0, 1.0], 0.05),
+]
+SWITCH = 24
+
+
+def _run_liq(name, params, strains, rejected=None):
+   ops.wipe()
+   ops.model('basic', '-ndm', 1, '-ndf', 1)
+   times = [float(i) for i in range(200)]
+   values = [100.0 if t <= SWITCH else max(20.0, 100.0 - 1.5 * (t - SWITCH)) for t in times]
+   ops.timeSeries('Path', 1, '-time', *times, '-values', *values)
+   ops.node(1, 0.0)
+   ops.node(2, 0.0)
+   ops.fix(1, 1)
+   # the stage is class-wide; updateMaterialStage reaches materials in elements
+   ops.uniaxialMaterial(name, 9, *params, '-timeSeries', 1)
+   ops.element('zeroLength', 1, 1, 2, '-mat', 9, '-dir', 1)
+   ops.uniaxialMaterial(name, 1, *params, '-timeSeries', 1)
+   ops.testUniaxialMaterial(1)
+   out, committed = [], 0.0
+   for i, e in enumerate(strains):
+      if i == SWITCH:
+         ops.updateMaterialStage('-material', 9, '-stage', 1)
+      if rejected == 'same':
+         ops.setTime(i + 0.5)
+         ops.setTrialStrain(e)
+      elif rejected is not None:
+         ops.setTime(i + 0.5)
+         ops.setTrialStrain(committed + rejected * (e - committed))
+      ops.setTime(float(i))
+      ops.setStrain(e)   # the converged trial and its commit
+      out.append((ops.getStress(), ops.getTangent()))
+      committed = e
+   ops.wipe()
+   return out
+
+
+@pytest.mark.parametrize('rejected', ['same', 1.2])
+@pytest.mark.parametrize('name,params,amp', LIQ_MATERIALS, ids=lambda x: x if isinstance(x, str) else None)
+def test_pore_pressure_of_rejected_trials_leaves_no_trace(name, params, amp, rejected):
+   strains = _path(amp)
+   plain = _run_liq(name, params, strains)
+   tried = _run_liq(name, params, strains, rejected)
+   scale = max(abs(s) for s, _ in plain)
+   tscale = max(abs(t) for _, t in plain)
+   for step, ((s0, t0), (s1, t1)) in enumerate(zip(plain, tried)):
+      assert abs(s1 - s0) <= 1e-9 * scale, (step, s0, s1)
+      assert abs(t1 - t0) <= 1e-9 * tscale, (step, t0, t1)
+
+
 @pytest.mark.parametrize('rejected', [1.2, 1.5, 'far'])
 @pytest.mark.parametrize('name,params,amp', MATERIALS, ids=lambda x: x if isinstance(x, str) else None)
 def test_rejected_trials_leave_no_trace(name, params, amp, rejected):

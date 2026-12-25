@@ -98,6 +98,8 @@ class QzLiq1 : public QzSimple1
 
     static int loadStage;
 	int    lastLoadStage;
+	double CmeanConsolStress;  // committed meanConsolStress
+	int    ClastLoadStage;     // committed lastLoadStage
 	std::string elemFlag; 
 	Domain *theDomain;
 	TimeSeries *theSeries;

@@ -314,7 +314,9 @@ QzLiq1::commitState(void)
 	Cz = Tz;
 	Ct = Tt;
 	Cru= Hru;
-	
+	CmeanConsolStress = meanConsolStress;
+	ClastLoadStage = lastLoadStage;
+
     return 0;
 }
 
@@ -328,6 +330,10 @@ QzLiq1::revertToLastCommit(void)
 	Tz = Cz;
 	Tt = Ct;
 	Hru= Cru;
+	// the consolidation stress is taken by the first trial after the stage
+	// changes to 1: a trial abandoned at another time must not set it
+	meanConsolStress = CmeanConsolStress;
+	lastLoadStage = ClastLoadStage;
 
 	return 0;
 }
@@ -730,6 +736,8 @@ QzLiq1::recvSelf(int cTag, Channel &theChannel,
 	meanConsolStress  = data(13);
 	loadStage         = (int)data(14);
 	lastLoadStage     = (int)data(15);
+	CmeanConsolStress = meanConsolStress;   // sent after a commit
+	ClastLoadStage    = lastLoadStage;
 	initialTangent    = data(16);
 
 	// set the trial quantities
