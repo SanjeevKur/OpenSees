@@ -231,12 +231,12 @@ void Bond_SP01::determineTrialState (double ts, double dslip)
 		if (dslip > 0.0)					//positive change in slip --> loading (Tloading = 1)
 		{
 			Tloading = 1;
-			CminHSlip = -slvrg;				//avoid divided by zero later in determine reloading path
+			TminHSlip = -slvrg;				//avoid divided by zero later in determine reloading path (a trial value: commitState keeps it)
 		}
 		else								//negative change in slip --> unloading (Tloading = -1)
 		{
 			Tloading = -1;
-			CmaxHSlip = slvrg;				//avoid divided by zero later in determine reloading path
+			TmaxHSlip = slvrg;				//avoid divided by zero later in determine reloading path (a trial value: commitState keeps it)
 		}
 		return;
 	}
