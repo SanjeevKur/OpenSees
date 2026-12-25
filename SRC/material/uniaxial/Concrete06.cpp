@@ -485,6 +485,12 @@ int Concrete06::recvSelf (int commitTag, Channel& theChannel,
     Tstrain = Cstrain;
     Tstress = Cstress;
     Ttangent = Ctangent;
+
+      // the initial stiffnesses, which the constructor computes from the
+      // properties and the unloading branches use; they are not sent, and a
+      // restored material (made by the empty constructor) had none
+    Eci = fc/eo*r/(r-1.0);
+    Eti = fcr/ecr;
    }
 
    return res;
