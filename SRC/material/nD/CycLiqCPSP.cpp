@@ -1537,7 +1537,7 @@ CycLiqCPSP::updateParameter(int responseID, Information &info)
 {
 	// called updateMaterialStage in tcl file
 	if (responseID == 1) {
-		mElastFlag = info.theInt;
+		mElastFlag = info.getIntValue();
 	}
 	return 0;
 }

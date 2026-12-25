@@ -238,7 +238,7 @@ Elastic2Material::updateParameter(int parameterID, Information &info)
     eta = info.theDouble;
     return 0;
   case 3:
-    zeroE = info.theInt;
+    zeroE = info.getIntValue();
     return 0;
   default:
     return -1;
