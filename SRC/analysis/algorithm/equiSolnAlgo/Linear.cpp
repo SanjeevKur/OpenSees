@@ -60,7 +60,11 @@ void* OPS_LinearAlgorithm()
     while(OPS_GetNumRemainingInputArgs() > 0) {
 	std::string type = OPS_GetString();
 	if(type=="-secant" || type=="-Secant") {
-	    formTangent = CURRENT_SECANT;
+	    // no element or integrator forms a secant stiffness: the system
+	    // matrix would be left unformed (zero), so refuse the option
+	    opserr << "WARNING algorithm Linear: -secant is not available "
+		   << "(no element forms a secant stiffness)\n";
+	    return 0;
 	} else if(type=="-initial" || type=="-Initial") {
 	    formTangent = INITIAL_TANGENT;
 	} else if(type=="-factorOnce" || type=="-FactorOnce") {

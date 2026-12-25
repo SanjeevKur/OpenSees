@@ -61,9 +61,11 @@ void* OPS_NewtonRaphsonAlgorithm()
     while (OPS_GetNumRemainingInputArgs() > 0) {
       const char* type = OPS_GetString();
       if(strcmp(type,"-secant")==0 || strcmp(type,"-Secant")==0) {
-	formTangent = CURRENT_SECANT;
-	iFactor = 0;
-	cFactor = 1.0;
+	// no element or integrator forms a secant stiffness: the system
+	// matrix would be left unformed (zero), so refuse the option
+	opserr << "WARNING algorithm Newton: -secant is not available "
+	       << "(no element forms a secant stiffness)\n";
+	return 0;
       } else if(strcmp(type,"-initial")==0 || strcmp(type,"-Initial")==0) {
 	formTangent = INITIAL_TANGENT;
 	iFactor = 1.;

@@ -47,8 +47,12 @@ void* OPS_BFGS()
 	const char* flag = OPS_GetString();
 	
 	if (strcmp(flag,"-secant") == 0) {
-	    formTangent = CURRENT_SECANT;
-	    
+	    // no element or integrator forms a secant stiffness: the system
+	    // matrix would be left unformed (zero), so refuse the option
+	    opserr << "WARNING algorithm BFGS: -secant is not available "
+		   << "(no element forms a secant stiffness)\n";
+	    return 0;
+
 	} else if (strcmp(flag,"-initial") == 0) {
 	    formTangent = INITIAL_TANGENT;
 	    
