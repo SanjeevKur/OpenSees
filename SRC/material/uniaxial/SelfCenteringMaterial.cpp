@@ -121,9 +121,13 @@ SelfCenteringMaterial::~SelfCenteringMaterial()
 int 
 SelfCenteringMaterial::setTrialStrain (double strain, double strainRate)
 {
-  
+  // start from the committed state: a trial that was tried and abandoned
+  // (a Newton iteration) must leave no trace in the history variables, and
+  // a trial back at the committed strain must give the committed state
+  setTrialToCommitted();
+
   diffStrain = strain - Cstrain;
-  
+
   if (fabs(diffStrain) < DBL_EPSILON)
     return 0;
   
@@ -293,11 +297,28 @@ SelfCenteringMaterial::commitState(void)
 int 
 SelfCenteringMaterial::revertToLastCommit(void)
 {
+  setTrialToCommitted();
+
+  return 0;
+}
+
+void
+SelfCenteringMaterial::setTrialToCommitted(void)
+{
+  TactivStrainPos = CactivStrainPos;
+  TactivStrainNeg = CactivStrainNeg;
+  TslipStrain = CslipStrain;
+  TupperStrainPos = CupperStrainPos;
+  TlowerStrainPos = ClowerStrainPos;
+  TupperStressPos = CupperStressPos;
+  TlowerStressPos = ClowerStressPos;
+  TupperStrainNeg = CupperStrainNeg;
+  TlowerStrainNeg = ClowerStrainNeg;
+  TupperStressNeg = CupperStressNeg;
+  TlowerStressNeg = ClowerStressNeg;
   Tstrain = Cstrain;
   Tstress = Cstress;
   Ttangent = Ctangent;
-
-  return 0;
 }
 
 int 
