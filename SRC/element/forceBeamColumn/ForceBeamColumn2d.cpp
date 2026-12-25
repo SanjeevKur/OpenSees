@@ -682,7 +682,7 @@ ForceBeamColumn2d::ForceBeamColumn2d():
   kv(NEBD,NEBD), Se(NEBD),
   kvcommit(NEBD,NEBD), Secommit(NEBD),
   fs(0), vs(0), Ssr(0), vscommit(0), 
-  numEleLoads(0), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0), load(6),
+  numEleLoads(0), eleLoadsChanged(false), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0), load(6),
   Ki(0), maxSubdivisions(1), subdivideFactor(1.0), parameterID(0),
   theDamping(0)
 {
@@ -709,7 +709,7 @@ ForceBeamColumn2d::ForceBeamColumn2d (int tag, int nodeI, int nodeJ,
   kv(NEBD,NEBD), Se(NEBD), 
   kvcommit(NEBD,NEBD), Secommit(NEBD),
   fs(0), vs(0),Ssr(0), vscommit(0), 
-  numEleLoads(0), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0), load(6),
+  numEleLoads(0), eleLoadsChanged(false), sizeEleLoads(0), eleLoads(0), eleLoadFactors(0), load(6),
   Ki(0), maxSubdivisions(maxNumSub), subdivideFactor(subFac), parameterID(0),
   theDamping(0)
 {
@@ -1060,6 +1060,12 @@ ForceBeamColumn2d::getInitialStiff(void)
 const Matrix &
 ForceBeamColumn2d::getTangentStiff(void)
 {
+  // The element loads enter Se only through the state determination (sp in update()), and
+  // an integrator may apply new loads without updating the domain (LoadControl): bring Se
+  // up to date first, so that the step's first residual includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   crdTransf->update();	// Will remove once we clean up the corotational 2d transformation -- MHS
   return crdTransf->getGlobalStiffMatrix(kv, Se);
 }
@@ -1189,6 +1195,12 @@ ForceBeamColumn2d::computeReactionSensitivity(double *dp0dh, int gradNumber)
 const Vector &
 ForceBeamColumn2d::getResistingForce(void)
 {
+  // The element loads enter Se only through the state determination (sp in update()), and
+  // an integrator may apply new loads without updating the domain (LoadControl): bring Se
+  // up to date first, so that the step's first residual includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   // Will remove once we clean up the corotational 2d transformation -- MHS
   crdTransf->update();
   
@@ -1249,7 +1261,12 @@ ForceBeamColumn2d::update()
 
   dv = crdTransf->getBasicIncrDeltaDisp();    
 
-  if (initialFlag != 0 && dv.Norm() <= DBL_EPSILON && numEleLoads == 0)
+  // a change of the element loads (also their removal) needs a new state determination even
+  // when dv = 0
+  bool loadsChanged = eleLoadsChanged;
+  eleLoadsChanged = false;
+
+  if (initialFlag != 0 && dv.Norm() <= DBL_EPSILON && numEleLoads == 0 && !loadsChanged)
     return 0;
 
   static Vector vin(NEBD);
@@ -1671,6 +1688,9 @@ ForceBeamColumn2d::zeroLoad(void)
 {
   load.Zero();
   
+  if (numEleLoads > 0)
+    eleLoadsChanged = true;
+
   // This is a semi-hack -- MHS
   numEleLoads = 0;
 
@@ -1704,6 +1724,7 @@ ForceBeamColumn2d::addLoad(ElementalLoad *theLoad, double loadFactor)
   eleLoadFactors[numEleLoads] = loadFactor;
   eleLoads[numEleLoads] = theLoad;
   numEleLoads++;
+  eleLoadsChanged = true;
 
   return 0;
 }
