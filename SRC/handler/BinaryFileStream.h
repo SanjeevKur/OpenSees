@@ -101,6 +101,7 @@ class BinaryFileStream : public OPS_Stream
 
   ofstream theFile;
   int fileOpen;
+  bool openFailed = false; // an open failed and was reported (once)
   openMode theOpenMode;
   char *fileName;
 

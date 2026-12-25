@@ -159,9 +159,14 @@ BinaryFileStream::open(void)
 
   theOpenMode = APPEND;
 
-  if (theFile.bad()) {
-    std::cerr << "WARNING - BinaryFileStream::setFile()";
-    std::cerr << " - could not open file " << fileName << std::endl;
+  // a file that cannot be opened (its folder does not exist, no permission)
+  // sets failbit, not badbit: it was never reported and nothing was written
+  if (!theFile.is_open() || theFile.fail()) {
+    if (!openFailed)
+      std::cerr << "WARNING - BinaryFileStream - could not open file " << fileName
+		<< " (does its folder exist?); nothing is written to it" << std::endl;
+    openFailed = true;
+    theFile.clear();
     fileOpen = 0;
     return -1;
   } else

@@ -92,6 +92,7 @@ class DataFileStream : public OPS_Stream
  private:
   ofstream theFile;
   int fileOpen;
+  bool openFailed = false; // an open failed and was reported (once)
   openMode theOpenMode;
   char *fileName;
 
