@@ -629,7 +629,7 @@ DriftRecorder::initialize(void)
 double DriftRecorder::getRecordedValue(int clmnId, int rowOffset, bool reset)
 {
 	double res = 0;
-	if (!initializationDone)
+	if (!initializationDone || data == 0)
 		return res;
 	if (clmnId >= data->Size())
 		return res;
