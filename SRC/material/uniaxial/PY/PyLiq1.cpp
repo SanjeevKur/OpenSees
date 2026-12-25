@@ -659,12 +659,18 @@ PyLiq1::updateParameter(int snum,Information &eleInformation)
 	// If snum = 1; running plastic soil element behavior,
 	//              so this marks the end of the "consol" gravity loading.
 
-	if(snum !=0 && snum !=1){
+	// snum is the parameter number given in setParameter (1); the stage is
+	// the value, in eleInformation (it used to be taken from snum, so every
+	// updateMaterialStage meant stage 1)
+	if (snum != 1)
+		return -1;
+	int stage = eleInformation.theInt;
+	if(stage !=0 && stage !=1){
 		opserr << "WARNING updateMaterialStage for PyLiq1 material must be 0 or 1";
 		opserr << endln;
-		exit(-1);
+		return -1;
 	}
-	loadStage = snum;
+	loadStage = stage;
 
 	return 0;
 }
