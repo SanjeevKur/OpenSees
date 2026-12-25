@@ -433,8 +433,11 @@ SelfCenteringMaterial::sendSelf(int cTag, Channel &theChannel)
   data(20) = CupperStressNeg;
   data(21) = ClowerStressNeg;
   data(22) = Tstrain;
-  data(23) = Tstress;
-  data(24) = Ttangent;
+  // the committed stress and tangent (the trial ones were sent, and the
+  // committed ones of a restored material were those of the empty
+  // constructor)
+  data(23) = Cstress;
+  data(24) = Ctangent;
   data(25) = Cstrain;
   
   res = theChannel.sendVector(this->getDbTag(), cTag, data);
@@ -480,10 +483,12 @@ SelfCenteringMaterial::recvSelf(int cTag, Channel &theChannel,
 	ClowerStrainNeg = data(19);
 	CupperStressNeg = data(20);
 	ClowerStressNeg = data(21);
-	Tstrain = data(22);
-	Tstress = data(23);
-	Ttangent = data(24);
+	Cstress = data(23);
+	Ctangent = data(24);
 	Cstrain = data(25);
+
+	// a restored material is the committed one: its trial state too
+	setTrialToCommitted();
   }
     
   return res;
