@@ -70,7 +70,7 @@ def _chains(lengths, loads):
    return chains
 
 
-@pytest.mark.parametrize('ordering', ORDERINGS, ids=lambda o: f'ordering{o or "-default"}')
+@pytest.mark.parametrize('ordering', ORDERINGS, ids=lambda o: 'ordering-default' if o is None else f'ordering{o}')
 @pytest.mark.parametrize('numberer', ['RCM', 'Plain'])
 @pytest.mark.parametrize('n', list(range(1, 13)) + [25, 26])
 def test_a_chain_of_any_length(n, numberer, ordering):
@@ -82,7 +82,7 @@ def test_a_chain_of_any_length(n, numberer, ordering):
       ops.wipe()
 
 
-@pytest.mark.parametrize('ordering', ORDERINGS, ids=lambda o: f'ordering{o or "-default"}')
+@pytest.mark.parametrize('ordering', ORDERINGS, ids=lambda o: 'ordering-default' if o is None else f'ordering{o}')
 @pytest.mark.parametrize('lengths', [(1, 1), (2, 2), (3, 2), (2, 3), (5, 3), (1, 4, 2)],
                          ids=lambda l: 'parts-' + '-'.join(str(x) for x in l))
 def test_a_model_of_several_independent_parts(lengths, ordering):
@@ -123,7 +123,7 @@ def _frame(bays, storeys, system):
    return u
 
 
-@pytest.mark.parametrize('ordering', ORDERINGS, ids=lambda o: f'ordering{o or "-default"}')
+@pytest.mark.parametrize('ordering', ORDERINGS, ids=lambda o: 'ordering-default' if o is None else f'ordering{o}')
 @pytest.mark.parametrize('size', [(1, 1), (2, 1), (2, 3), (3, 4), (5, 6)], ids=lambda s: f'{s[0]}x{s[1]}')
 def test_frames_equal_band_spd(size, ordering):
    reference = _frame(*size, lambda: ops.system('BandSPD'))
