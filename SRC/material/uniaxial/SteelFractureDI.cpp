@@ -656,7 +656,7 @@ SteelFractureDI::revertToStart(void)
 int
 SteelFractureDI::sendSelf(int commitTag, Channel &theChannel)
 {
-	static Vector data(39);
+	static Vector data(40);
 
 	data(0) = this->getTag();
 
@@ -704,6 +704,9 @@ SteelFractureDI::sendSelf(int commitTag, Channel &theChannel)
 	data(36) = slopePP;
 	data(37) = sumTenPP;
 	data(38) = sumCompPP;
+	// the stress on the compression envelope after fracture: it has no
+	// committed copy, and after a commit it holds the converged step's value
+	data(39) = sig_1;
 	// ************** added for DI ********************	
 
 	if (theChannel.sendVector(this->getDbTag(), commitTag, data) < 0) {
@@ -718,7 +721,7 @@ int
 SteelFractureDI::recvSelf(int commitTag, Channel &theChannel,
 	FEM_ObjectBroker &theBroker)
 {
-	static Vector data(39);
+	static Vector data(40);
 
 	// opserr << "recvSelf SteelFractureDI started\n";
 
@@ -773,6 +776,7 @@ SteelFractureDI::recvSelf(int commitTag, Channel &theChannel,
 	slopePP = data(36);
 	sumTenPP = data(37);
 	sumCompPP = data(38);
+	sig_1 = data(39);
 	// ************** added for DI ********************
 
 
@@ -780,7 +784,7 @@ SteelFractureDI::recvSelf(int commitTag, Channel &theChannel,
 	kon = konP;
 	sig = sigP;
 	eps = epsP;
-	e = E0;
+	e = eP;
 
 	epsCont = epsContP;
 	eps_0 = eps_0P;
