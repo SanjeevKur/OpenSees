@@ -203,9 +203,10 @@ void *OPS_DriftRecorder() {
 
 DriftRecorder::DriftRecorder()
   :Recorder(RECORDER_TAGS_DriftRecorder),
-   ndI(0), ndJ(0), dof(0), perpDirn(0), oneOverL(0), data(0),
+   ndI(0), ndJ(0), theNodes(0), dof(0), perpDirn(0), oneOverL(0), data(0),
    theDomain(0), theOutputHandler(0),
-   initializationDone(false), numNodes(0), echoTimeFlag(false)
+   initializationDone(false), numNodes(0), echoTimeFlag(false),
+   deltaT(0.0), nextTimeStampToRecord(0.0), relDeltaTTol(0.00001)
 {
 
 }
@@ -249,7 +250,7 @@ DriftRecorder::DriftRecorder(const ID &nI,
    ndI(0), ndJ(0), theNodes(0), dof(df), perpDirn(dirn), oneOverL(0), data(0),
    theDomain(&theDom), theOutputHandler(&theDataOutputHandler),
    initializationDone(false), numNodes(0), echoTimeFlag(timeFlag), deltaT(dT),
-   relDeltaTTol(rTolDt)
+   relDeltaTTol(rTolDt), nextTimeStampToRecord(0.0)
 {
   ndI = new ID(nI);
   ndJ = new ID (nJ);
