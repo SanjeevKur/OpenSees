@@ -85,7 +85,15 @@ class FE_Element: public TaggedObject
     virtual void  addM_Force(const Vector &accel, double fact = 1.0);    
     virtual void  addD_Force(const Vector &vel, double fact = 1.0);    
     virtual void  addK_Force(const Vector &disp, double fact = 1.0);
-    virtual void  addKg_Force(const Vector &disp, double fact = 1.0);    
+    virtual void  addKg_Force(const Vector &disp, double fact = 1.0);
+
+    // for the accelerations at the start of a transient analysis: subtracts the
+    // tangent stiffness times the trial accelerations of the element's nodes
+    void addKtAccelToResidual(double fact = 1.0);
+
+    // a constraint: its residual in accelerations, for the trial accelerations
+    // of its nodes and the multipliers in x (by equation); 0 from all others
+    virtual const Vector *getAccelResidual(const Vector &x);
 
     virtual int updateElement(void);
 

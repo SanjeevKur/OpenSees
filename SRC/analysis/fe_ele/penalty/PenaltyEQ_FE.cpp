@@ -253,6 +253,20 @@ PenaltyEQ_FE::getResidual(Integrator *theNewIntegrator)
 
 
 
+const Vector *
+PenaltyEQ_FE::getAccelResidual(const Vector &x)
+{
+    const ID &retained = theEQ->getRetainedDOFs();
+
+    Vector accel(1 + retained.Size());
+    accel(0) = theConstrainedNode->getTrialAccel()(theEQ->getConstrainedDOFs());
+    for (int i=0; i<retained.Size(); i++)
+	accel(1+i) = theRetainedNode[i]->getTrialAccel()(retained(i));
+
+    resid->addMatrixVector(0.0, this->getTangent(0), accel, -1.0);
+    return resid;
+}
+
 const Vector &
 PenaltyEQ_FE::getTangForce(const Vector &disp, double fact)
 {

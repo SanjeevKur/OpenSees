@@ -45,6 +45,7 @@ extern "C" {
 }
 
 #include <OPS_Globals.h>
+#include <OPS_Capabilities.h>
 #include <TclModelBuilder.h>
 #include <Matrix.h>
 #include <iostream>
@@ -855,6 +856,11 @@ int OpenSeesAppInit(Tcl_Interp *interp) {
     Tcl_CreateCommand(interp, "reset", &resetModel,
 		      (ClientData)NULL, (Tcl_CmdDeleteProc *)NULL);  
 	
+    Tcl_CreateCommand(interp, "startAcceleration", &startAcceleration,
+		      (ClientData)NULL, (Tcl_CmdDeleteProc *)NULL);
+    Tcl_CreateCommand(interp, "capabilities", &capabilities,
+		      (ClientData)NULL, (Tcl_CmdDeleteProc *)NULL);
+
     Tcl_CreateCommand(interp, "initialize", &initializeAnalysis,
 		      (ClientData)NULL, (Tcl_CmdDeleteProc *)NULL);        
     Tcl_CreateCommand(interp, "loadConst", &setLoadConst,
@@ -1615,6 +1621,34 @@ resetModel(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv)
 	}
 
 	return (res < 0) ? TCL_ERROR : TCL_OK;
+}
+
+int
+startAcceleration(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv)
+{
+  DirectIntegrationAnalysis *theAnalysis = theTransientAnalysis;
+  if (theAnalysis == 0)
+    theAnalysis = theVariableTimeStepTransientAnalysis;
+
+  if (theAnalysis == 0) {
+    opserr << "WARNING startAcceleration - define a transient analysis first\n";
+    return TCL_ERROR;
+  }
+
+  char buffer[10];
+  sprintf(buffer, "%d", theAnalysis->startAcceleration());
+  Tcl_SetResult(interp, buffer, TCL_VOLATILE);
+
+  return TCL_OK;
+}
+
+int
+capabilities(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv)
+{
+  for (int i=0; i<OPS_NUM_CAPABILITIES; i++)
+    Tcl_AppendElement(interp, OPS_CAPABILITIES[i]);
+
+  return TCL_OK;
 }
 
 int

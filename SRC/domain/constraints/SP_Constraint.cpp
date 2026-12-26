@@ -327,6 +327,14 @@ SP_Constraint::getInitialValue(void)
     return 0;
 }
 
+bool
+SP_Constraint::getAcceleration(double &accel)
+{
+    // a value that does not follow a load factor stays where it is
+    accel = 0.0;
+    return (isConstant == true || valueR == 0.0);
+}
+
 int
 SP_Constraint::applyConstraint(double loadFactor)
 {

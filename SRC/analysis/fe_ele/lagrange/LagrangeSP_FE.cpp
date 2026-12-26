@@ -176,6 +176,17 @@ LagrangeSP_FE::getResidual(Integrator *theNewIntegrator)
 
 
 
+const Vector *
+LagrangeSP_FE::getAccelResidual(const Vector &x)
+{
+    double accel = 0.0;
+    theSP->getAcceleration(accel);
+    (*resid)(0) = -alpha * x(myID(1));
+    (*resid)(1) = alpha * (accel - theNode->getTrialAccel()(theSP->getDOF_Number()));
+
+    return resid;
+}
+
 const Vector &
 LagrangeSP_FE::getTangForce(const Vector &disp, double fact)
 {

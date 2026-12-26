@@ -109,6 +109,14 @@ ImposedMotionSP1::isHomogeneous(void) const
   return false;
 }
 
+bool
+ImposedMotionSP1::getAcceleration(double &accel)
+{
+  // displacement, velocity and acceleration of the motion
+  accel = (theGroundMotionResponse.Size() > 2) ? theGroundMotionResponse(2) : 0.0;
+  return true;
+}
+
 
 int 
 ImposedMotionSP1::sendSelf(int cTag, Channel &theChannel)

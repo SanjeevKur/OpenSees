@@ -62,6 +62,12 @@ wipeAnalysis(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **arg
 int 
 resetModel(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv);
 
+int
+startAcceleration(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv);
+
+int
+capabilities(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv);
+
 int 
 initializeAnalysis(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char **argv);
 

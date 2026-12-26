@@ -1018,6 +1018,30 @@ static PyObject *Py_ops_reset(PyObject *self, PyObject *args)
     return wrapper->getResults();
 }
 
+static PyObject *Py_ops_startAcceleration(PyObject *self, PyObject *args)
+{
+    wrapper->resetCommandLine(PyTuple_Size(args), 1, args);
+
+    if (OPS_startAcceleration() < 0) {
+	opserr<<(void*)0;
+	return NULL;
+    }
+
+    return wrapper->getResults();
+}
+
+static PyObject *Py_ops_capabilities(PyObject *self, PyObject *args)
+{
+    wrapper->resetCommandLine(PyTuple_Size(args), 1, args);
+
+    if (OPS_capabilities() < 0) {
+	opserr<<(void*)0;
+	return NULL;
+    }
+
+    return wrapper->getResults();
+}
+
 static PyObject *Py_ops_initialize(PyObject *self, PyObject *args)
 {
     wrapper->resetCommandLine(PyTuple_Size(args), 1, args);
@@ -3160,6 +3184,8 @@ PythonWrapper::addOpenSeesCommands()
     addCommand("fixY", &Py_ops_fixY);
     addCommand("fixZ", &Py_ops_fixZ);
     addCommand("reset", &Py_ops_reset);
+    addCommand("startAcceleration", &Py_ops_startAcceleration);
+    addCommand("capabilities", &Py_ops_capabilities);
     addCommand("initialize", &Py_ops_initialize);
     addCommand("getLoadFactor", &Py_ops_getLoadFactor);
     addCommand("build", &Py_ops_build);
