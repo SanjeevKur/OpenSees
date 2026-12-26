@@ -46,6 +46,7 @@ class AnalysisModel;
 class FE_Element;
 class DOF_Group;
 class Vector;
+class Matrix;
 
 class TransientIntegrator : public IncrementalIntegrator
 {
@@ -69,6 +70,9 @@ class TransientIntegrator : public IncrementalIntegrator
   protected:
     // the unbalance at the end of a step that a _TP kind keeps for the next one
     int formUnbalanceToKeep(double modalFactor);
+
+    // make A the matrix of the system, all of it, or fail; B and X are used
+    int setWholeTangent(const Matrix &A);
     
   private:
 };
