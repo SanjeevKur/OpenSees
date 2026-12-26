@@ -40,7 +40,27 @@
 #include <Domain.h>
 #include <ConvergenceTest.h>
 #include <float.h>
+#include <math.h>
 #include <AnalysisModel.h>
+
+// The analysis adds up its steps; the sum is a few roundings away from the
+// time the steps add up to. Each addition rounds by at most half an ulp of
+// its result, and the sum is at the total when within that bound (and one
+// ulp of the total).
+static double
+roundingOfSum(double t)
+{
+  double a = fabs(t);
+  return 0.5*(nextafter(a, HUGE_VAL) - a);
+}
+
+static bool
+sumShortOfTotal(double sum, double total, double bound)
+{
+  double a = fabs(total);
+  double tol = (bound > 0.0) ? bound + (nextafter(a, HUGE_VAL) - a) : 0.0;
+  return total - sum > tol;
+}
 
 // Constructor
 VariableTimeStepDirectIntegrationAnalysis::VariableTimeStepDirectIntegrationAnalysis(
@@ -80,9 +100,35 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
   double totalTimeIncr = numSteps * dT;
   double currentTimeIncr = 0.0;
   double currentDt = dT;
+  double incrBound = 0.0;   // on the rounding of the summed currentTimeIncr
+  double failedDt = 0.0;    // the length of the attempt that has just failed (0 after a success)
+  int failure = 0;          // and what it returned
 
-  // loop until analysis has performed the total time incr requested
-  while (currentTimeIncr < totalTimeIncr) {
+  // loop until analysis has performed the total time incr requested: the
+  // sum is at the total within its bound on rounding (a sum one ulp short,
+  // as ten steps of 0.1 give, took another whole step)
+  while (sumShortOfTotal(currentTimeIncr, totalTimeIncr, incrBound)) {
+
+    // the analysis ends at the total, not past it: the last step is the
+    // time left; and no step is left shorter than dtMin: when what would
+    // remain after this step is shorter than dtMin, this step takes all of
+    // it (in two equal steps where one would be longer than dtMax)
+    double remaining = totalTimeIncr - currentTimeIncr;
+    if (currentDt >= remaining)
+      currentDt = remaining;
+    else if (remaining - currentDt < dtMin)
+      currentDt = (remaining <= dtMax) ? remaining : 0.5*remaining;
+
+    // after a failure the next attempt must be shorter than the one that
+    // failed; if it is not, the analysis stops with that failure (with Jd
+    // larger than the iterations the test allows, a failed step was tried
+    // again as long or longer, for ever)
+    if (failedDt > 0.0 && !(currentDt < failedDt)) {
+      opserr << "VariableTimeStepDirectIntegrationAnalysis::analyze() - ";
+      opserr << " failed at time " << theDom->getCurrentTime();
+      opserr << ": the step that failed (" << failedDt << ") is not followed by a shorter one\n";
+      return failure;
+    }
 
     if (theModel->analysisStep(currentDt) < 0) {
       opserr << "DirectIntegrationAnalysis::analyze() - the AnalysisModel failed in newStepDomain";
@@ -144,9 +190,11 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
     // if the time step was successful increment delta T for the analysis
     // otherwise revert the Domain to last committed state & see if can go on
 
-    if (result >= 0) 
+    if (result >= 0) {
       currentTimeIncr += currentDt;
-    else {
+      incrBound += roundingOfSum(currentTimeIncr);
+      failedDt = 0.0;
+    } else {
 
       // invoke the revertToLastCommit
       theDom->revertToLastCommit();	    
@@ -160,7 +208,10 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
       }
 
       
-      // if still here reset result for next loop
+      // if still here reset result for next loop (the next attempt must
+      // be shorter than this one)
+      failedDt = currentDt;
+      failure = result;
       result = 0;
     }
 
@@ -199,9 +250,10 @@ VariableTimeStepDirectIntegrationAnalysis::determineDt(double dT,
   newDt *= factor;
   
   // ensure: dtMin <~~ dT <= dtMax
+  // (dtMin itself, not dtMin - DBL_EPSILON: a failure at dtMin already ends
+  // the analysis, and steps a hair short of dtMin add up short of the total)
   if (newDt < dtMin)
-    newDt = dtMin - DBL_EPSILON;  // to ensure we get out of the analysis 
-                               // loop if can't converge on next step
+    newDt = dtMin;
   else if (newDt > dtMax)
     newDt = dtMax;
     
