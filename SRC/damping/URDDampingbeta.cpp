@@ -151,6 +151,9 @@ int
 URDDampingbeta::update(Vector q)
 {
   double t = theDomain->getCurrentTime();
+  // the window (ta, td) stays open at both ends; the domain's bound on the
+  // rounding of its running time decides what "at ta" and "at td" are
+  double tol = theDomain->getTimeRoundingBound();
   double dT = theDomain->getDT();
   StaticAnalysis **theStaticAnalysis = OPS_GetStaticAnalysis();  
   if (*theStaticAnalysis)
@@ -165,9 +168,9 @@ URDDampingbeta::update(Vector q)
   {
     *q0 = q;
     (*qd).Zero();
-    if (t < td)
+    if (TimeSeries::isBefore(t, td, tol))
     {
-      if (t > ta)
+      if (TimeSeries::isAfter(t, ta, tol))
       {
         for (int i = 0; i < nFilter; ++i)
         {
@@ -189,7 +192,7 @@ URDDampingbeta::update(Vector q)
           for (int j = 0; j < nComp; ++j)
             (*qL)(j,i) = q(j);
       }
-      if (fac) *qd *= fac->getFactor(t);
+      if (fac) *qd *= fac->getFactorAt(t, tol);
     }
   }
   return 0;
@@ -204,16 +207,20 @@ URDDampingbeta::getDampingForce(void)
 double URDDampingbeta::getStiffnessMultiplier(void)
 {
   double t = theDomain->getCurrentTime();
+  // the window (ta, td) stays open at both ends; the domain's bound on the
+  // rounding of its running time decides what "at ta" and "at td" are
+  double tol = theDomain->getTimeRoundingBound();
   double dT = theDomain->getDT();
   double km = 0.0;
   StaticAnalysis **theStaticAnalysis = OPS_GetStaticAnalysis();
-  if (!*theStaticAnalysis && dT > 0.0 && t > ta && t < td)
+  if (!*theStaticAnalysis && dT > 0.0 &&
+      TimeSeries::isAfter(t, ta, tol) && TimeSeries::isBefore(t, td, tol))
   {
     for (int i = 0; i < nFilter; ++i)
     {
         km += 4.0 * (*beta)(i) / (2.0 + (*omegac)(i) * dT); 
     }
-    if (fac) km *= fac->getFactor(t);
+    if (fac) km *= fac->getFactorAt(t, tol);
   }
   return 1.0 + km;
 }
