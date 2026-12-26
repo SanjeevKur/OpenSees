@@ -87,7 +87,7 @@ void *   OPS_NewmarkHSFixedNumIter(void)
 NewmarkHSFixedNumIter::NewmarkHSFixedNumIter()
     : TransientIntegrator(INTEGRATOR_TAGS_NewmarkHSFixedNumIter),
     gamma(0.5), beta(0.25), polyOrder(2), updDomFlag(true),
-    c1(0.0), c2(0.0), c3(0.0), x(1.0),
+    c1(0.0), c2(0.0), c3(0.0), x(1.0), numUpdates(0), unbalanceFormed(false), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0),  U(0), Udot(0), Udotdot(0),
     Utm1(0), Utm2(0), scaledDeltaU(0)
 {
@@ -99,7 +99,7 @@ NewmarkHSFixedNumIter::NewmarkHSFixedNumIter(double _gamma,
     double _beta, int polyorder, bool upddomflag)
     : TransientIntegrator(INTEGRATOR_TAGS_NewmarkHSFixedNumIter),
     gamma(_gamma), beta(_beta), polyOrder(polyorder), updDomFlag(upddomflag),
-    c1(0.0), c2(0.0), c3(0.0), x(1.0),
+    c1(0.0), c2(0.0), c3(0.0), x(1.0), numUpdates(0), unbalanceFormed(false), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0),  U(0), Udot(0), Udotdot(0),
     Utm1(0), Utm2(0), scaledDeltaU(0)
 {
@@ -158,6 +158,10 @@ int NewmarkHSFixedNumIter::newStep(double deltaT)
         return -3;
     }
     
+    numUpdates = 0;
+    unbalanceFormed = false;
+    stepOpen = true;
+
     // set response at t to be that at t+deltaT of previous step
     (*Utm2) = *Utm1;
     (*Utm1) = *Ut;
@@ -384,6 +388,19 @@ int NewmarkHSFixedNumIter::update(const Vector &deltaU)
         return -4;
     }
     
+    // the interpolation location is this step's iteration count: an
+    // algorithm that does not start the convergence test in every step
+    // (Linear, ExpressNewton) leaves the count of an earlier step, so it
+    // is refused here, before any response is set or sent to the domain
+    if (numUpdates == 0 && theTest->getNumTests() != 1)  {
+        opserr << "WARNING NewmarkHSFixedNumIter::update() - the convergence test "
+            << "was not started in this step; this integrator needs an algorithm "
+            << "that runs the test in every iteration (e.g. Newton with test FixedNumIter)\n";
+        return -7;
+    }
+    numUpdates++;
+    unbalanceFormed = false;
+
     // get interpolation location and scale displacement increment 
     x = (double) theTest->getNumTests()/theTest->getMaxNumTests();
     if (polyOrder == 1)  {
@@ -420,6 +437,16 @@ int NewmarkHSFixedNumIter::update(const Vector &deltaU)
 }
 
 
+int NewmarkHSFixedNumIter::formUnbalance(void)
+{
+    int result = this->TransientIntegrator::formUnbalance();
+    if (result == 0)
+        unbalanceFormed = true;
+
+    return result;
+}
+
+
 int NewmarkHSFixedNumIter::commit(void)
 {
     AnalysisModel *theModel = this->getAnalysisModel();
@@ -427,12 +454,26 @@ int NewmarkHSFixedNumIter::commit(void)
         opserr << "WARNING NewmarkHSFixedNumIter::commit() - no AnalysisModel set\n";
         return -1;
     }
+
+    bool endOfStep = stepOpen;
+    stepOpen = false;
     
     if (updDomFlag == true)  {
         LinearSOE *theSOE = this->getLinearSOE();
         if (theSOE == 0)  {
             opserr << "WARNING NewmarkHSFixedNumIter::commit() - no LinearSOE set\n";
             return -2;
+        }
+
+        // the correction below solves with the unbalance of the last
+        // update: an algorithm that does not form it after updating
+        // (Linear, ExpressNewton) would apply that update a second time
+        // (checked at the end of a step, not at the analysis' initialize)
+        if (endOfStep == true && unbalanceFormed == false)  {
+            opserr << "WARNING NewmarkHSFixedNumIter::commit() - the unbalance "
+                << "was not formed after the last update; this integrator needs an "
+                << "algorithm that runs the test in every iteration (e.g. Newton with test FixedNumIter)\n";
+            return -5;
         }
         
         if (this->formTangent(statusFlag) < 0)  {

@@ -82,6 +82,8 @@ private:
     double deltaT;
     
     double c1, c2, c3;              // some constants we need to keep
+    int numUpdates;                 // updates in this step
+    bool stepOpen;                  // a step started and not yet committed
     Vector *Ut, *Utdot, *Utdotdot;  // response quantities at time t
     Vector *U, *Udot, *Udotdot;     // response quantities at time t+deltaT
     Vector *scaledDeltaU;           // scaled displacement increment

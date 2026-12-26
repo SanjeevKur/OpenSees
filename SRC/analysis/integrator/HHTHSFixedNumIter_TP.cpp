@@ -100,6 +100,7 @@ HHTHSFixedNumIter_TP::HHTHSFixedNumIter_TP()
     polyOrder(2), updDomFlag(true),
     deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0),
     alphaM(0.5), alphaD(0.5), alphaR(0.5), alphaP(0.5),
+    numUpdates(0), unbalanceFormed(false), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     Utm1(0), Utm2(0), scaledDeltaU(0), Put(0)
 {
@@ -115,6 +116,7 @@ HHTHSFixedNumIter_TP::HHTHSFixedNumIter_TP(double _rhoInf,
     polyOrder(polyorder), updDomFlag(upddomflag),
     deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0),
     alphaM(alphaI), alphaD(alphaF), alphaR(alphaF), alphaP(alphaF),
+    numUpdates(0), unbalanceFormed(false), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     Utm1(0), Utm2(0), scaledDeltaU(0), Put(0)
 {
@@ -129,6 +131,7 @@ HHTHSFixedNumIter_TP::HHTHSFixedNumIter_TP(double _alphaI, double _alphaF,
     polyOrder(polyorder), updDomFlag(upddomflag),
     deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0),
     alphaM(alphaI), alphaD(alphaF), alphaR(alphaF), alphaP(alphaF),
+    numUpdates(0), unbalanceFormed(false), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     Utm1(0), Utm2(0), scaledDeltaU(0), Put(0)
 {
@@ -196,6 +199,10 @@ int HHTHSFixedNumIter_TP::newStep(double _deltaT)
         return -4;
     }
     
+    numUpdates = 0;
+    unbalanceFormed = false;
+    stepOpen = true;
+
     // set weighting factors for subsequent iterations
     alphaM = alphaI;
     alphaD = alphaR = alphaP = alphaF;
@@ -267,6 +274,8 @@ int HHTHSFixedNumIter_TP::formUnbalance()
         opserr << " - this->formNodalUnbalance failed\n";
         return -3;
     }
+
+    unbalanceFormed = true;
     
     return 0;
 }
@@ -497,6 +506,19 @@ int HHTHSFixedNumIter_TP::update(const Vector &deltaU)
         return -4;
     }
     
+    // the interpolation location is this step's iteration count: an
+    // algorithm that does not start the convergence test in every step
+    // (Linear, ExpressNewton) leaves the count of an earlier step, so it
+    // is refused here, before any response is set or sent to the domain
+    if (numUpdates == 0 && theTest->getNumTests() != 1)  {
+        opserr << "WARNING HHTHSFixedNumIter_TP::update() - the convergence test "
+            << "was not started in this step; this integrator needs an algorithm "
+            << "that runs the test in every iteration (e.g. Newton with test FixedNumIter)\n";
+        return -7;
+    }
+    numUpdates++;
+    unbalanceFormed = false;
+
     // get interpolation location and scale displacement increment 
     x = (double) theTest->getNumTests()/theTest->getMaxNumTests();
     if (polyOrder == 1)  {
@@ -544,7 +566,21 @@ int HHTHSFixedNumIter_TP::commit(void)
         return -1;
     }
     
+    bool endOfStep = stepOpen;
+    stepOpen = false;
+
     if (updDomFlag == true)  {
+        // the correction below solves with the unbalance of the last
+        // update: an algorithm that does not form it after updating
+        // (Linear, ExpressNewton) would apply that update a second time
+        // (checked at the end of a step, not at the analysis' initialize)
+        if (endOfStep == true && unbalanceFormed == false)  {
+            opserr << "WARNING HHTHSFixedNumIter_TP::commit() - the unbalance "
+                << "was not formed after the last update; this integrator needs an "
+                << "algorithm that runs the test in every iteration (e.g. Newton with test FixedNumIter)\n";
+            return -4;
+        }
+
         if (this->formTangent(statusFlag) < 0)  {
             opserr << "WARNING HHTHSFixedNumIter_TP::commit() - "
                 << "the Integrator failed in formTangent()\n";

@@ -103,7 +103,7 @@ void *    OPS_CollocationHSIncrLimit(void)
 CollocationHSIncrLimit::CollocationHSIncrLimit()
     : TransientIntegrator(INTEGRATOR_TAGS_CollocationHSIncrLimit),
     theta(1.0), beta(0.25), gamma(0.5), limit(0.1), normType(2),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), numUpdates(0), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     scaledDeltaU(0)
 {
@@ -116,7 +116,7 @@ CollocationHSIncrLimit::CollocationHSIncrLimit(double _theta,
     : TransientIntegrator(INTEGRATOR_TAGS_CollocationHSIncrLimit),
     theta(_theta), beta(0.0), gamma(0.5),
     limit(_limit), normType(normtype),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), numUpdates(0), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     scaledDeltaU(0)
 {
@@ -138,7 +138,7 @@ CollocationHSIncrLimit::CollocationHSIncrLimit(double _theta,
     : TransientIntegrator(INTEGRATOR_TAGS_CollocationHSIncrLimit),
     theta(_theta), beta(_beta), gamma(_gamma),
     limit(_limit), normType(normtype),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), numUpdates(0), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     scaledDeltaU(0)
 {
@@ -194,6 +194,9 @@ int CollocationHSIncrLimit::newStep(double _deltaT)
         return -3;
     }
     
+    numUpdates = 0;
+    stepOpen = true;
+
     // set response at t to be that at t+deltaT of previous step
     (*Ut) = *U;
     (*Utdot) = *Udot;
@@ -390,6 +393,8 @@ int CollocationHSIncrLimit::update(const Vector &deltaU)
         return -3;
     }
     
+    numUpdates++;
+
     // get scaled increment
     double scale = limit/deltaU.pNorm(normType);
     if (scale >= 1.0)
@@ -423,6 +428,21 @@ int CollocationHSIncrLimit::commit(void)
         return -1;
     }
     
+    // the domain is not updated at commit, so the elements keep the state
+    // of the last update; the residual of the next step is formed from it,
+    // and only a second iteration in that step corrects it: with a single
+    // update in a step (Linear, or a test met at the first iteration) the
+    // response is wrong, so such a step is refused (checked at the end of
+    // a step, not at the analysis' initialize)
+    bool endOfStep = stepOpen;
+    stepOpen = false;
+    if (endOfStep == true && numUpdates < 2)  {
+        opserr << "WARNING CollocationHSIncrLimit::commit() - " << numUpdates
+            << " update(s) in this step; this integrator needs at least two "
+            << "iterations in every step (e.g. Newton with test FixedNumIter 2 or more)\n";
+        return -2;
+    }
+
     // determine response quantities at t+deltaT
     Udotdot->addVector(1.0/theta, *Utdotdot, (theta-1.0)/theta);
     

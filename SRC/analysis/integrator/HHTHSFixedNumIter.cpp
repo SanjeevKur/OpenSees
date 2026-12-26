@@ -98,7 +98,7 @@ HHTHSFixedNumIter::HHTHSFixedNumIter()
     : TransientIntegrator(INTEGRATOR_TAGS_HHTHSFixedNumIter),
     alphaI(0.5), alphaF(0.5), beta(0.25), gamma(0.5),
     polyOrder(2), updDomFlag(true),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0), numUpdates(0), unbalanceFormed(false), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     Ualpha(0), Ualphadot(0), Ualphadotdot(0),
     Utm1(0), Utm2(0), scaledDeltaU(0)
@@ -113,7 +113,7 @@ HHTHSFixedNumIter::HHTHSFixedNumIter(double _rhoInf,
     alphaI((2.0-_rhoInf)/(1.0+_rhoInf)), alphaF(1.0/(1.0+_rhoInf)),
     beta(1.0/(1.0+_rhoInf)/(1.0+_rhoInf)), gamma(0.5*(3.0-_rhoInf)/(1.0+_rhoInf)),
     polyOrder(polyorder), updDomFlag(upddomflag),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0), numUpdates(0), unbalanceFormed(false), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     Ualpha(0), Ualphadot(0), Ualphadotdot(0),
     Utm1(0), Utm2(0), scaledDeltaU(0)
@@ -127,7 +127,7 @@ HHTHSFixedNumIter::HHTHSFixedNumIter(double _alphaI, double _alphaF,
     : TransientIntegrator(INTEGRATOR_TAGS_HHTHSFixedNumIter),
     alphaI(_alphaI), alphaF(_alphaF), beta(_beta), gamma(_gamma),
     polyOrder(polyorder), updDomFlag(upddomflag),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), x(1.0), numUpdates(0), unbalanceFormed(false), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     Ualpha(0), Ualphadot(0), Ualphadotdot(0),
     Utm1(0), Utm2(0), scaledDeltaU(0)
@@ -194,6 +194,10 @@ int HHTHSFixedNumIter::newStep(double _deltaT)
         return -3;
     }
     
+    numUpdates = 0;
+    unbalanceFormed = false;
+    stepOpen = true;
+
     // set response at t to be that at t+deltaT of previous step
     (*Utm2) = *Utm1;
     (*Utm1) = *Ut;
@@ -444,6 +448,19 @@ int HHTHSFixedNumIter::update(const Vector &deltaU)
         return -4;
     }
     
+    // the interpolation location is this step's iteration count: an
+    // algorithm that does not start the convergence test in every step
+    // (Linear, ExpressNewton) leaves the count of an earlier step, so it
+    // is refused here, before any response is set or sent to the domain
+    if (numUpdates == 0 && theTest->getNumTests() != 1)  {
+        opserr << "WARNING HHTHSFixedNumIter::update() - the convergence test "
+            << "was not started in this step; this integrator needs an algorithm "
+            << "that runs the test in every iteration (e.g. Newton with test FixedNumIter)\n";
+        return -7;
+    }
+    numUpdates++;
+    unbalanceFormed = false;
+
     // get interpolation location and scale displacement increment 
     x = (double) theTest->getNumTests()/theTest->getMaxNumTests();
     if (polyOrder == 1)  {
@@ -490,6 +507,16 @@ int HHTHSFixedNumIter::update(const Vector &deltaU)
 }
 
 
+int HHTHSFixedNumIter::formUnbalance(void)
+{
+    int result = this->TransientIntegrator::formUnbalance();
+    if (result == 0)
+        unbalanceFormed = true;
+
+    return result;
+}
+
+
 int HHTHSFixedNumIter::commit(void)
 {
     AnalysisModel *theModel = this->getAnalysisModel();
@@ -497,12 +524,26 @@ int HHTHSFixedNumIter::commit(void)
         opserr << "WARNING HHTHSFixedNumIter::commit() - no AnalysisModel set\n";
         return -1;
     }
+
+    bool endOfStep = stepOpen;
+    stepOpen = false;
     
     if (updDomFlag == true)  {
         LinearSOE *theSOE = this->getLinearSOE();
         if (theSOE == 0)  {
             opserr << "WARNING HHTHSFixedNumIter::commit() - no LinearSOE set\n";
             return -2;
+        }
+
+        // the correction below solves with the unbalance of the last
+        // update: an algorithm that does not form it after updating
+        // (Linear, ExpressNewton) would apply that update a second time
+        // (checked at the end of a step, not at the analysis' initialize)
+        if (endOfStep == true && unbalanceFormed == false)  {
+            opserr << "WARNING HHTHSFixedNumIter::commit() - the unbalance "
+                << "was not formed after the last update; this integrator needs an "
+                << "algorithm that runs the test in every iteration (e.g. Newton with test FixedNumIter)\n";
+            return -5;
         }
         
         if (this->formTangent(statusFlag) < 0)  {
