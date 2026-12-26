@@ -201,6 +201,22 @@ TDConcreteMC10::getCopy(void)
   return theCopy;
 }
 
+void
+TDConcreteMC10::growHistory(int n)
+{
+  if ((int)TIME_i.size() >= n)
+    return;
+  // half as long again, so that a long analysis does not copy at every step
+  size_t m = (size_t)n + (size_t)n/2;
+  PHIB_i.resize(m, 0.0);
+  PHID_i.resize(m, 0.0);
+  E_i.resize(m, 0.0);
+  DSIG_i.resize(m, 0.0);
+  dsig_i.resize(m, 0.0);
+  TIME_i.resize(m, 0.0);
+  DTIME_i.resize(m, 0.0);
+}
+
 double
 TDConcreteMC10::getInitialTangent(void)
 {
@@ -223,6 +239,7 @@ TDConcreteMC10::getCurrentTime(void)
 double
 TDConcreteMC10::setCreepBasicStrain(double time, double stress)
 {
+    this->growHistory(count + 1);
     double creepBasic;
     double runSum = 0.0;
     
@@ -242,6 +259,7 @@ TDConcreteMC10::setCreepBasicStrain(double time, double stress)
 double
 TDConcreteMC10::setCreepDryingStrain(double time, double stress)
 {
+	this->growHistory(count + 1);
 	double creepDrying;
 	double runSum = 0.0;
 
@@ -504,6 +522,7 @@ TDConcreteMC10::commitState(void)
   ecmaxP = ecmax;
   deptP = dept;
   
+  this->growHistory(count + 2);
   dsig_i[count]=sig-sigP;
   /* 5/8/2013: commented the following lines so that the DSIG_i[count+1]=sig-sigP;*/
   //if (crack_flag == 1) {// DSIG_i will be different depending on how the fiber is cracked
@@ -639,7 +658,8 @@ TDConcreteMC10::sendSelf(int commitTag, Channel &theChannel)
 {
   // the history the creep sums read has count+1 entries: the step count goes
   // first, so that recvSelf can size what follows
-  int numHist = (count < 5000) ? count + 1 : 5000;
+  int numHist = count + 1;
+  this->growHistory(numHist);
   static ID idata(1);
   idata(0) = count;
   if (theChannel.sendID(this->getDbTag(), commitTag, idata) < 0) {
@@ -692,7 +712,7 @@ TDConcreteMC10::sendSelf(int commitTag, Channel &theChannel)
     data(37 + 2*i) = TIME_i[i];
     data(38 + 2*i) = DSIG_i[i];
   }
-  // the committed time in full (TIME_i is float), after the history
+  // the committed time, after the history
   data(37 + 2*numHist) = tCommitted;
 
   if (theChannel.sendVector(this->getDbTag(), commitTag, data) < 0) {
@@ -711,7 +731,8 @@ TDConcreteMC10::recvSelf(int commitTag, Channel &theChannel,
     opserr << "TDConcreteMC10::recvSelf() - failed to receive the step count\n";
     return -1;
   }
-  int numHist = (idata(0) < 5000) ? idata(0) + 1 : 5000;
+  int numHist = idata(0) + 1;
+  this->growHistory(numHist + 1);
 
   Vector data(37 + 2*numHist + 1); //ntosic
 
