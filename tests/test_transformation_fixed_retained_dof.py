@@ -115,6 +115,44 @@ def test_force_based_beams(how):
    same(u['forceBeamColumn'], u['elasticBeamColumn'])
 
 
+# A beam between the tied node and a fixed one learns from the increment of the
+# tied node alone that it has moved: without it a force-based beam keeps its old
+# forces in the first iteration.
+@pytest.mark.parametrize('integrator', [('DisplacementControl', 3, 1, 1e-3), ('MinUnbalDispNorm', 0.2)],
+                         ids=['DisplacementControl', 'MinUnbalDispNorm'])
+@pytest.mark.parametrize('algorithm', ['Linear', 'Newton'])
+def test_a_beam_that_only_the_tied_node_moves(algorithm, integrator):
+   u = {}
+   for handler in ('Transformation', 'Lagrange'):
+      ops.wipe()
+      ops.model('basic', '-ndm', 2, '-ndf', 3)
+      for tag, x, y in ((1, 0.0, 0.0), (2, 0.0, 1.0), (3, 0.0, 4.0), (4, 5.0, 4.0), (5, 5.0, 0.0), (6, -4.0, 1.0)):
+         ops.node(tag, x, y)
+      ops.fix(1, 1, 1, 0)
+      ops.fix(5, 1, 1, 1)
+      ops.fix(6, 1, 1, 1)
+      ops.geomTransf('Linear', 1)
+      ops.section('Elastic', 1, 2e7, 0.09, 7e-4)
+      ops.beamIntegration('Lobatto', 1, 1, 5)
+      for tag, (i, j) in enumerate(((2, 3), (3, 4), (4, 5), (6, 2)), 1):
+         ops.element('forceBeamColumn', tag, i, j, 1, 1)
+      ops.rigidLink('beam', 1, 2)
+      ops.timeSeries('Linear', 1)
+      ops.pattern('Plain', 1, 1)
+      ops.load(3, 10.0, -5.0, 0.0)
+      ops.constraints(handler)
+      ops.numberer('Plain')
+      ops.system('FullGeneral')
+      ops.test('NormDispIncr', 1e-10, 20)
+      ops.algorithm(algorithm)
+      ops.integrator(*integrator)
+      ops.analysis('Static')
+      for step in range(4):
+         assert ops.analyze(1) == 0
+      u[handler] = displacements((1, 2, 3, 4)) + [ops.getTime()]
+   same(u['Transformation'], u['Lagrange'])
+
+
 # The support itself is moved while the frame is loaded. There is no mass at the
 # tied node: the handlers differ in the acceleration of a prescribed motion.
 @pytest.mark.parametrize('how', ['LoadControl', 'DisplacementControl', 'Newmark'])
