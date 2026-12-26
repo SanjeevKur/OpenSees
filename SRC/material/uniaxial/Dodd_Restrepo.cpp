@@ -350,6 +350,16 @@ Dodd_Restrepo::getInitialTangent(void)
 int
 Dodd_Restrepo::commitState(void)
 {
+  if (tBroken && !cBroken) {
+    // the limits are natural strains, equal on both sides before any plastic
+    // strain and moved with it, so in compression the strain is smaller
+    bool tension = Eps > EpsLast || (Eps == EpsLast && EpsLast > EpsOld);
+    opserr << "WARNING Dodd_Restrepo - material " << this->getTag() << " broke in ";
+    opserr << (tension ? "tension" : "compression") << " at the strain " << tStrain;
+    opserr << ", its limit there was " << exp(EpsuSh[tension ? 0 : 1]) - 1.0;
+    opserr << ": it carries no stress from here on\n";
+  }
+
   if (cStrain != tStrain) {
     EpsOld    = EpsLast;
     EpsLast   = Eps;

@@ -194,8 +194,7 @@ C       write(*,*) OmegFac
       End If
       If (Eps*s.Gt.EpsuSH(K)*s) then
          Fps  = 0.
-         Fpsu = 0.
-         Write (6,800)
+         Fpsu = 0.     ! the caller tells of it once the step is committed
                                                   RETURN
       End If
 C
@@ -451,7 +450,6 @@ C       write(*,*) YTan
 C       write(*,*) OmegFac
 
       Return
-  800 Format (/' The peak strain has been exceeded, REBAR FRACTURE!'/)
       End
 C
       Subroutine Bausch1 (Eps,E1,F1,E2,F2,Slope1,Slope2,Power,         ! Input
