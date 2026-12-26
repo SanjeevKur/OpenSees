@@ -41,6 +41,10 @@ test_limit_point_integrators.py.
 """
 
 import math
+import os
+import re
+import subprocess
+
 import pytest
 
 try:
@@ -417,13 +421,32 @@ def test_after_unloading_by_a_negative_increment_the_load_increases():
    _goes(+1)
 
 
-def test_eqpath_goes_on_beyond_the_peak():
-   _arch(30.0)
-   _to(0.5)
-   v = _v()
-   ops.integrator('EQPath', 0.01, 1)
-   assert ops.analyze(1) == 0
-   assert _v() > v
+EQPATH = """
+model basic -ndm 2 -ndf 2
+node 1 0 0; node 2 10 0.5; node 3 10 0.5; fix 1 1 1; fix 2 1 0; fix 3 1 0
+uniaxialMaterial Elastic 1 1.0e5; element corotTruss 1 1 2 1.0 1
+uniaxialMaterial Elastic 2 30.0; element zeroLength 2 2 3 -mat 2 -dir 2
+timeSeries Linear 1; pattern Plain 1 1 {load 3 0 -1}
+constraints Plain; numberer Plain; system FullGeneral; test NormDispIncr 1e-10 200; algorithm Newton
+integrator DisplacementControl 2 2 -0.01; analysis Static
+set first [analyze 50]
+set v [nodeDisp 2 2]
+integrator EQPath 0.01 1
+puts "result $first [analyze 1] $v [nodeDisp 2 2] [getTime]"
+"""
+
+
+@pytest.mark.skipif(not os.environ.get('OPENSEES_TCL_EXE'), reason='needs OPENSEES_TCL_EXE: Python has no EQPath')
+def test_eqpath_goes_on_beyond_the_peak(tmp_path):
+   (tmp_path/'eqpath.tcl').write_text(EQPATH)
+   run = subprocess.run([os.environ['OPENSEES_TCL_EXE'], 'eqpath.tcl'], cwd=tmp_path, capture_output=True,
+                        text=True, timeout=60)
+   line = re.search(r'result (\S+) (\S+)\s+(\S+)\s+(\S+)\s+(\S+)', run.stdout + run.stderr)
+   assert line, (run.stdout + run.stderr)[-600:]
+   first, second, before, after, load = map(float, line.groups())
+   assert first == second == 0.0
+   assert -after > -before
+   assert load == pytest.approx(_load(-after), abs=1e-5)
 
 
 @pytest.mark.parametrize('v, first', [(0.5, +1), (0.1, -1)], ids=['beyond the peak', 'before the peak'])

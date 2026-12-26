@@ -75,33 +75,21 @@ StaticIntegrator::commit(void)
   if (theDomain == 0)
     return this->IncrementalIntegrator::commit();
 
-  // the increments of the nodes are zero again after the commit
-  Domain::StaticStep step;
-  step.followedPath = this->followsPath();
-  if (!this->getPrescribedDOF(step.node, step.dof)) {
-    step.node = 0;
-    step.dof = -1;
-  }
-  step.dTime = theDomain->getCurrentTime() - theDomain->getCommittedTime();
-
-  step.disp.swap(space);
-  step.disp.clear();
-  if (!theDomain->isPartOfModel()) {
-    Node *theNode;
-    NodeIter &theNodes = theDomain->getNodes();
-    while ((theNode = theNodes()) != 0) {
-      const Vector &incr = theNode->getIncrDisp();
-      for (int i=0; i<incr.Size(); i++)
-	step.disp.push_back(incr(i));
+  double dTime = theDomain->getCurrentTime() - theDomain->getCommittedTime();
+  if (dTime != 0.0) {
+    int node = 0, dof = -1;
+    if (!this->getPrescribedDOF(node, dof)) {
+      node = 0;
+      dof = -1;
     }
+    theDomain->keepStaticStep(this->followsPath(), node, dof);
   }
 
   int result = this->IncrementalIntegrator::commit();
-  if (result >= 0 && step.dTime != 0.0) {
-    loadDirection = (step.dTime < 0.0) ? -1 : 1;
-    theDomain->keepStaticStep(step);
-  }
-  space.swap(step.disp);
+  if (result < 0)
+    theDomain->forgetStaticStep();
+  else if (dTime != 0.0)
+    loadDirection = (dTime < 0.0) ? -1 : 1;
 
   return result;
 }

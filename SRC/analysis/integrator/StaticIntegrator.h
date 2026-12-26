@@ -106,7 +106,6 @@ class StaticIntegrator : public IncrementalIntegrator
 
     Vector *lastPathStep;             // displacements of the last accepted step, or 0
     int loadDirection;                // sign of the load increment of the last committed step
-    std::vector<double> space;        // for the displacements of the next step
 };
 
 #endif
