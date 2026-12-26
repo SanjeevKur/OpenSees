@@ -97,6 +97,8 @@ class TzLiq1 : public TzSimple1 {
 
     static int loadStage;
 	int    lastLoadStage;
+	double CmeanConsolStress;  // committed meanConsolStress
+	int    ClastLoadStage;     // committed lastLoadStage
 	std::string elemFlag; 
 	Domain *theDomain;
 	TimeSeries *theSeries;

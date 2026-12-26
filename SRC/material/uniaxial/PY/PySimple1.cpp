@@ -384,6 +384,13 @@ void PySimple1::getNearField(double ylast, double dy, double dy_old)
 int 
 PySimple1::setTrialStrain (double newy, double yRate)
 {
+	// Start from the committed state: a trial that was tried and abandoned
+	// (a Newton iteration) must leave no trace. Without this every trial went
+	// on from the one before it, so the converged state depended on the
+	// iterations. (The base class's own revert: a derived class resets its
+	// own variables in its own setTrialStrain.)
+	PySimple1::revertToLastCommit();
+
 	// Set trial values for displacement and load in the material
 	// based on the last Tangent modulus.
 	//

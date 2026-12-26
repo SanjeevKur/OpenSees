@@ -124,6 +124,8 @@ class PyLiq1 : public PySimple1
   double meanConsolStress, meanStress;
   static int loadStage;
   int lastLoadStage;
+  double CmeanConsolStress;  // committed meanConsolStress
+  int ClastLoadStage;        // committed lastLoadStage
   std::string elemFlag; 
   Domain *theDomain;
   TimeSeries *theSeries;
