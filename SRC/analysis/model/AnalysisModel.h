@@ -104,7 +104,7 @@ class AnalysisModel: public MovableObject
     // methods which trigger operations in the Domain
     virtual void setLinks(Domain &theDomain, ConstraintHandler &theHandler);
 	
-    virtual void   applyLoadDomain(double newTime);
+    virtual int    applyLoadDomain(double newTime);
     virtual int    updateDomain(void);
     virtual int    updateDomain(double newTime, double dT);
     virtual int    analysisStep(double dT =0.0);

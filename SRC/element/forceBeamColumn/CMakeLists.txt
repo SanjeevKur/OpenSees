@@ -17,6 +17,7 @@ target_sources(OPS_Element
 	ForceBeamColumnCBDI2d.cpp
         ForceBeamColumnCBDI3d.cpp	
         ForceBeamColumnWarping2d.cpp
+        BeamElementLoads.cpp
         BeamIntegration.cpp
         LobattoBeamIntegration.cpp
         LegendreBeamIntegration.cpp
@@ -51,6 +52,7 @@ target_sources(OPS_Element
         ForceBeamColumnCBDI2d.h
         ForceBeamColumnCBDI3d.h	
         ForceBeamColumnWarping2d.h
+        BeamElementLoads.h
         BeamIntegration.h
         LobattoBeamIntegration.h
         LegendreBeamIntegration.h

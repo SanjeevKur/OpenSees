@@ -592,12 +592,6 @@ ZeroLengthContact2D::zeroLoad(void)
 
 }
 
-int
-ZeroLengthContact2D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  // meaningless to addLoad to a contact !
-  return 0;
-}
 
 int
 ZeroLengthContact2D::addInertiaLoadToUnbalance(const Vector &accel)

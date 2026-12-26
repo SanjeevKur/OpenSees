@@ -850,11 +850,6 @@ MVLEM::zeroLoad(void)
 	// does nothing - no elemental loads
 }
 
-int
-MVLEM::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	return 0;
-}
 
 int
 MVLEM::addInertiaLoadToUnbalance(const Vector &accel)

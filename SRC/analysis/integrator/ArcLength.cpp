@@ -215,7 +215,8 @@ ArcLength::newStep(void)
 
 
          /////
-    theModel->applyLoadDomain(currentLambda);    
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+      return -1;
     theModel->updateDomain();
 //opserr<<" newStep:   end"<<endln;
 
@@ -299,7 +300,8 @@ dLAMBDA2=dLambda;
 //double Result=a*(dLambda*dLambda)+(b*dLambda)+c;
     // update the model
     theModel->incrDisp(*deltaU);    
-    theModel->applyLoadDomain(currentLambda);    
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+      return -1;
 
 
     theModel->updateDomain();
@@ -481,11 +483,13 @@ if (deltaUstep2 == 0 || deltaUstep2->Size() != size) {
     // and getting phat from unbalance.
     currentLambda = theModel->getCurrentDomainTime();
     currentLambda += 1.0;
-    theModel->applyLoadDomain(currentLambda);    
+    int loadResult = theModel->applyLoadDomain(currentLambda);
     this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
     (*phat) = theLinSOE->getB();
     currentLambda -= 1.0;
-    theModel->setCurrentDomainTime(currentLambda);    
+    theModel->setCurrentDomainTime(currentLambda);
+    if (loadResult < 0)
+      return -1;
     
 
     // check there is a reference load

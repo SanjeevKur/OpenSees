@@ -737,6 +737,9 @@
     <ClCompile Include="..\..\..\SRC\element\forceBeamColumn\ForceBeamColumnWarping2d.cpp">
       <Filter>forceBeamColumn</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\SRC\element\forceBeamColumn\BeamElementLoads.cpp">
+      <Filter>forceBeamColumn</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\OTHER\Triangle\triangle.c">
       <Filter>pfem</Filter>
     </ClCompile>
@@ -1523,6 +1526,9 @@
       <Filter>forceBeamColumn</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\SRC\element\forceBeamColumn\ForceBeamColumnWarping2d.h">
+      <Filter>forceBeamColumn</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\SRC\element\forceBeamColumn\BeamElementLoads.h">
       <Filter>forceBeamColumn</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\OTHER\Triangle\triangle.h">

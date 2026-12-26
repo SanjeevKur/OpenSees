@@ -813,11 +813,6 @@ BeamContact2D::zeroLoad(void)
 	return;
 }
 
-int
-BeamContact2D::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	return 0;
-}
 
 int
 BeamContact2D::addInertiaLoadToUnbalance(const Vector &accel)

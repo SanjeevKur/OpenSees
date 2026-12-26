@@ -71,8 +71,9 @@ class Beam2dThermalAction : public ElementalLoad
   ~Beam2dThermalAction();
   
   const Vector &getData(int &type, double loadFactor);
-  virtual void applyLoad(const Vector &loadFactors); 
-  virtual void applyLoad(double loadFactor); 
+  const char *getClassType(void) const {return "Beam2dThermalAction";}
+  virtual int applyLoad(const Vector &loadFactors);
+  virtual int applyLoad(double loadFactor);
   
   int sendSelf(int commitTag, Channel &theChannel);  
   int recvSelf(int commitTag, Channel &theChannel,  

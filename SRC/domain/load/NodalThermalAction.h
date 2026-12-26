@@ -63,8 +63,8 @@ class NodalThermalAction : public NodalLoad
       
   const Vector &getData(int& type);
   const Vector &getCrds(void);
-  virtual void applyLoad(const Vector &loadFactors); 
-  virtual void applyLoad(double loadFactor); 
+  virtual int applyLoad(const Vector &loadFactors);
+  virtual int applyLoad(double loadFactor);
 
   int getThermalActionType(void);
   //int sendSelf(int commitTag, Channel &theChannel);  

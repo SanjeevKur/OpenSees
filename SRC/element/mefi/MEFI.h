@@ -64,7 +64,6 @@ class MEFI : public Element
     const Matrix &getMass(void);    
 
     void zeroLoad();
-    int addLoad(ElementalLoad *theLoad, double loadFactor);
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     const Vector &getResistingForce(void);

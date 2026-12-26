@@ -46,7 +46,7 @@ class UniformExcitation : public EarthquakePattern
     ~UniformExcitation();
 
     void setDomain(Domain *theDomain);    
-    void applyLoad(double time);
+    int applyLoad(double time);
   double getLoadFactor(void);
     void Print(OPS_Stream &s, int flag =0);
     int getDirection(void) {return theDof;}

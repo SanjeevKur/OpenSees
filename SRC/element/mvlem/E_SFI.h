@@ -76,7 +76,6 @@ public:
 	const Matrix &getMass(void);    
 
 	void zeroLoad(void);	
-	int addLoad(ElementalLoad *theLoad, double loadFactor);
 	int addInertiaLoadToUnbalance(const Vector &accel);    
 	const Vector &getResistingForce(void);
 	const Vector &getResistingForceIncInertia(void);

@@ -45,8 +45,8 @@ class ElementalLoad : public Load
     ~ElementalLoad();
 
     virtual void setDomain(Domain *theDomain);
-    virtual void applyLoad(double loadfactor);
-    virtual void applyLoad(const Vector &loadfactors);
+    virtual int applyLoad(double loadfactor);
+    virtual int applyLoad(const Vector &loadfactors);
     virtual const Vector &getData(int &type, double loadFactor) = 0;
     virtual const Vector &getSensitivityData(int gradIndex);
 

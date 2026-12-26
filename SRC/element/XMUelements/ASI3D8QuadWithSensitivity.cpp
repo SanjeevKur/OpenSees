@@ -224,12 +224,6 @@ ASI3D8QuadWithSensitivity::zeroLoad(void)
   // Q.Zero();
 }
 
-int 
-ASI3D8QuadWithSensitivity::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-  // do nothing
-  return 0;
-}
 
 int 
 ASI3D8QuadWithSensitivity::addInertiaLoadToUnbalance(const Vector &accel)

@@ -818,7 +818,7 @@ H5DRMLoadPattern::setDomain(Domain * theDomain)
 }
 
 
-void
+int
 H5DRMLoadPattern::applyLoad(double time)
 {
     if (!flag_initialized)
@@ -829,7 +829,7 @@ H5DRMLoadPattern::applyLoad(double time)
     //If we don't have elements, no point in doing anything :/
     if (N_local_elements <= 0)
     {
-        return;
+        return 0;
     }
     else
     {
@@ -851,7 +851,7 @@ H5DRMLoadPattern::applyLoad(double time)
         if (theDomain == 0 || DRM_Elements.Size() == 0 || !computedLoads)
         {
             opserr << "H5DRMLoadPattern::applyLoad -- Error! Failed to compute DRM loads at time = " << time << endln;
-            return;
+            return -1;
         }
 
         Node *theNode = 0;
@@ -947,6 +947,7 @@ H5DRMLoadPattern::applyLoad(double time)
             fclose(fptr_accel);
         }
     }
+    return 0;
 }
 
 

@@ -616,8 +616,9 @@ opserr << "ActorSubdomain::addSP_AXIS :: DONE\n";
 	    break;	    	    	    	    
 
 	  case ShadowActorSubdomain_applyLoad:
-	    this->recvVector(theVect);	    
-	    this->applyLoad(theVect(0));
+	    this->recvVector(theVect);
+	    msgData(0) = this->applyLoad(theVect(0));
+	    this->sendID(msgData);  // the shadow waits for the result
 	    break;
 
 	  case ShadowActorSubdomain_setCommittedTime:

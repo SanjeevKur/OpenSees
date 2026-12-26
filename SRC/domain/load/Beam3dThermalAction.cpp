@@ -228,7 +228,7 @@ Beam3dThermalAction::getData(int &type, double loadFactor)
 }
 
 
-void 
+int
 Beam3dThermalAction::applyLoad(const Vector &factors)
 {
 	if (indicator ==4||indicator ==5){
@@ -243,11 +243,12 @@ Beam3dThermalAction::applyLoad(const Vector &factors)
 	}
 
 
-	if (theElement != 0)
-           theElement->addLoad(this, factors(0));
+	if (theElement == 0)
+	  return ElementalLoad::applyLoad(factors);  // reports the missing element
+	return theElement->addLoad(this, factors(0));
 }
 
-void 
+int
 Beam3dThermalAction::applyLoad(double loadfactor)
 {
 	// type 2& 4 are defined with 9 data points
@@ -277,9 +278,10 @@ Beam3dThermalAction::applyLoad(double loadfactor)
 		}
 	}
 
-	if (theElement != 0)
-    theElement->addLoad(this, loadfactor);
 	//This will be called to send load factor to element
+	if (theElement == 0)
+	  return ElementalLoad::applyLoad(loadfactor);  // reports the missing element
+	return theElement->addLoad(this, loadfactor);
 }
 int 
 Beam3dThermalAction::sendSelf(int commitTag, Channel &theChannel)

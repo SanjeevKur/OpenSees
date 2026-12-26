@@ -469,12 +469,6 @@ MEFI::zeroLoad(void)
 }//end zeroLoad
 
 // N/A to this model - no element loads
-int 
-MEFI::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	return 0;
-
-}//end addLoad
 
 int 
 MEFI::addInertiaLoadToUnbalance(const Vector &accel)

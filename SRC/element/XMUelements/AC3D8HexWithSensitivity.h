@@ -82,7 +82,6 @@ class AC3D8HexWithSensitivity: public Element
     const Matrix &getDamp(void);
 
     void zeroLoad(void);
-    int addLoad(ElementalLoad *theLoad, double loadFactor);
     int addInertiaLoadToUnbalance(const Vector &accel);
 
     const Vector &getResistingForce(void);
