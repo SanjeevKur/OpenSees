@@ -243,9 +243,17 @@ void TrigSeries::Print(OPS_Stream &s, int flag)
 double
 TrigSeries::getFactorSensitivity(double pseudoTime)
 {
+  return this->getFactorSensitivityAt(pseudoTime, 0.0);
+}
+
+double
+TrigSeries::getFactorSensitivityAt(double pseudoTime, double timeTolerance)
+{
   static double twopi = 4*asin(1.0);
 
-  if (pseudoTime >= tStart && pseudoTime <= tFinish)  {
+  // the window as in getFactorAt
+  if (!isBefore(pseudoTime, tStart, timeTolerance) &&
+      !isAfter(pseudoTime, tFinish, timeTolerance))  {
     double phi = phaseShift - period/twopi*asin(zeroShift/cFactor);
     if (parameterID == 1)
       return sin(twopi*(pseudoTime-tStart)/period + phi);

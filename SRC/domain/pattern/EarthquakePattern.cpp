@@ -121,14 +121,16 @@ EarthquakePattern::applyLoadSensitivity(double time)
     return;
 
 
-  // set the vel and accel vector
+  // set the vel and accel vector, at the time within the domain's bound on
+  // its rounding, as applyLoad reads them
+  double timeTolerance = theDomain->getTimeRoundingBound();
   for (int i=0; i<numMotions; i++) {
-    (*uDotG)(i) = theMotions[i]->getVel(time);
+    (*uDotG)(i) = theMotions[i]->getVelAt(time, timeTolerance);
     if (parameterID != 0) { // Something is random in the motions
-      (*uDotDotG)(i) = theMotions[i]->getAccelSensitivity(time);
+      (*uDotDotG)(i) = theMotions[i]->getAccelSensitivityAt(time, timeTolerance);
     }
     else {
-      (*uDotDotG)(i) = theMotions[i]->getAccel(time);
+      (*uDotDotG)(i) = theMotions[i]->getAccelAt(time, timeTolerance);
     }
   }
 

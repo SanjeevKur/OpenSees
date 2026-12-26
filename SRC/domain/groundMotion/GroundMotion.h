@@ -90,6 +90,7 @@ class GroundMotion : public MovableObject
 	
     // AddingSensitivity:BEGIN //////////////////////////////////////////
     virtual double getAccelSensitivity(double time);
+    virtual double getAccelSensitivityAt(double time, double timeTolerance);
     virtual int setParameter(const char **argv, int argc, Parameter &param);
     //    virtual int updateParameter(int parameterID, Information &info);
     // virtual int activateParameter(int parameterID);

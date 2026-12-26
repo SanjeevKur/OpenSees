@@ -76,6 +76,7 @@ public:
 
     // AddingSensitivity:BEGIN //////////////////////////////////////////
     double getFactorSensitivity(double pseudoTime);
+    double getFactorSensitivityAt(double pseudoTime, double timeTolerance);
     int setParameter(const char **argv, int argc, Parameter &param);
     int updateParameter(int parameterID, Information &info);
     int activateParameter(int parameterID);

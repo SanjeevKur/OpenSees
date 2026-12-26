@@ -90,6 +90,11 @@ class TimeSeries : public TaggedObject, public MovableObject
 
     // AddingSensitivity:BEGIN //////////////////////////////////////////
     virtual double getFactorSensitivity(double pseudoTime) {return 0.0;}
+    // the same within the tolerance getFactorAt uses, so that a factor and
+    // its sensitivity decide a window's limits alike; the default ignores it
+    virtual double getFactorSensitivityAt(double pseudoTime, double timeTolerance) {
+      return this->getFactorSensitivity(pseudoTime);
+    }
     virtual int setParameter(const char **argv, int argc, Parameter &param) {return 0;}
     virtual int updateParameter(int parameterID, Information &info) {return 0;}
     virtual int activateParameter(int parameterID) {return 0;}

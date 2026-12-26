@@ -111,6 +111,7 @@ LoadPattern::LoadPattern(int tag, int clasTag, double fact)
 :DomainComponent(tag,clasTag),
  isConstant(1), loadFactor(0), scaleFactor(fact),
  lastPseudoTime(0.0), constantPseudoTime(0.0),
+ lastTimeTolerance(0.0), constantTimeTolerance(0.0),
  theSeries(0), 
  currentGeoTag(0), lastGeoSendTag(-1),
  theNodalLoads(0), theElementalLoads(0), theSPs(0),
@@ -145,6 +146,7 @@ LoadPattern::LoadPattern()
 :DomainComponent(0,PATTERN_TAG_LoadPattern),
  isConstant(1), loadFactor(0), scaleFactor(1.0),
  lastPseudoTime(0.0), constantPseudoTime(0.0),
+ lastTimeTolerance(0.0), constantTimeTolerance(0.0),
  theSeries(0), 
  currentGeoTag(0), lastGeoSendTag(-1),
  dbSPs(0), dbNod(0), dbEle(0), 
@@ -179,6 +181,7 @@ LoadPattern::LoadPattern(int tag, double fact)
 :DomainComponent(tag,PATTERN_TAG_LoadPattern),
  isConstant(1), loadFactor(0.), scaleFactor(fact),
  lastPseudoTime(0.0), constantPseudoTime(0.0),
+ lastTimeTolerance(0.0), constantTimeTolerance(0.0),
  theSeries(0), 
  currentGeoTag(0), lastGeoSendTag(-1),
  dbSPs(0), dbNod(0), dbEle(0), 
@@ -417,6 +420,7 @@ LoadPattern::applyLoad(double pseudoTime)
     loadFactor = theSeries->getFactorAt(pseudoTime, timeTolerance);
     loadFactor *= scaleFactor;
     lastPseudoTime = pseudoTime;
+    lastTimeTolerance = timeTolerance;
   }
 
   // every load is applied; the first that cannot be is the pattern's result
@@ -448,6 +452,7 @@ LoadPattern::setLoadConstant(void)
 {
   // the load factor is frozen at its value at the last applied pseudo time
   constantPseudoTime = lastPseudoTime;
+  constantTimeTolerance = lastTimeTolerance;
   isConstant = 0;
 }
 
@@ -970,6 +975,8 @@ LoadPattern::getCopy(void)
   theCopy->scaleFactor = scaleFactor;
   theCopy->lastPseudoTime = lastPseudoTime;
   theCopy->constantPseudoTime = constantPseudoTime;
+  theCopy->lastTimeTolerance = lastTimeTolerance;
+  theCopy->constantTimeTolerance = constantTimeTolerance;
   theCopy->isConstant = isConstant;
   theCopy->theSeries = theSeries;
   return theCopy;
@@ -999,12 +1006,18 @@ LoadPattern::applyLoadSensitivity(double pseudoTime)
     // parameter of the time series.
     const double constantFactor = loadFactor;
 
+    // the series decides its limits as in applyLoad: within the domain's
+    // bound on the rounding of its time (for a frozen pattern, the bound
+    // when it was frozen)
+    Domain *theDomain = this->getDomain();
+    double timeTolerance = (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0;
+
     // P*dfactor/dh
     if (theSeries != 0 && isConstant != 0) {
-	loadFactor = theSeries->getFactorSensitivity(pseudoTime);
+	loadFactor = theSeries->getFactorSensitivityAt(pseudoTime, timeTolerance);
 	loadFactor *= scaleFactor;
     } else if (theSeries != 0) {
-	loadFactor = theSeries->getFactorSensitivity(constantPseudoTime);
+	loadFactor = theSeries->getFactorSensitivityAt(constantPseudoTime, constantTimeTolerance);
 	loadFactor *= scaleFactor;
     } else
 	loadFactor = 0.0;
@@ -1016,7 +1029,7 @@ LoadPattern::applyLoadSensitivity(double pseudoTime)
 
     // factor*dP/dh
     if (theSeries != 0 && isConstant != 0) {
-	loadFactor = theSeries->getFactor(pseudoTime);
+	loadFactor = theSeries->getFactorAt(pseudoTime, timeTolerance);
 	loadFactor *= scaleFactor;
     } else
 	loadFactor = constantFactor;
