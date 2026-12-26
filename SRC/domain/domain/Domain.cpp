@@ -2016,16 +2016,20 @@ Domain::setCommittedTime(double newTime)
 }
 
 void
-Domain::keepStaticStep(StaticStep &step)
+Domain::keepStaticStep(bool followedPath, int node, int dof)
 {
-    std::swap(staticStep, step);
-    hasStaticStep = true;
+    staticStep.followedPath = followedPath;
+    staticStep.node = node;
+    staticStep.dof = dof;
+    hasStaticStep = false;            // until it is committed
+    keepNextCommit = true;
 }
 
 void
 Domain::forgetStaticStep(void)
 {
     hasStaticStep = false;
+    keepNextCommit = false;
 }
 
 const Domain::StaticStep *
@@ -2197,17 +2201,27 @@ Domain::record(bool fromAnalysis)
 int
 Domain::commit(void)
 {
-    // a static integrator gives the step it has made after this
+    // a static integrator has said that this is a step to keep
+    bool keep = keepNextCommit;
     this->forgetStaticStep();
+    if (keep)
+      staticStep.disp.clear();        // its space is used again
+    bool copy = keep && !this->isPartOfModel();
 
-    // 
+    //
     // first invoke commit on all nodes and elements in the domain
     //
     Node *nodePtr;
     NodeIter &theNodeIter = this->getNodes();
     while ((nodePtr = theNodeIter()) != 0) {
+      if (copy) {                     // the commit sets the increments to zero
+	const Vector &incr = nodePtr->getIncrDisp();
+	for (int i=0; i<incr.Size(); i++)
+	  staticStep.disp.push_back(incr[i]);
+      }
       nodePtr->commitState();
     }
+    hasStaticStep = keep;
 
     Element *elePtr;
     ElementIter &theElemIter = this->getElements();    
