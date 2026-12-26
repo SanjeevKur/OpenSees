@@ -14,6 +14,7 @@ exact motion of a damped oscillator under a constant load.
 """
 
 import math
+import random
 
 import pytest
 
@@ -154,6 +155,23 @@ def test_a_node_without_mass_is_condensed(handler, u2, u3):
    a3 = (r3 + k2/(k1 + k2)*r2)/m
    assert _accel(3) == pytest.approx(a3, rel=1e-8)
    assert _accel(2) == pytest.approx(k2/(k1 + k2)*a3, rel=1e-8)     # it follows the mass
+
+
+@pytest.mark.parametrize('handler', HANDLERS, ids=_name)
+def test_the_forces_do_not_reach_a_node_without_mass(handler):
+   """It follows the mass in the ratio of the springs, whatever the rounding of
+   the forces that act on it. 60 models of very different numbers."""
+   numbers = random.Random(1)
+   for _ in range(60):
+      k1, k2, m, p2, p3 = (numbers.uniform(1, 9)*10**numbers.uniform(-3, 6) for _ in range(5))
+      u3 = numbers.uniform(-1, 1)*(p2 + p3)/k2
+      _model(0.0, m); _spring(1, 1, 2, k1); _spring(2, 2, 3, k2)
+      _loads((2, p2), (3, p3)); _start(3, u3)
+      _analysis(handler)
+      assert ops.startAcceleration() == 0
+      share = k2/(k1 + k2)
+      size = (abs(p3 - k2*u3) + share*abs(p2 + k2*u3))/m
+      assert _accel(2) == pytest.approx(share*_accel(3), abs=1e-10*share*size)
 
 
 @pytest.mark.parametrize('handler', CONSTRAINING, ids=_name)

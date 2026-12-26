@@ -59,8 +59,8 @@ largest(const Vector &v)
 
 StartAcceleration::StartAcceleration()
 :TransientIntegrator(0),
- massFactor(0.0), tangMass(0.0), tangStiffness(0.0), residualStiffness(0.0),
- hasPenalty(false), numUnknownSPs(0)
+ massFactor(0.0), tangMass(0.0), tangStiffness(0.0),
+ following(false), hasPenalty(false), numUnknownSPs(0)
 {
 
 }
@@ -94,8 +94,22 @@ int
 StartAcceleration::formEleResidual(FE_Element *theEle)
 {
     theEle->zeroResidual();
-    theEle->addRIncInertiaToResidual();
-    theEle->addKtAccelToResidual(residualStiffness);
+    if (following)
+	theEle->addM_Force(remaining);
+    else
+	theEle->addRIncInertiaToResidual();
+    theEle->addKtAccelToResidual(1.0/massFactor);
+    return 0;
+}
+
+int
+StartAcceleration::formNodUnbalance(DOF_Group *theDof)
+{
+    if (following == false)
+	return this->TransientIntegrator::formNodUnbalance(theDof);
+
+    theDof->zeroUnbalance();
+    theDof->addM_Force(remaining);
     return 0;
 }
 
@@ -187,6 +201,7 @@ StartAcceleration::compute(void)
     }
 
     Vector imposed(accel);
+    following = false;
     if (this->solve(load) < 0)
 	return -7;
 
@@ -203,15 +218,12 @@ StartAcceleration::compute(void)
     }
 
     if (noMass) {
-	Vector forces(size), sizes(size);
-	residualStiffness = 0.0;
-	if (this->addForces(forces, sizes) < 0)
-	    return -8;
-	forces *= -1.0;
-
+	massAccel = accel;
 	accel = imposed;
-	if (this->solve(forces) < 0)
-	    return -9;
+	load.Zero();
+	following = true;
+	if (this->solve(load) < 0)
+	    return -8;
     }
 
     this->report();
@@ -386,12 +398,17 @@ StartAcceleration::formMatrix(void)
     return result;
 }
 
-// p - f - C v - M a, and with residualStiffness also - K a times it, all for the
-// trial state of the nodes. size gets the sum of the parts without their signs.
+// p - f - C v - M a - e K a for the trial state of the nodes; in the second
+// solution M a1 - M a - e K a, a1 the first one. size gets the sum of the parts
+// without their signs.
 int
 StartAcceleration::addForces(Vector &sum, Vector &size)
 {
     AnalysisModel *theModel = this->getAnalysisModel();
+    if (following) {
+	remaining = massAccel;
+	remaining -= accel;
+    }
 
     DOF_GrpIter &theDOFs = theModel->getDOFs();
     DOF_Group *dofPtr;
@@ -429,8 +446,6 @@ StartAcceleration::solve(const Vector &load)
     AnalysisModel *theModel = this->getAnalysisModel();
     LinearSOE *theSOE = this->getLinearSOE();
     int size = accel.Size();
-
-    residualStiffness = 1.0/massFactor;
 
     Vector held(size);        // the forces of the penalty constraints so far
     double first = 0.0;
