@@ -317,16 +317,9 @@ int KRAlphaExplicit_TP::formTangent(int statFlag)
             return -1;
         }
         
-        theLinSOE->zeroA();
-        
-        int size = theLinSOE->getNumEqn();
-        ID id(size);
-        for (int i=1; i<size; i++)  {
-            id(i) = id(i-1) + 1;
-        }
-        if (theLinSOE->addA(*Mhat, id) < 0)  {
+        if (this->setWholeTangent(*Mhat) < 0)  {
             opserr << "WARNING KRAlphaExplicit_TP::formTangent() - ";
-            opserr << "failed to add Mhat to A\n";
+            opserr << "failed to make Mhat the matrix of the system\n";
             return -2;
         }
     }

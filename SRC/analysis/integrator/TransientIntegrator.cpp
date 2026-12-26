@@ -41,6 +41,9 @@
 #include <LinearSOE.h>
 #include <AnalysisModel.h>
 #include <Vector.h>
+#include <Matrix.h>
+#include <ID.h>
+#include <math.h>
 #include <DOF_Group.h>
 #include <FE_EleIter.h>
 #include <DOF_GrpIter.h>
@@ -183,6 +186,62 @@ TransientIntegrator::formUnbalanceToKeep(double modalFactor)
 	if (elePtr->getElement() == 0 &&
 	    theLinSOE->addB(elePtr->getResidual(this), elePtr->getID(), -1.0) < 0)
 	    return -3;
+    }
+
+    return 0;
+}
+
+// A system of equations has room for the entries of the model's graph, and most
+// kinds leave out others without a word. A matrix that is full by the method is
+// therefore checked: the system solves for a known vector, and every equation of
+// the matrix given must be fulfilled. The factors are those the step needs anyway.
+int
+TransientIntegrator::setWholeTangent(const Matrix &A)
+{
+    LinearSOE *theLinSOE = this->getLinearSOE();
+    if (theLinSOE == 0)
+	return -1;
+
+    int size = theLinSOE->getNumEqn();
+    if (size == 0)
+	return 0;
+
+    ID id(size);
+    for (int i=1; i<size; i++)
+	id(i) = id(i-1) + 1;
+
+    theLinSOE->zeroA();
+    if (theLinSOE->addA(A, id) < 0)
+	return -2;
+
+    // a vector without a pattern, in the units of each unknown
+    Vector x(size);
+    for (int i=0; i<size; i++) {
+	double part = 0.6180339887498949*(i+1);
+	double diagonal = fabs(A(i,i));
+	x(i) = (1.0 + part - floor(part))/(diagonal > 0.0 ? sqrt(diagonal) : 1.0);
+    }
+
+    Vector b(size);
+    b.addMatrixVector(0.0, A, x, 1.0);
+    theLinSOE->setB(b);
+    if (theLinSOE->solve() < 0)
+	return -3;
+
+    const Vector &solved = theLinSOE->getX();
+    for (int i=0; i<size; i++) {
+	double off = -b(i);
+	double terms = fabs(b(i));
+	for (int j=0; j<size; j++) {
+	    double term = A(i,j)*solved(j);
+	    off += term;
+	    terms += fabs(term);
+	}
+	if (!(fabs(off) <= 1.0e-8*terms)) {
+	    opserr << "WARNING the integrator needs a full matrix and the system of equations";
+	    opserr << " has no place for all of it; use system FullGeneral\n";
+	    return -4;
+	}
     }
 
     return 0;

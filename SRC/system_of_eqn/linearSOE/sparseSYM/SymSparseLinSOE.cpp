@@ -348,6 +348,7 @@ int SymSparseLinSOE::addA(const Matrix &in_m, const ID &in_id, double fact)
       ipos = isort[i] ;
       k = rowblks[newID[ipos]] ;
       saveblk  = begblk[k] ;
+      bool noPlace = false; /* an entry outside the pattern of the model's graph */
 
       /* iterate through the element stiffness matrix, assemble each entry */
       for (i=0; i<lnee; i++)
@@ -357,7 +358,7 @@ int SymSparseLinSOE::addA(const Matrix &in_m, const ID &in_id, double fact)
 	 iblk = rowblks[i_eq] ;
 	 iloc = penv[i_eq +1] - i_eq ;
 	 if (k < iblk)
-	    while (saveblk->row != i_eq) saveblk = saveblk->bnext ;
+	    while (saveblk->row < i_eq) saveblk = saveblk->bnext ; /* the rows ascend; the last is size */
 	 
 	 ptr = saveblk ;
 	 for (j=0; j< i ; j++)
@@ -376,14 +377,21 @@ int SymSparseLinSOE::addA(const Matrix &in_m, const ID &in_id, double fact)
 	    if (j_eq >= xblk[iblk]) /* diagonal block (profile) */
 	    {  
 	        loc = iloc + j_eq ;
-		*loc += m[it*idSize + jt] * fact;
+		if (loc >= penv[i_eq])
+		    *loc += m[it*idSize + jt] * fact;
+		else if (m[it*idSize + jt] != 0.0)
+		    noPlace = true;
             } 
 	    else /* row segment */
 	    { 
 	        while((j_eq >= (ptr->next)->beg) && ((ptr->next)->row == i_eq))
 		    ptr = ptr->next ;
-		fpt = ptr->nz ;
-		fpt[j_eq - ptr->beg] += m[it*idSize + jt] * fact;
+		/* a segment goes from its first column to the end of that column's block */
+		if (ptr->row == i_eq && j_eq >= ptr->beg && rowblks[j_eq] == rowblks[ptr->beg]) {
+		    fpt = ptr->nz ;
+		    fpt[j_eq - ptr->beg] += m[it*idSize + jt] * fact;
+		} else if (m[it*idSize + jt] != 0.0)
+		    noPlace = true;
             }
          }
 	 diag[i_eq] += m[ipos*idSize + ipos] * fact; /* diagonal element */
@@ -394,10 +402,16 @@ int SymSparseLinSOE::addA(const Matrix &in_m, const ID &in_id, double fact)
     delete [] m;
     delete [] id;
 
+    if (noPlace) {
+	opserr << "WARNING SymSparseLinSOE::addA() - the matrix has entries that the system";
+	opserr << " has no place for; use system FullGeneral\n";
+	return -1;
+    }
+
     return 0;
 }
 
-    
+
 /* assemble the force vector B (A*X = B).
  */
 int SymSparseLinSOE::addB(const Vector &in_v, const ID &in_id, double fact)
