@@ -16,11 +16,17 @@ integrator takes its first direction from it:
   the load increases, as at the start of any analysis. After unloading by
   DisplacementControl an ArcLength loads again.
 
-With the displacement held that DisplacementControl prescribes, the model was
-stable. The tangent then has a negative eigenvalue exactly where the entry of
-its inverse at that dof is negative. The work of the load on its own
-displacement does not tell: where the loaded point moves back (a snap-back) it
-is positive on the falling path.
+What tells is the entry of the inverse of the tangent at the dof c that
+DisplacementControl prescribed. Where the tangent without c is positive definite,
+that is, the model is stable with c held, the entry is negative exactly if the
+tangent has a negative eigenvalue. The work of the load on its own displacement
+does not tell: where the loaded point moves back (a snap-back) it is positive on
+the falling path.
+
+Beyond a bifurcation the tangent without c is not positive definite. The number of
+negative eigenvalues does not tell there: a symmetric deep arch has one from the
+bifurcation on, while the load still rises for a long way. The entry of the
+inverse does: it changes its sign at the limit point of the path followed.
 
 The step is forgotten, and the load increases, after anything else that
 happens to the model: reset, setTime, loadConst, a change of the loads or of
@@ -274,8 +280,6 @@ def test_with_tied_nodes(constraints, spring):
          ops.timeSeries('Linear', 1); ops.pattern('Plain', 1, 1); ops.load(3, 0.0, -1.0)
          _analysis(constraints=constraints)
          ops.test('NormDispIncr', 1e-9, 200)
-         if constraints[0] == 'Transformation' and held == 4:
-            held = 2                      # a tied dof has no equation of its own
          ops.integrator('DisplacementControl', held, 2, -0.01); ops.analysis('Static')
          assert ops.analyze(round(v/0.01)) == 0
          if back:
@@ -286,6 +290,100 @@ def test_with_tied_nodes(constraints, spring):
          assert ops.analyze(1) == 0
          assert (_v() - u)*expected > 0.0, (held, v, back)
          assert ops.getTime() == pytest.approx(_load(_v()), abs=1e-3)
+
+
+CROWN = 11
+
+
+def _deep_arch():
+   """Pinned, 200 by 60, loaded at the crown, without an imperfection: the
+   symmetric path has a bifurcation where the crown is 9 down and the limit of the
+   load at 31.7."""
+   ops.wipe(); ops.model('basic', '-ndm', 2, '-ndf', 3)
+   ops.geomTransf('Corotational', 1)
+   for i in range(21):
+      ops.node(i + 1, 10.0*i - 100.0, 60.0*(1.0 - (0.1*i - 1.0)**2))
+   ops.fix(1, 1, 1, 0); ops.fix(21, 1, 1, 0)
+   for i in range(1, 21):
+      ops.element('elasticBeamColumn', i, i, i + 1, 10.0, 2.0e4, 20.0, 1)
+   ops.timeSeries('Linear', 1); ops.pattern('Plain', 1, 1); ops.load(CROWN, 0.0, -1.0, 0.0)
+   _analysis()
+   ops.test('NormDispIncr', 1e-9, 50)
+
+
+def _crown(node, v, step=0.5):
+   ops.integrator('DisplacementControl', node, 2, step if v < 0.0 else -step)
+   ops.analysis('Static')
+   assert ops.analyze(round(abs(v)/step)) == 0
+
+
+def _negative_eigenvalues(a):
+   # as many as negative pivots
+   n = round(math.sqrt(len(a)))
+   k = [a[i*n:i*n + n] for i in range(n)]
+   for j in range(n):
+      for i in range(j + 1, n):
+         f = k[i][j]/k[j][j]
+         k[i] = [x - f*y for x, y in zip(k[i], k[j])]
+   return sum(k[j][j] < 0.0 for j in range(n))
+
+
+@pytest.mark.parametrize('kind', KINDS, ids=NAMES)
+@pytest.mark.parametrize('v, count, rises', [(5.0, 0, True), (12.0, 1, True), (20.0, 1, True), (28.0, 1, True),
+                                             (36.0, 2, False), (60.0, 2, False), (100.0, 2, False), (120.0, 0, True)])
+def test_beyond_a_bifurcation(v, count, rises, kind):
+   size = 2.0 if kind[0] == 'MinUnbalDispNorm' else 0.2
+   for back in (0.0, 2.0):
+      _deep_arch()
+      _crown(CROWN, v + back)
+      assert _negative_eigenvalues(ops.printA('-ret')) == count
+      if back:
+         _crown(CROWN, -back)
+      u, t = -ops.nodeDisp(CROWN, 2), ops.getTime()
+      _make(kind, size)
+      assert ops.analyze(1) == 0
+      now, load = -ops.nodeDisp(CROWN, 2), ops.getTime()
+      # on along the last step; unloaded, up with the load unless it is beyond the limit
+      assert (now > u) == (back == 0.0 or rises)
+      assert (load > t) == (rises or back != 0.0)
+      # on the symmetric path
+      _deep_arch()
+      _crown(CROWN, now, now/round(2.0*now))
+      assert ops.getTime() == pytest.approx(load, abs=1e-4)
+
+
+@pytest.mark.parametrize('v, back, rises', [(6.0, 0.0, True), (6.0, 2.0, True), (20.0, 2.0, True), (40.0, 0.0, False)])
+def test_the_prescribed_node_is_tied_in_another_direction(v, back, rises):
+   # node 30 carries the load over a spring and is tied to the crown in x and in
+   # the rotation. Its first equation is its own y, the second the x of the crown
+   _deep_arch()
+   ops.node(30, 0.0, 60.0); ops.equalDOF(CROWN, 30, 1, 3)
+   ops.uniaxialMaterial('Elastic', 1, 1.0e4)
+   ops.element('zeroLength', 30, CROWN, 30, '-mat', 1, '-dir', 2)
+   ops.remove('loadPattern', 1)
+   ops.timeSeries('Linear', 2); ops.pattern('Plain', 2, 2); ops.load(30, 0.0, -1.0, 0.0)
+   _analysis(constraints=('Transformation',)); ops.test('NormDispIncr', 1e-9, 50)
+   _crown(30, v)
+   assert -ops.nodeDisp(30, 2) == pytest.approx(v, abs=1e-8)
+   if back:
+      _crown(30, -back)
+   u, t = -ops.nodeDisp(30, 2), ops.getTime()
+   ops.integrator('ArcLength', 0.2, 0.0)
+   assert ops.analyze(1) == 0
+   assert -ops.nodeDisp(30, 2) > u
+   assert (ops.getTime() > t) == rises
+
+
+def test_the_prescribed_dof_is_fixed_afterwards():
+   # the model is another one: the load increases, without the dof
+   _arch(30.0, system='BandGeneral')
+   _to(0.5)
+   ops.fix(2, 0, 1)
+   t = ops.getTime()
+   ops.integrator('ArcLength', 0.01, 0.0)
+   assert ops.analyze(1) == 0
+   assert ops.getTime() > t
+   assert _v() == pytest.approx(0.5, abs=1e-9)
 
 
 def test_a_failed_step_changes_nothing():
