@@ -218,9 +218,12 @@ IncrementalIntegrator::revertToLastStep(void)
 int
 IncrementalIntegrator::revertToStart()
 {
-  // nothing to do here: after Domain::revertToStart() the analysis starts
-  // the integrator again from the nodes before its next step (its
-  // domainChanged()), so that a start set after the reset is taken too
+  // called by the analysis at its first step after Domain::revertToStart(),
+  // before domainChanged(), which takes the response from the nodes.
+  // An integrator that keeps more than that from step to step (an adapted
+  // step length, the sign of the last load increment) sets it here to what
+  // it was created with; domainChanged() must leave it, as a model changed
+  // in the middle of an analysis keeps the step reached
   
   return 0;
 }    

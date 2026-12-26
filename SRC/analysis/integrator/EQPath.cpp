@@ -485,6 +485,27 @@ EQPath::domainChanged(void)
 }
 
 int
+EQPath::revertToStart(void)
+{
+    // no step has been taken: the next one loads (its sign comes from du),
+    // and the GDC method has no displacement of a step before
+    if (du != 0)
+	du->Zero();
+    if (uq0 != 0)
+	delete uq0;
+    uq0 = 0;
+    if (uqn != 0)
+	delete uqn;
+    uqn = 0;
+    sign = 1;
+    m = 1;
+    dl = 0;
+    changed = 0;
+    nitr = 0;
+    return 0;
+}
+
+int
 EQPath::sendSelf(int cTag,
 		    Channel &theChannel)
 {

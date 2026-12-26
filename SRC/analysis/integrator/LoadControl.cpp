@@ -89,6 +89,7 @@ void* OPS_LoadControlIntegrator()
 LoadControl::LoadControl(double dLambda, int numIncr, double min, double max, int classtag)
     : StaticIntegrator(classtag),
  deltaLambda(dLambda), 
+ startDeltaLambda(dLambda),
  specNumIncrStep(numIncr), numIncrLastStep(numIncr),
  dLambdaMin(min), dLambdaMax(max), gradNumber(0), sensitivityFlag(0)
 {
@@ -171,10 +172,21 @@ LoadControl::setDeltaLambda(double newValue)
 
 
 int
+LoadControl::revertToStart(void)
+{
+  // the first step is as long as it was given
+  deltaLambda = startDeltaLambda;
+  numIncrLastStep = specNumIncrStep;
+  return 0;
+}
+
+
+int
 LoadControl::sendSelf(int cTag,
 		      Channel &theChannel)
 {
-  Vector data(5);
+  Vector data(6);
+  data(5) = startDeltaLambda;
   data(0) = deltaLambda;
   data(1) = specNumIncrStep;
   data(2) = numIncrLastStep;
@@ -192,7 +204,7 @@ int
 LoadControl::recvSelf(int cTag,
 		      Channel &theChannel, FEM_ObjectBroker &theBroker)
 {
-  Vector data(5);
+  Vector data(6);
   if (theChannel.recvVector(this->getDbTag(), cTag, data) < 0) {
       opserr << "LoadControl::sendSelf() - failed to send the Vector\n";
       deltaLambda = 0;
@@ -203,6 +215,7 @@ LoadControl::recvSelf(int cTag,
   numIncrLastStep = data(2);
   dLambdaMin = data(3);
   dLambdaMax = data(4);
+  startDeltaLambda = data(5);
   return 0;
 }
 

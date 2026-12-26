@@ -573,6 +573,10 @@ DirectIntegrationAnalysis::checkDomainChange(void)
   // a return of the domain to its start (reset) leaves the model as it is:
   // only the integrator starts again, from what the nodes hold now
   bool restarted = this->domainRestarted();
+  if (restarted && theIntegrator->revertToStart() < 0) {
+    opserr << "DirectIntegrationAnalysis::checkDomainChange() - the integrator failed to return to its start\n";
+    return -1;
+  }
 
   // check if domain has undergone change
   int stamp = the_Domain->hasDomainChanged();

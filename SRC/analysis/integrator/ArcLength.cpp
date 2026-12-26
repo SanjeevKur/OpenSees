@@ -505,6 +505,16 @@ if (deltaUstep2 == 0 || deltaUstep2->Size() != size) {
 }
 
 int
+ArcLength::revertToStart(void)
+{
+  // the first step loads: beyond a limit point the last load increment is
+  // negative, and the next step would take its sign
+  deltaLambdaStep = 0.0;
+  signLastDeltaLambdaStep = 1;
+  return 0;
+}
+
+int
 ArcLength::sendSelf(int cTag,
 		    Channel &theChannel)
 {

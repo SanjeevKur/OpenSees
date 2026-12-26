@@ -173,6 +173,11 @@ TransientDomainDecompositionAnalysis::analyze(double dT)
   bool restarted = this->domainRestarted();
   int previousStamp = domainStamp;
 
+  if (restarted && theIntegrator->revertToStart() < 0) {
+    opserr << "TransientDomainDecompositionAnalysis::analyze() - the integrator failed to return to its start\n";
+    return -1;
+  }
+
   //opserr << "TransientDomainDecomp - hasDomainChanged\n";
   int stamp = the_Domain->hasDomainChanged();
 

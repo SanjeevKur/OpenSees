@@ -168,6 +168,11 @@ StaticDomainDecompositionAnalysis::analyze(double dT)
   bool restarted = this->domainRestarted();
   int previousStamp = domainStamp;
 
+  if (restarted && theIntegrator->revertToStart() < 0) {
+    opserr << "StaticDomainDecompositionAnalysis::analyze() - the integrator failed to return to its start\n";
+    return -1;
+  }
+
   // check for change in Domain since last step. As a change can
   // occur in a commit() in a domaindecomp with load balancing
   // this must now be inside the loop

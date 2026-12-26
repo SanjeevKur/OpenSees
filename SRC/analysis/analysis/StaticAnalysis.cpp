@@ -150,6 +150,12 @@ StaticAnalysis::analyze(int numSteps, bool flush)
 	bool restarted = this->domainRestarted();
 	int previousStamp = domainStamp;
 
+	if (restarted && theIntegrator->revertToStart() < 0) {
+	    opserr << "StaticAnalysis::analyze() - the integrator failed to return to its start";
+	    opserr << " at step " << i << " of " << numSteps << endln;
+	    return -1;
+	}
+
 	int stamp = the_Domain->hasDomainChanged();
 
 	

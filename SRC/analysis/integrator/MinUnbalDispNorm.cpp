@@ -106,6 +106,7 @@ MinUnbalDispNorm::MinUnbalDispNorm(double lambda1, int specNumIter,
 		     double min, double max, int signFirstStep)
 :StaticIntegrator(INTEGRATOR_TAGS_MinUnbalDispNorm),
  dLambda1LastStep(lambda1), 
+ startDLambda1(lambda1),
  specNumIncrStep(specNumIter), numIncrLastStep(specNumIter),
  deltaUhat(0), deltaUbar(0), deltaU(0), deltaUstep(0), dUhatdh(0), dLambdaj(0.0),
  phat(0), deltaLambdaStep(0.0), currentLambda(0.0), dLambdaStepDh(0.0),dUIJdh(0),Dlambdadh(0.0),dphatdh(0),Residual2(0),
@@ -533,10 +534,23 @@ MinUnbalDispNorm::domainChanged(void)
 }
 
 int
+MinUnbalDispNorm::revertToStart(void)
+{
+  // the first step is as long as it was given, and loads
+  dLambda1LastStep = startDLambda1;
+  numIncrLastStep = specNumIncrStep;
+  deltaLambdaStep = 0.0;
+  signLastDeltaLambdaStep = 1;
+  signLastDeterminant = 1;
+  return 0;
+}
+
+int
 MinUnbalDispNorm::sendSelf(int cTag,
 		    Channel &theChannel)
 {
-  Vector data(8);
+  Vector data(9);
+  data(8) = startDLambda1;
   data(0) = dLambda1LastStep;
   data(1) = specNumIncrStep;
   data(2) = numIncrLastStep;
@@ -561,7 +575,7 @@ int
 MinUnbalDispNorm::recvSelf(int cTag,
 		    Channel &theChannel, FEM_ObjectBroker &theBroker)
 {
-  Vector data(8);
+  Vector data(9);
   if (theChannel.recvVector(this->getDbTag(), cTag, data) < 0) {
       opserr << "MinUnbalDispNorm::sendSelf() - failed to send the data\n";
       return -1;
@@ -580,6 +594,7 @@ MinUnbalDispNorm::recvSelf(int cTag,
     signLastDeltaLambdaStep = -1;
   dLambda1min = data(6);
   dLambda1max = data(7);
+  startDLambda1 = data(8);
 
   return 0;
 }
