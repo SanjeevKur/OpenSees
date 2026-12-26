@@ -106,7 +106,7 @@ void *OPS_DriftRecorder() {
           return 0;
         }
       }
-    } else if (strcmp(opt, "-iNode") < 0) {
+    } else if (strcmp(opt, "-iNode") == 0) {
       while (OPS_GetNumRemainingInputArgs() > 0) {
         int num = 1;
         int nd;
@@ -116,7 +116,7 @@ void *OPS_DriftRecorder() {
         }
         iNodes[iNodes.Size()] = nd;
       }
-    } else if (strcmp(opt, "-jNode") < 0) {
+    } else if (strcmp(opt, "-jNode") == 0) {
       while (OPS_GetNumRemainingInputArgs() > 0) {
         int num = 1;
         int nd;
@@ -124,9 +124,9 @@ void *OPS_DriftRecorder() {
           OPS_ResetCurrentInputArg(-1);
           break;
         }
-        jNodes[iNodes.Size()] = nd;
+        jNodes[jNodes.Size()] = nd;
       }
-    } else if (strcmp(opt, "-dof")) {
+    } else if (strcmp(opt, "-dof") == 0) {
       if (OPS_GetNumRemainingInputArgs() > 0) {
         int num = 1;
         if (OPS_GetIntInput(&num, &dof) < 0) {
@@ -134,7 +134,7 @@ void *OPS_DriftRecorder() {
           return 0;
         }
       }
-    } else if (strcmp(opt, "-perpDirn")) {
+    } else if (strcmp(opt, "-perpDirn") == 0) {
       if (OPS_GetNumRemainingInputArgs() > 0) {
         int num = 1;
         if (OPS_GetIntInput(&num, &perpDirn) < 0) {
@@ -144,7 +144,7 @@ void *OPS_DriftRecorder() {
       }
     } else if (strcmp(opt, "-time") == 0) {
       echoTimeFlag = true;
-    } else if (strcmp(opt, "-dT")) {
+    } else if (strcmp(opt, "-dT") == 0) {
       if (OPS_GetNumRemainingInputArgs() > 0) {
         int num = 1;
         if (OPS_GetDoubleInput(&num, &dT) < 0) {
@@ -152,7 +152,7 @@ void *OPS_DriftRecorder() {
           return 0;
         }
       }
-    } else if (strcmp(opt, "-rTolDt")) {
+    } else if (strcmp(opt, "-rTolDt") == 0) {
       if (OPS_GetNumRemainingInputArgs() > 0) {
         int num = 1;
         if (OPS_GetDoubleInput(&num, &rTolDt) < 0) {
@@ -160,6 +160,11 @@ void *OPS_DriftRecorder() {
           return 0;
         }
       }
+    } else {
+      // the options were compared with '< 0' or without '== 0', so most
+      // words did something else; an unknown word is refused, not skipped
+      opserr << "WARNING recorder Drift - unknown option " << opt << "\n";
+      return 0;
     }
   }
 
@@ -185,7 +190,7 @@ void *OPS_DriftRecorder() {
                            precision, doScientific);
   } else if (eMode == XML_STREAM && filename != 0) {
     theOutputStream = new XmlFileStream(filename);
-  } else if (eMode == BINARY_STREAM) {
+  } else if (eMode == BINARY_STREAM && filename != 0) {
     theOutputStream = new BinaryFileStream(filename, OVERWRITE, binaryFloat32);
   } else {
     theOutputStream = new StandardStream();
