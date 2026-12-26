@@ -11,8 +11,9 @@ and Newmark are the controls.
 
 The oracle is the element itself: in an accepted step its end moment is the
 moment of its section at that end. After the refused step the model is back in
-the last accepted one, at the same time and displacement, and the step is
-refused again.
+the last accepted one, at the same time and displacement. Tried again, the step
+is refused again or in balance: after a refusal the element begins its iteration
+in another way, and with one iteration allowed that can decide.
 
 A model restored from a database whose element cannot take its state fails the
 restore in the same way.
@@ -39,6 +40,12 @@ def _cantilever(series, load):
    ops.test('NormDispIncr', 1e-8, 30)
 
 
+def _moment_in_balance():
+   end, section = ops.eleResponse(1, 'forces')[2], ops.eleResponse(1, 'section', 1, 'force')[1]
+   assert abs(abs(end) - abs(section)) <= 1e-9, 'time %g' % ops.getTime()
+   return abs(section)
+
+
 def _run(step, steps):
    """Steps until one is refused: the number accepted, the largest moment, and
    whether a step was refused."""
@@ -47,12 +54,12 @@ def _run(step, steps):
       if step() < 0:
          for _ in range(2):
             assert (ops.getTime(), ops.nodeDisp(2, 2)) == state
-            assert step() < 0
+            if step() == 0:
+               _moment_in_balance()
+               break
          return accepted, largest, True
       state = (ops.getTime(), ops.nodeDisp(2, 2))
-      end, section = ops.eleResponse(1, 'forces')[2], ops.eleResponse(1, 'section', 1, 'force')[1]
-      assert abs(abs(end) - abs(section)) <= 1e-9, 'step %d' % (accepted + 1)
-      largest = max(largest, abs(section))
+      largest = max(largest, _moment_in_balance())
    return steps, largest, False
 
 
