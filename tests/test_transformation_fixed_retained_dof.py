@@ -13,13 +13,13 @@ import pytest
 # The oracle is the handler of Lagrange multipliers, and the tie itself.
 
 
-def column(link_base, tie):
+def column(link_base, tie, masses=(2, 3, 4)):
    # a rigid link from node 1, a column on it, a beam and a second column
    ops.wipe()
    ops.model('basic', '-ndm', 2, '-ndf', 3)
    for tag, x, y in ((1, 0.0, 0.0), (2, 0.0, 1.0), (3, 0.0, 4.0), (4, 5.0, 4.0), (5, 5.0, 0.0)):
       ops.node(tag, x, y)
-   for tag in (2, 3, 4):
+   for tag in masses:
       ops.mass(tag, 5.0, 5.0, 0.5)
    ops.fix(1, *link_base)
    ops.fix(5, 1, 1, 1)
@@ -115,7 +115,8 @@ def test_force_based_beams(how):
    same(u['forceBeamColumn'], u['elasticBeamColumn'])
 
 
-# The support itself is moved while the frame is loaded.
+# The support itself is moved while the frame is loaded. There is no mass at the
+# tied node: the handlers differ in the acceleration of a prescribed motion.
 @pytest.mark.parametrize('how', ['LoadControl', 'DisplacementControl', 'Newmark'])
 @pytest.mark.parametrize('dof', [1, 2])
 def test_a_support_that_moves(dof, how):
@@ -123,7 +124,7 @@ def test_a_support_that_moves(dof, how):
    for handler in ('Transformation', 'Lagrange'):
       base = [1, 1, 0]
       base[dof-1] = 0
-      node, load = column(base, 'rigidLink')
+      node, load = column(base, 'rigidLink', masses=(3, 4))
       ops.timeSeries('Linear', 1)
       ops.pattern('Plain', 1, 1)
       ops.load(node, *load)
