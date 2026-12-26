@@ -459,8 +459,10 @@ int AlphaOSGeneralized::commit(void)
     theModel->setCurrentDomainTime(time);
     
     // update the displacements in the elements
-    if (updElemDisp == true)
-        theModel->updateDomain();
+    if (updElemDisp == true && theModel->updateDomain() < 0)  {
+        opserr << "WARNING AlphaOSGeneralized::commit() - failed to update the domain\n";
+        return -1;
+    }
     
     return theModel->commitDomain();
 }

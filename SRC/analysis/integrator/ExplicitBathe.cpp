@@ -584,8 +584,10 @@ int ExplicitBathe::update(const Vector &U) {
     }
 
     // Solve for acceleration at t + dt
-    this->formUnbalance();
-    theLinSOE->solve();
+    if (this->formUnbalance() < 0 || theLinSOE->solve() < 0) {
+        opserr << "ExplicitBathe::update() - failed to solve for the acceleration at t + dt\n";
+        return -4;
+    }
     *A_tdt = theLinSOE->getX();
     this->applyLocalDamping(*A_tdt, *V_fake);    // V_fake: predicted velocity of sub-step 2
 

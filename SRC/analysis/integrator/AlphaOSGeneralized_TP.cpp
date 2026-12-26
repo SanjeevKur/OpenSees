@@ -454,9 +454,12 @@ int AlphaOSGeneralized_TP::domainChanged()
     // from current step instead of previous step
     alphaM = (1.0 - alphaI);
     alphaD = alphaR = alphaKU = alphaP = (1.0 - alphaF);
-    this->TransientIntegrator::formUnbalance();
+    if (this->TransientIntegrator::formUnbalance() < 0)  {
+        opserr << "WARNING AlphaOSGeneralized_TP::domainChanged() - failed to form the unbalance\n";
+        return -1;
+    }
     (*Put) = theLinSOE->getB();
-    
+
     return 0;
 }
 
@@ -524,20 +527,28 @@ int AlphaOSGeneralized_TP::commit(void)
         return -1;
     }
     
-    // set response at t of next step to be that at t+deltaT
+    // the state of the last step is kept until nothing can fail any more, so
+    // that a step whose commit fails can be made again
+    
+    // get unbalance Put for next step
+    alphaM = (1.0 - alphaI);
+    alphaD = alphaR = alphaKU = alphaP = (1.0 - alphaF);
+    if (this->TransientIntegrator::formUnbalance() < 0)  {
+        opserr << "WARNING AlphaOSGeneralized_TP::commit() - failed to form the unbalance\n";
+        return -1;
+    }
+    
+    // update the displacements in the elements
+    if (updElemDisp == true && theModel->updateDomain() < 0)  {
+        opserr << "WARNING AlphaOSGeneralized_TP::commit() - failed to update the domain\n";
+        return -1;
+    }
+
+    // store the unbalance, and set response at t of next step to be that at t+deltaT
+    (*Put) = theLinSOE->getB();
     (*Ut) = *U;
     (*Utdot) = *Udot;
     (*Utdotdot) = *Udotdot;
-    
-    // get unbalance Put and store it for next step
-    alphaM = (1.0 - alphaI);
-    alphaD = alphaR = alphaKU = alphaP = (1.0 - alphaF);
-    this->TransientIntegrator::formUnbalance();
-    (*Put) = theLinSOE->getB();
-    
-    // update the displacements in the elements
-    if (updElemDisp == true)
-        theModel->updateDomain();
     
     return theModel->commitDomain();
 }
@@ -623,15 +634,16 @@ int AlphaOSGeneralized_TP::formElementResidual(void)
             opserr << " failed in addB for ID " << elePtr->getID();
             return -1;
         }
+        // only for the unbalance kept for the next step: U is the solution then
         if (alphaKU > 0.0)  {
             if (statusFlag == CURRENT_TANGENT)  {
-                if (theSOE->addB(elePtr->getK_Force(*Ut-*Upt), elePtr->getID(), -alphaKU) < 0)  {
+                if (theSOE->addB(elePtr->getK_Force(*U-*Upt), elePtr->getID(), -alphaKU) < 0)  {
                     opserr << "WARNING AlphaOSGeneralized_TP::formElementResidual() -";
                     opserr << " failed in addB for ID " << elePtr->getID();
                     return -2;
                 }
             } else if (statusFlag == INITIAL_TANGENT)  {
-                if (theSOE->addB(elePtr->getKi_Force(*Ut-*Upt), elePtr->getID(), -alphaKU) < 0)  {
+                if (theSOE->addB(elePtr->getKi_Force(*U-*Upt), elePtr->getID(), -alphaKU) < 0)  {
                     opserr << "WARNING AlphaOSGeneralized_TP::formElementResidual() -";
                     opserr << " failed in addB for ID " << elePtr->getID();
                     return -2;

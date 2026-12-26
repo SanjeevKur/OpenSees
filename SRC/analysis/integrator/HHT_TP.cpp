@@ -418,12 +418,15 @@ int HHT_TP::domainChanged()
     alphaM = 0.0;
     alphaD = alphaR = alphaP = (1.0 - alpha);
     if (alpha < 1.0)  {
-        this->TransientIntegrator::formUnbalance();
+        if (this->TransientIntegrator::formUnbalance() < 0)  {
+            opserr << "WARNING HHT_TP::domainChanged() - failed to form the unbalance\n";
+            return -1;
+        }
         (*Put) = theLinSOE->getB();
     } else {
         Put->Zero();
     }
-    
+
     return 0;
 }
 
@@ -478,20 +481,23 @@ int HHT_TP::commit(void)
         return -1;
     }
     
-    // set response at t of next step to be that at t+deltaT
-    (*Ut) = *U;
-    (*Utdot) = *Udot;
-    (*Utdotdot) = *Udotdot;
-    
     // get unbalance Put and store it for next step
     alphaM = 0.0;
     alphaD = alphaR = alphaP = (1.0 - alpha);
     if (alpha < 1.0)  {
-        this->TransientIntegrator::formUnbalance();
+        if (this->TransientIntegrator::formUnbalance() < 0)  {
+            opserr << "WARNING HHT_TP::commit() - failed to form the unbalance\n";
+            return -1;
+        }
         (*Put) = theLinSOE->getB();
     } else {
         Put->Zero();
     }
+
+    // set response at t of next step to be that at t+deltaT
+    (*Ut) = *U;
+    (*Utdot) = *Udot;
+    (*Utdotdot) = *Udotdot;
     
     return theModel->commitDomain();
 }

@@ -420,9 +420,12 @@ int HHTGeneralized_TP::domainChanged()
     // from current step instead of previous step
     alphaM = (1.0 - alphaI);
     alphaD = alphaR = alphaP = (1.0 - alphaF);
-    this->TransientIntegrator::formUnbalance();
+    if (this->TransientIntegrator::formUnbalance() < 0)  {
+        opserr << "WARNING HHTGeneralized_TP::domainChanged() - failed to form the unbalance\n";
+        return -1;
+    }
     (*Put) = theLinSOE->getB();
-    
+
     return 0;
 }
 
@@ -477,16 +480,19 @@ int HHTGeneralized_TP::commit(void)
         return -1;
     }
     
+    // get unbalance Put and store it for next step
+    alphaM = (1.0 - alphaI);
+    alphaD = alphaR = alphaP = (1.0 - alphaF);
+    if (this->TransientIntegrator::formUnbalance() < 0)  {
+        opserr << "WARNING HHTGeneralized_TP::commit() - failed to form the unbalance\n";
+        return -1;
+    }
+    (*Put) = theLinSOE->getB();
+
     // set response at t of next step to be that at t+deltaT
     (*Ut) = *U;
     (*Utdot) = *Udot;
     (*Utdotdot) = *Udotdot;
-    
-    // get unbalance Put and store it for next step
-    alphaM = (1.0 - alphaI);
-    alphaD = alphaR = alphaP = (1.0 - alphaF);
-    this->TransientIntegrator::formUnbalance();
-    (*Put) = theLinSOE->getB();
     
     return theModel->commitDomain();
 }
