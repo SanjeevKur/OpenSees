@@ -116,6 +116,10 @@ class SelfCenteringMaterial : public UniaxialMaterial
     double Tstrain;		// Trial strain
     double Tstress;		// Trial stress
     double Ttangent;	// Trial tangent
+
+    // Sets every trial variable to its committed value: each trial
+    // starts from the last committed state, whatever trials came before
+    void setTrialToCommitted(void);
     
     // Committed State Variables
     double Cstrain;		// Committed Strain
