@@ -32,9 +32,11 @@
 //
 //     M a = r - K_sm inv(K_mm) r_m,
 //
-// and a second one, with the inertia forces M a as its load, gives them the
-// accelerations with which they follow the others. The matrix has the pattern of
-// a step's tangent and the constraints of any handler. The constraints hold for
+// and a second one, with the inertia forces M a as its only load, gives them the
+// accelerations with which they follow the others. The loads and the forces of
+// the elements stay out of it: e K a is so small that it would drown in their
+// rounding. The matrix has the pattern of a step's tangent and the constraints of
+// any handler. The constraints hold for
 // the accelerations: they are scaled to the matrix, and the forces of penalty
 // constraints, however large, are found by repeating the solution.
 //
@@ -56,6 +58,7 @@ class StartAcceleration : public TransientIntegrator
     int formEleTangent(FE_Element *theEle);
     int formNodTangent(DOF_Group *theDof);
     int formEleResidual(FE_Element *theEle);
+    int formNodUnbalance(DOF_Group *theDof);
     const Vector &getVel(void);
 
     int update(const Vector &deltaU);
@@ -77,8 +80,11 @@ class StartAcceleration : public TransientIntegrator
     Vector diagonal;          // of the matrix, without the constraints
     Vector accel;             // the unknowns
     Vector velocity;
+    Vector massAccel;         // the first solution, whose M a loads the second
+    Vector remaining;         // what accel still lacks of it
     double massFactor;        // the matrix is massFactor M + K
-    double tangMass, tangStiffness, residualStiffness;
+    double tangMass, tangStiffness;
+    bool following;           // the second solution
     bool hasPenalty;
     int numUnknownSPs;
 };
