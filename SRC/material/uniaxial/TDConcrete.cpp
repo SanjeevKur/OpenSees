@@ -165,6 +165,7 @@ TDConcrete::TDConcrete(int tag, double _fc, double _ft, double _Ec, double _beta
 	t_load = -1.0; //Added by AMK
 	crack_flag = 0;
     iter = 0;
+    tCommitted = 0.0;
 	
 	
 	
@@ -177,6 +178,8 @@ TDConcrete::TDConcrete(int tag, double _fc, double _ft, double _Ec, double _beta
 TDConcrete::TDConcrete(void):
   UniaxialMaterial(0, MAT_TAG_TDConcrete)
 {
+  iter = 0;
+  tCommitted = 0.0;
  
 }
 
@@ -294,7 +297,7 @@ TDConcrete::setTrialStrain(double trialStrain, double strainRate)
 
     	// Calculate creep and mechanical strain, assuming stress remains constant in a time step:
     	if (ops_Creep == 1) {
-        	if (fabs(t-TIME_i[count]) <= 0.0001) { //If t = t(i-1), use creep/shrinkage from last calculated time step
+        	if (t == tCommitted) { //If t = t(i-1), use creep/shrinkage from last calculated time step (the time has not moved)
             	eps_cr = epsP_cr;
             	eps_sh = epsP_sh;
             	eps_m = eps_total - eps_cr - eps_sh;
@@ -333,7 +336,11 @@ TDConcrete::setTrialStrain(double trialStrain, double strainRate)
 		//opserr<<"\n   eps_m = "<<eps_m;
 		//opserr<<"\n   sig = "<<sig;
 	}
-    iter ++;
+    // an evaluation at the committed time (the update after a revert or a
+    // restore) is not an iteration of a new step: the creep and shrinkage of
+    // the next step are computed at its first evaluation
+    if (t != tCommitted)
+      iter ++;
 	return 0;
 }
 
@@ -460,6 +467,7 @@ TDConcrete::commitState(void)
   
   
   TIME_i[count+1] = getCurrentTime();
+  tCommitted = getCurrentTime();
     
   eP = e;
   sigP = sig;
@@ -512,6 +520,9 @@ TDConcrete::commitState(void)
 int 
 TDConcrete::revertToLastCommit(void)
 {
+  // the trial state as after the last commit: the next evaluation is the
+  // first of its step
+  iter = 0;
   	eps_total = epsP_total; //Added by AMK;
     eps_sh = epsP_sh;
 	eps_cr = epsP_cr;
@@ -529,6 +540,8 @@ TDConcrete::revertToLastCommit(void)
 int 
 TDConcrete::revertToStart(void)
 {
+  iter = 0;
+  tCommitted = 0.0;
   ecminP = 0.0;
   deptP = 0.0;
 
