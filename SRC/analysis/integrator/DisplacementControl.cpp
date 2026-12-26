@@ -725,45 +725,8 @@ DisplacementControl::formTangDispSensitivity(Vector *dUhatdh,int gradNumber)
    ////////////////////////////////////////////////////////
  // Loop through the loadPatterns and add the dPext/dh contributions
 
-   static Vector oneDimVectorWithOne(1);
-   oneDimVectorWithOne(0) = 1.0;
-   static ID oneDimID(1);
-   Node *aNode;
-   DOF_Group *aDofGroup;
-
-   int nodeNumber, dofNumber, relevantID, i, sizeRandomLoads, numRandomLoads;
-   
-   LoadPattern *loadPatternPtr;
-   AnalysisModel *theModel = this->getAnalysisModel();
-   Domain *theDomain = theModel->getDomainPtr();
-   LoadPatternIter &thePatterns = theDomain->getLoadPatterns();
-  
-while((loadPatternPtr = thePatterns()) != 0) {
-     const Vector &randomLoads = loadPatternPtr->getExternalForceSensitivity(gradNumber);
-      sizeRandomLoads = randomLoads.Size();
-      if (sizeRandomLoads == 1) {
-	 // No random loads in this load pattern
-
-      }
-      else {
-	// opserr<<"there is sensitivity load parameter"<<endln;//Abbas.............
-	 // Random loads: add contributions to the 'B' vector
-	 numRandomLoads = (int)(sizeRandomLoads/2);
-	 for (i=0; i<numRandomLoads*2; i=i+2) {
-	    nodeNumber = (int)randomLoads(i);
-	    dofNumber = (int)randomLoads(i+1);
-	    aNode = theDomain->getNode(nodeNumber);
-	    aDofGroup = aNode->getDOF_GroupPtr();
-	    const ID &anID = aDofGroup->getID();
-	    relevantID = anID(dofNumber-1);
-	    oneDimID(0) = relevantID;
-	    theLinSOE->addB(oneDimVectorWithOne, oneDimID);
-	    (*dphatdh)=theLinSOE->getB();
-
-
-	 }
-      }
-   }
+   if (addLoadSensitivity(*this->getAnalysisModel()->getDomainPtr(), *theLinSOE, gradNumber, false) > 0)
+     (*dphatdh)=theLinSOE->getB();
 
  if(theLinSOE->solve()<0) {
    opserr<<"SOE failed to obtained dUhatdh ";
@@ -973,50 +936,6 @@ DisplacementControl::formSensitivityRHS(int passedGradNumber)
   
 
 
-  // Loop through the loadPatterns and add the dPext/dh contributions
-  static Vector oneDimVectorWithOne(1);
-  oneDimVectorWithOne(0) = 1.0;
-  static ID oneDimID(1);
-  
-  Node *aNode;
-  DOF_Group *aDofGroup;
-  int nodeNumber, dofNumber, relevantID, i, sizeRandomLoads, numRandomLoads;
-  LoadPattern *loadPatternPtr;
-  Domain *theDomain = theAnalysisModel->getDomainPtr();
-  LoadPatternIter &thePatterns = theDomain->getLoadPatterns();
-  while((loadPatternPtr = thePatterns()) != 0) {
-    const Vector &randomLoads = loadPatternPtr->getExternalForceSensitivity(gradNumber);
-    sizeRandomLoads = randomLoads.Size();
-    if (sizeRandomLoads == 1) {
-      // No random loads in this load pattern
-      //	 opserr<<"No sensitivity Load Parameter is involved"<<endln;
-    }
-    else {
-      //	 opserr<<"there is sensitivity load parameter"<<endln;//Abbas.............
-      // Random loads: add contributions to the 'B' vector
-      numRandomLoads = (int)(sizeRandomLoads/2);
-      for (i=0; i<numRandomLoads*2; i=i+2) {
-	nodeNumber = (int)randomLoads(i);
-	dofNumber = (int)randomLoads(i+1);
-	aNode = theDomain->getNode(nodeNumber);
-	aDofGroup = aNode->getDOF_GroupPtr();
-	const ID &anID = aDofGroup->getID();
-	relevantID = anID(dofNumber-1);
-	oneDimID(0) = relevantID;
-	theSOE->addB(oneDimVectorWithOne, oneDimID);
-	
-	
-      }
-    }
-    //  (*Residual) =theSOE->getB();
-  }
-  
-  
-  theSOE->setB(*Residual);
-  
-  //  (*Residual2)=theSOE->getB();
-  
-  
   //reset sensitivity flag
   sensitivityFlag=0;
   //  opserr<<"RHS :Ends"<<endln;
