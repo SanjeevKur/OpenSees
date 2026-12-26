@@ -78,7 +78,7 @@ void *    OPS_CollocationHSIncrReduct(void)
 CollocationHSIncrReduct::CollocationHSIncrReduct()
     : TransientIntegrator(INTEGRATOR_TAGS_CollocationHSIncrReduct),
     theta(1.0), beta(0.25), gamma(0.5), reduct(0.0),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), numUpdates(0), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     scaledDeltaU(0)
 {
@@ -90,7 +90,7 @@ CollocationHSIncrReduct::CollocationHSIncrReduct(
     double _theta, double _reduct)
     : TransientIntegrator(INTEGRATOR_TAGS_CollocationHSIncrReduct),
     theta(_theta), beta(0.0), gamma(0.5), reduct(_reduct),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), numUpdates(0), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     scaledDeltaU(0)
 {
@@ -111,7 +111,7 @@ CollocationHSIncrReduct::CollocationHSIncrReduct(
     double _theta, double _beta, double _gamma, double _reduct)
     : TransientIntegrator(INTEGRATOR_TAGS_CollocationHSIncrReduct),
     theta(_theta), beta(_beta), gamma(_gamma), reduct(_reduct),
-    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0),
+    deltaT(0.0), c1(0.0), c2(0.0), c3(0.0), numUpdates(0), stepOpen(false),
     Ut(0), Utdot(0), Utdotdot(0), U(0), Udot(0), Udotdot(0),
     scaledDeltaU(0)
 {
@@ -178,6 +178,9 @@ int CollocationHSIncrReduct::newStep(double _deltaT)
         return -3;
     }
     
+    numUpdates = 0;
+    stepOpen = true;
+
     // (the response at t was taken at the start)
     
     // determine new velocities and accelerations at t+theta*deltaT
@@ -372,6 +375,8 @@ int CollocationHSIncrReduct::update(const Vector &deltaU)
         return -3;
     }
     
+    numUpdates++;
+
     // get scaled increment
     (*scaledDeltaU) = reduct*deltaU;
     
@@ -407,6 +412,21 @@ int CollocationHSIncrReduct::commit(void)
         return -1;
     }
     
+    // the domain is not updated at commit, so the elements keep the state
+    // of the last update; the residual of the next step is formed from it,
+    // and only a second iteration in that step corrects it: with a single
+    // update in a step (Linear, or a test met at the first iteration) the
+    // response is wrong, so such a step is refused (checked at the end of
+    // a step, not at the analysis' initialize)
+    bool endOfStep = stepOpen;
+    stepOpen = false;
+    if (endOfStep == true && numUpdates < 2)  {
+        opserr << "WARNING CollocationHSIncrReduct::commit() - " << numUpdates
+            << " update(s) in this step; this integrator needs at least two "
+            << "iterations in every step (e.g. Newton with test FixedNumIter 2 or more)\n";
+        return -2;
+    }
+
     // determine response quantities at t+deltaT
     Udotdot->addVector(1.0/theta, *Utdotdot, (theta-1.0)/theta);
     

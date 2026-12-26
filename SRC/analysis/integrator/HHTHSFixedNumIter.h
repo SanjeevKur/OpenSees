@@ -67,6 +67,7 @@ public:
     int newStep(double deltaT);
     int revertToLastStep(void);
     int update(const Vector &deltaU);
+    int formUnbalance(void);
     int commit(void);
 
     const Vector &getVel(void);
@@ -89,6 +90,9 @@ private:
     
     double c1, c2, c3;                          // some constants we need to keep
     double x;                                   // interpolation location 0<=x<=1
+    int numUpdates;                             // updates in this step
+    bool unbalanceFormed;                       // unbalance formed since the last update
+    bool stepOpen;                              // a step started and not yet committed
     Vector *Ut, *Utdot, *Utdotdot;              // response quantities at time t
     Vector *U, *Udot, *Udotdot;                 // response quantities at time t + deltaT
     Vector *Ualpha, *Ualphadot, *Ualphadotdot;  // response quantities at time t+alpha*deltaT
