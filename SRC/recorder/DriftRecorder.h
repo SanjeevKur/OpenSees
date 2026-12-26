@@ -63,6 +63,7 @@ class DriftRecorder: public Recorder
   int flush(void);    
 
   int setDomain(Domain &theDomain);
+  int removedNode(int nodeTag);
   int sendSelf(int commitTag, Channel &theChannel);  
   int recvSelf(int commitTag, Channel &theChannel, 
 	       FEM_ObjectBroker &theBroker);

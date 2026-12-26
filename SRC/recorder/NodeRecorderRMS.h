@@ -54,6 +54,7 @@ class NodeRecorderRMS: public Recorder
     int flush(void);    
 
     int setDomain(Domain &theDomain);
+    int removedNode(int nodeTag);
     int sendSelf(int commitTag, Channel &theChannel);  
     int recvSelf(int commitTag, Channel &theChannel, 
 		 FEM_ObjectBroker &theBroker);
@@ -72,6 +73,7 @@ class NodeRecorderRMS: public Recorder
     Vector *currentData;
     Vector *runningTotal;
     int count;
+    ID *removedAtCount;   // per node: the count when it was removed (-1: not removed)
 
     Domain *theDomain;
     OPS_Stream *theHandler;

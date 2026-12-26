@@ -54,6 +54,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits>
 
 void*
 OPS_NodeRecorder()
@@ -596,6 +597,13 @@ NodeRecorder::record(int commitTag, double timeStamp)
 	  cnt = i + timeOffset;
 
 	Node *theNode = theNodes[i];
+	if (theNode == 0) {
+	  // removed from the domain during the analysis: no data, NaN
+	  int width = (dataFlag == 10000 || dataFlag == 10002) ? 1 : numDOF;
+	  for (int j = 0; j < width; j++)
+	    response(cnt + j) = std::numeric_limits<double>::quiet_NaN();
+	  continue;
+	}
 	if (dataFlag == 0) {
 
 	  // AddingSensitivity:BEGIN ///////////////////////////////////
@@ -835,15 +843,27 @@ NodeRecorder::record(int commitTag, double timeStamp)
 
     } else { // output all eigenvalues
 
-      Node *theNode = theNodes[0];
-      const Matrix &theEigenvectors = theNode->getEigenvectors();
-      int numValidModes = theEigenvectors.noCols();
+      // the number of modes from the first node still in the domain
+      Node *theNode = 0;
+      for (int i = 0; i < numValidNodes && theNode == 0; i++)
+	theNode = theNodes[i];
+      int numValidModes = 0;
+      if (theNode != 0) {
+	const Matrix &theEigenvectors = theNode->getEigenvectors();
+	numValidModes = theEigenvectors.noCols();
+      }
 
       for (int mode=0; mode<numValidModes; mode++) {
 
 	for (int i=0; i<numValidNodes; i++) {
 	  int cnt = i*numDOF + timeOffset;
 	  theNode = theNodes[i];
+	  if (theNode == 0) {
+	    // removed from the domain during the analysis: no data, NaN
+	    for (int j = 0; j < numDOF; j++)
+	      response(cnt + j) = std::numeric_limits<double>::quiet_NaN();
+	    continue;
+	  }
 	  int column = mode;
 
 	  const Matrix &theEigenvectors = theNode->getEigenvectors();
@@ -1107,6 +1127,17 @@ NodeRecorder::recvSelf(int commitTag, Channel &theChannel,
 int
 NodeRecorder::domainChanged(void)
 {
+  return 0;
+}
+
+int
+NodeRecorder::removedNode(int nodeTag)
+{
+  // the node is still alive during this call; record() writes NaN for it
+  // from now on, so the columns of the other nodes stay where they are
+  for (int i = 0; i < numValidNodes; i++)
+    if (theNodes[i] != 0 && theNodes[i]->getTag() == nodeTag)
+      theNodes[i] = 0;
   return 0;
 }
 

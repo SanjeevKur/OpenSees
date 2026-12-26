@@ -69,6 +69,7 @@ class NormElementRecorder: public Recorder
     int flush(void);    
 
     int setDomain(Domain &theDomain);
+    int removedElement(int eleTag);
     int sendSelf(int commitTag, Channel &theChannel);  
     int recvSelf(int commitTag, Channel &theChannel, 
 		 FEM_ObjectBroker &theBroker);
@@ -86,6 +87,8 @@ class NormElementRecorder: public Recorder
     ID *dof;
 
     Response **theResponses;
+    ID *responseTags;   // element tag of each response slot
+    ID *removedWidth;   // 1 for a slot whose element was removed (written as NaN)
 
     Domain *theDomain;
     OPS_Stream *theOutputHandler;

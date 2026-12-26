@@ -59,8 +59,20 @@ Recorder::flush(void)
   return 0;
 }
 
-int 
+int
 Recorder::domainChanged(void)
+{
+  return 0;
+}
+
+int
+Recorder::removedNode(int nodeTag)
+{
+  return 0;
+}
+
+int
+Recorder::removedElement(int eleTag)
 {
   return 0;
 }
