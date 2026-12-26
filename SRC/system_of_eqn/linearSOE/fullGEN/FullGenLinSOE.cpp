@@ -197,9 +197,10 @@ FullGenLinSOE::setSize(Graph &theGraph)
 	if (matA != 0)
 	    delete matA;
 	
-	vectX = new Vector(X,Bsize);
-	vectB = new Vector(B,Bsize);	
-	matA = new Matrix(A,Bsize, Bsize);	
+	// of the size of the system: the space of a larger one is kept
+	vectX = new Vector(X,size);
+	vectB = new Vector(B,size);
+	matA = new Matrix(A,size,size);
     }
 
     // invoke setSize() on the Solver    
