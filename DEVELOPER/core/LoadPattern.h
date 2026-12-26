@@ -122,6 +122,10 @@ class LoadPattern : public DomainComponent
   private:
     double loadFactor;     // current load factor
     double scaleFactor;    // factor to scale load factor from time series
+    double lastPseudoTime;     // pseudo time of the last factor taken from the series
+    double constantPseudoTime; // pseudo time at which the pattern was made constant
+    double lastTimeTolerance;     // the domain's bound on the rounding of lastPseudoTime
+    double constantTimeTolerance; // and of constantPseudoTime (not saved: 0 after a restore)
 
     TimeSeries *theSeries; // pointer to associated TimeSeries
 

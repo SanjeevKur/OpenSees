@@ -46,6 +46,8 @@ class Vector;
 class Matrix;
 class Channel;
 class Renderer;
+namespace OpenSees {struct Versor;}
+using OpenSees::Versor;
 
 class DOF_Group;
 class NodalThermalAction; //L.Jiang [ SIF ]
@@ -72,6 +74,7 @@ class Node : public DomainComponent
     // public methods for obtaining the nodal coordinates
     virtual const Vector &getCrds(void) const;
     virtual int getDisplayCrds(Vector &results, double fact, int displayMode=0);
+    virtual int getDisplayRots(Vector& results, double fact, int displayMode = 0);
     virtual int setDisplayCrds(const Vector &theCrds);
 
     // public methods for obtaining committed and trial 
@@ -85,6 +88,7 @@ class Node : public DomainComponent
     virtual const Vector &getTrialDisp(void);    
     virtual const Vector &getTrialVel(void);    
     virtual const Vector &getTrialAccel(void);    
+    virtual       Versor  getTrialRotation(void);
 
     // public methods for updating the trial response quantities
     virtual int setTrialDisp(double value, int dof);    
@@ -128,7 +132,7 @@ class Node : public DomainComponent
     virtual int recvSelf(int commitTag, Channel &theChannel, 
 			 FEM_ObjectBroker &theBroker);
     virtual void Print(OPS_Stream &s, int flag = 0);
-    virtual int displaySelf(Renderer &theRenderer, int displayMode, float fact);
+    virtual int displaySelf(Renderer &theRenderer, int theEleMode, int theNodeMode, float fact);
 
     // AddingSensitivity:BEGIN /////////////////////////////////////////
     int addInertiaLoadSensitivityToUnbalance(const Vector &accel, 
@@ -165,22 +169,31 @@ class Node : public DomainComponent
     virtual void setCrds(double Crd1, double Crd2, double Crd3);
     virtual void setCrds(const Vector &);
 
-  protected:
+    void setTemp(double t) { temperature = t; }
+    double getTemp() const { return temperature; }
 
-  private:
-    // priavte methods used to create the Vector objects 
-    // for the committed and trial response quantaties.
+   protected:
+   private:
+    // tells the domain that data entering the system matrices changed
+    void matrixDataChanged(void);
+
+    // priavte methods used to create the Vector objects
+    // for the committed and trial response quantities.
     int createDisp(void);
     int createVel(void);
     int createAccel(void); 
+
+    // private method to set up global matrices
+    int setGlobalMatrices();
 
     // private data associated with each node object
     int numberDOF;                    // number of dof at Node
     DOF_Group *theDOF_GroupPtr;       // pointer to associated DOF_Group
     Vector *Crd;                      // original nodal coords
-    Vector *commitDisp, *commitVel, *commitAccel; // commited quantities
+    Vector *commitDisp, *commitVel, *commitAccel; // committed quantities
     Vector *trialDisp, *trialVel, *trialAccel;     // trial quantities
     Vector *unbalLoad;                // unbalanced load
+    Versor *rotation;
     Vector *incrDisp;
     Vector *incrDeltaDisp;
     
@@ -212,6 +225,7 @@ class Node : public DomainComponent
 
     Vector *reaction;
     Vector *displayLocation;
+    double temperature; // Minjie
 };
 
 #endif

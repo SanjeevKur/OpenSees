@@ -46,6 +46,7 @@ class AnalysisModel;
 class FE_Element;
 class DOF_Group;
 class Vector;
+class Matrix;
 
 class TransientIntegrator : public IncrementalIntegrator
 {
@@ -62,9 +63,16 @@ class TransientIntegrator : public IncrementalIntegrator
     virtual int formEleResidual(FE_Element *theEle);
     virtual int formNodUnbalance(DOF_Group *theDof);    
 
+    virtual const Vector& getVel(void) = 0; // For modal damping
+    
     virtual int initialize(void) {return 0;};
 
   protected:
+    // the unbalance at the end of a step that a _TP kind keeps for the next one
+    int formUnbalanceToKeep(double modalFactor);
+
+    // make A the matrix of the system, all of it, or fail; B and X are used
+    int setWholeTangent(const Matrix &A);
     
   private:
 };

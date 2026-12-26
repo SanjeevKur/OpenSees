@@ -46,6 +46,7 @@ class Info;
 class Response;
 class ElementalLoad;
 class Node;
+class Damping;
 
 class Element : public DomainComponent
 {
@@ -92,6 +93,10 @@ class Element : public DomainComponent
 
     virtual int addInertiaLoadToUnbalance(const Vector &accel);
     virtual int setRayleighDampingFactors(double alphaM, double betaK, double betaK0, double betaKc);
+    Vector getRayleighDampingFactors() const;
+
+
+    virtual int setDamping(Domain *theDomain, Damping *theDamping);
 
     // methods for obtaining resisting force (force includes elemental loads)
     virtual const Vector &getResistingForce(void) =0;
@@ -122,8 +127,19 @@ class Element : public DomainComponent
     virtual int storePreviousK(int numK);
     virtual const Matrix *getPreviousK(int num);
 
-  protected:
-    const Vector &getRayleighDampingForces(void);
+    virtual void onActivate();
+    virtual void onDeactivate();
+
+    void activate();
+    void deactivate();
+
+    bool isActive();
+
+
+
+protected:
+	const Vector& getRayleighDampingForces(void);
+
     double alphaM, betaK, betaK0, betaKc;
     Matrix *Kc; // pointer to hold last committed matrix if needed for rayleigh damping
 
@@ -136,6 +152,8 @@ class Element : public DomainComponent
     static Vector ** theVectors1; 
     static Vector ** theVectors2; 
     static int numMatrices;
+
+    bool is_this_element_active;
 
   private:
 };

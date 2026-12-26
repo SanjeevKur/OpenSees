@@ -22,12 +22,19 @@ It fails in compilation, as cannot find file elementAPI.h
 17. In window that pops up, select folder
 18. add to line ..\..\core (this directory contains the elementAPI.h file). (keep adding ..\ till it works!)
 19. select ok.
+19a. The project must define _USRDLL (Preprocessor Definitions), use C++17 or later (Language, C++ Language
+     Standard), and compile the .c examples as C++ too (Advanced, Compile As).
 20 right click on project (ElasticPPcpp), select build
 
 It fails in Linking, a lot of unresolved external symbols.
 21. Right click on source files, select add Existing Item.
 22. browse to the core directory (should be 1 directory up)
-23. select all the .cpp files here
+23. select all the .cpp files here (for a material or element in C, win32Functions.cpp alone)
+23a. With all the .cpp files, the project must also define _OPS_DLL_HAS_DOMAIN, and Matrix.cpp needs a LAPACK
+     and a BLAS library: add yours under Linker, Input, Additional Dependencies.
+
+The files in core are copies from SRC, made by makeCore.tcl from the list in coreList. A DLL must be built with
+those of the version of OpenSees it is used with: run 'tclsh makeCore.tcl' in DEVELOPER to make them anew.
 
 24. right click on Project (ElasticPPCPP), select build.
 

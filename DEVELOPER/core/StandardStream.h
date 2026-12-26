@@ -33,7 +33,7 @@ using std::ofstream;
 class StandardStream : public OPS_Stream
 {
  public:
-  StandardStream(int indentSize=2);
+  StandardStream(int indentSize=2, bool echo=true);
   ~StandardStream();
 
   int setFile(const char *fileName, openMode mode = OVERWRITE, bool echoApplication = true);
@@ -41,6 +41,7 @@ class StandardStream : public OPS_Stream
   int setFloatField(floatField);
   int precision(int precision) {return 0;};
   int width(int width) {return 0;};
+  int flush();
 
   // xml stuff
   int tag(const char *);

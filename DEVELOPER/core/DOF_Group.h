@@ -97,13 +97,16 @@ class DOF_Group: public TaggedObject
     virtual void incrNodeVel(const Vector &udot);
     virtual void incrNodeAccel(const Vector &udotdot);
 
+    virtual const Vector & getTrialDisp();
+    virtual const Vector & getTrialVel();
+    virtual const Vector & getTrialAccel();
+
     // methods to set the eigen vectors
     virtual void setEigenvector(int mode, const Vector &eigenvalue);
     virtual const Matrix &getEigenvectors(void);
 
     virtual double getDampingBetaFactor(int mode, double ratio, double wn);
     virtual const Vector &getDampingBetaForce(int mode, double beta);
-
 	
     // method added for TransformationDOF_Groups
     virtual Matrix *getT(void);
@@ -129,7 +132,11 @@ class DOF_Group: public TaggedObject
     virtual void resetNodePtr(void);
   
    protected:
-    void  addLocalM_Force(const Vector &Udotdot, double fact = 1.0);     
+    // as the methods without Local, from the response at the node's own dofs
+    void  addLocalM_Force(const Vector &Udotdot, double fact = 1.0);
+    void  addLocalD_Force(const Vector &Udot, double fact = 1.0);
+    void  addLocalM_ForceSensitivity(const Vector &Udotdot, double fact = 1.0);
+    void  addLocalD_ForceSensitivity(const Vector &Udot, double fact = 1.0);
 
     // protected variables - a copy for each object of the class            
     Vector *unbalance;

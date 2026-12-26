@@ -53,7 +53,7 @@ class EigenSOE;
 class ConvergenceTest;
 class FE_Element;
 
-#include <SubdomainNodIter.h>
+#include "SubdomainNodIter.h"
 
 class Subdomain: public Element, public Domain
 {
@@ -66,6 +66,7 @@ class Subdomain: public Element, public Domain
 	      TaggedObjectStorage &theElementsStorage,
 	      TaggedObjectStorage &theLoadPatternsStorage,	      
 	      TaggedObjectStorage &theMPsStorage,
+	      TaggedObjectStorage &theEQsStorage,
 	      TaggedObjectStorage &theSPsStorage);
     
     virtual  ~Subdomain();    

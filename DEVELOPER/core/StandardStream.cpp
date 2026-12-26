@@ -30,9 +30,9 @@ using std::cerr;
 using std::ios;
 using std::setiosflags;
 
-StandardStream::StandardStream(int indent)
+StandardStream::StandardStream(int indent, bool echo)
   :OPS_Stream(OPS_STREAM_TAGS_FileStream), 
-   fileOpen(0), echoApplication(true),  indentSize(indent), numIndent(-1)
+   fileOpen(0), echoApplication(echo),  indentSize(indent), numIndent(-1)
 {
   if (indentSize < 1) indentSize = 1;
   indentString = new char[indentSize+1];
@@ -44,6 +44,8 @@ StandardStream::~StandardStream()
 {
   if (fileOpen == 1)
     theFile.close();
+  if (indentString != 0)
+	delete [] indentString;
 }
 
 int 
@@ -426,5 +428,12 @@ StandardStream::recvSelf(int commitTag, Channel &theChannel,
 			 FEM_ObjectBroker &theBroker)
 {
 
+  return 0;
+}
+
+int StandardStream::flush() {
+  if (theFile.is_open() && theFile.good()) {
+    theFile.flush();
+  }
   return 0;
 }

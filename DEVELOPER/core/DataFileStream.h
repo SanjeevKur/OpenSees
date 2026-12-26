@@ -40,8 +40,9 @@ class DataFileStream : public OPS_Stream
   ~DataFileStream();
 
   int setFile(const char *fileName, openMode mode = OVERWRITE);
+  int close(openMode nextOpen = APPEND);
   int open(void);
-  int close(void);
+  int flush();
 
   int setPrecision(int precision);
   int setFloatField(floatField);
@@ -91,6 +92,7 @@ class DataFileStream : public OPS_Stream
  private:
   ofstream theFile;
   int fileOpen;
+  bool openFailed = false; // an open failed and was reported (once)
   openMode theOpenMode;
   char *fileName;
 
@@ -109,12 +111,14 @@ class DataFileStream : public OPS_Stream
   ID **theColumns;
   double **theData;
   Vector **theRemoteData;
-
+  
   int doCSV;
   bool closeOnWrite;
 
   int thePrecision;
   bool doScientific;
+
+  ID *commonColumns;
 };
 
 #endif

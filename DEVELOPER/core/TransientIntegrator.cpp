@@ -41,6 +41,9 @@
 #include <LinearSOE.h>
 #include <AnalysisModel.h>
 #include <Vector.h>
+#include <Matrix.h>
+#include <ID.h>
+#include <math.h>
 #include <DOF_Group.h>
 #include <FE_EleIter.h>
 #include <DOF_GrpIter.h>
@@ -136,13 +139,13 @@ TransientIntegrator::formUnbalance(void) {
     if (modalValues != 0) {
       this->addModalDampingForce(modalValues);
     }
-    
+
     if (this->formElementResidual() < 0) {
 	opserr << "WARNING IncrementalIntegrator::formUnbalance ";
 	opserr << " - this->formElementResidual failed\n";
 	return -1;
     }
-    
+
     if (this->formNodalUnbalance() < 0) {
 	opserr << "WARNING IncrementalIntegrator::formUnbalance ";
 	opserr << " - this->formNodalUnbalance failed\n";
@@ -152,6 +155,98 @@ TransientIntegrator::formUnbalance(void) {
     return 0;
 }
     
+// The _TP kinds weight the forces at both ends of a step, and keep those at its
+// end for the next step. The constraints of the penalty and Lagrange handlers
+// have no part in this: they must hold at the end of each step, and what is kept
+// of one that did not hold would come back with the opposite sign step after step.
+int
+TransientIntegrator::formUnbalanceToKeep(double modalFactor)
+{
+    LinearSOE *theLinSOE = this->getLinearSOE();
+    AnalysisModel *theModel = this->getAnalysisModel();
+
+    if (theModel == 0 || theLinSOE == 0) {
+	opserr << "WARNING TransientIntegrator::formUnbalanceToKeep -";
+	opserr << " no AnalysisModel or LinearSOE has been set\n";
+	return -1;
+    }
+
+    theLinSOE->zeroB();
+
+    const Vector *modalValues = theModel->getModalDampingFactors();
+    if (modalValues != 0 && this->addModalDampingForce(modalValues, modalFactor) < 0)
+	return -1;
+
+    if (this->formElementResidual() < 0 || this->formNodalUnbalance() < 0)
+	return -2;
+
+    FE_Element *elePtr;
+    FE_EleIter &theEles = theModel->getFEs();
+    while ((elePtr = theEles()) != 0) {
+	if (elePtr->getElement() == 0 &&
+	    theLinSOE->addB(elePtr->getResidual(this), elePtr->getID(), -1.0) < 0)
+	    return -3;
+    }
+
+    return 0;
+}
+
+// A system of equations has room for the entries of the model's graph, and most
+// kinds leave out others without a word. A matrix that is full by the method is
+// therefore checked: the system solves for a known vector, and every equation of
+// the matrix given must be fulfilled. The factors are those the step needs anyway.
+int
+TransientIntegrator::setWholeTangent(const Matrix &A)
+{
+    LinearSOE *theLinSOE = this->getLinearSOE();
+    if (theLinSOE == 0)
+	return -1;
+
+    int size = theLinSOE->getNumEqn();
+    if (size == 0)
+	return 0;
+
+    ID id(size);
+    for (int i=1; i<size; i++)
+	id(i) = id(i-1) + 1;
+
+    theLinSOE->zeroA();
+    if (theLinSOE->addA(A, id) < 0)
+	return -2;
+
+    // a vector without a pattern, in the units of each unknown
+    Vector x(size);
+    for (int i=0; i<size; i++) {
+	double part = 0.6180339887498949*(i+1);
+	double diagonal = fabs(A(i,i));
+	x(i) = (1.0 + part - floor(part))/(diagonal > 0.0 ? sqrt(diagonal) : 1.0);
+    }
+
+    Vector b(size);
+    b.addMatrixVector(0.0, A, x, 1.0);
+    theLinSOE->setB(b);
+    if (theLinSOE->solve() < 0)
+	return -3;
+
+    const Vector &solved = theLinSOE->getX();
+    for (int i=0; i<size; i++) {
+	double off = -b(i);
+	double terms = fabs(b(i));
+	for (int j=0; j<size; j++) {
+	    double term = A(i,j)*solved(j);
+	    off += term;
+	    terms += fabs(term);
+	}
+	if (!(fabs(off) <= 1.0e-8*terms)) {
+	    opserr << "WARNING the integrator needs a full matrix and the system of equations";
+	    opserr << " has no place for all of it; use system FullGeneral\n";
+	    return -4;
+	}
+    }
+
+    return 0;
+}
+
 int
 TransientIntegrator::formEleResidual(FE_Element *theEle)
 {

@@ -83,6 +83,12 @@ ConstraintHandler::applyLoad(void)
   return 0;
 }
 
+int
+ConstraintHandler::updateElements(void)
+{
+  return 0;
+}
+
 
 Domain *
 ConstraintHandler::getDomainPtr(void) const

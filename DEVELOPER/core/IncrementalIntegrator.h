@@ -89,7 +89,8 @@ class IncrementalIntegrator : public Integrator
 
     //    int setModalDampingFactors(const Vector &);
     int setupModal(const Vector *modalDampingValues);
-    int addModalDampingForce(const Vector *modalDampingValues);
+    // adds fact times the modal damping forces to B
+    int addModalDampingForce(const Vector *modalDampingValues, double fact = 1.0);
     int addModalDampingMatrix(const Vector *modalDampingValues);
     virtual double getCFactor(void);
     
@@ -103,7 +104,16 @@ class IncrementalIntegrator : public Integrator
     
     // method introduced for domain decomposition
     virtual int getLastResponse(Vector &result, const ID &id);
-    
+
+    // The tangent's revision moves whenever the coefficients the integrator applies to the
+    // element and nodal matrices in formTangent() change: a new time step size, or the next
+    // sub-step of a scheme whose coefficients alternate (TRBDF2) or start differently
+    // (Houbolt). An algorithm that factors its matrix once (-factorOnce, -initial) keeps
+    // its factorization only while the revision it was formed at is still current.
+    long long getTangentRevision(void) const;
+    void setStepSize(double deltaT);     // called by an analysis before newStep(deltaT)
+    void tangentCoefficientsChanged(void);
+
   protected:
     LinearSOE *getLinearSOE(void) const;
     AnalysisModel *getAnalysisModel(void) const;
@@ -131,6 +141,8 @@ class IncrementalIntegrator : public Integrator
     AnalysisModel *theAnalysisModel;
     ConvergenceTest *theTest;
 
+    long long tangentRevision;         // 64-bit: a parameter study can move it every step
+    double lastStepSize;
 };
 
 #endif

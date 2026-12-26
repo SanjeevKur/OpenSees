@@ -165,6 +165,7 @@ SRC/graph/graph/VertexIter.cpp
 SRC/graph/graph/VertexIter.h
 SRC/classTags.h
 SRC/api/elementAPI.h
+SRC/api/GenericDict.h
 SRC/coordTransformation/CrdTransf.h
 SRC/utility/SimulationInformation.h
 SRC/utility/SimulationInformation.cpp
@@ -174,4 +175,32 @@ SRC/utility/File.h
 SRC/utility/File.cpp
 SRC/utility/FileIter.h
 SRC/utility/FileIter.cpp
+SRC/material/nD/BeamFiberMaterial.h
+SRC/material/nD/BeamFiberMaterial.cpp
+SRC/material/nD/BeamFiberMaterial2d.h
+SRC/material/nD/BeamFiberMaterial2d.cpp
+SRC/element/frictionBearing/frictionModel/FrictionModel.h
+SRC/element/frictionBearing/frictionModel/FrictionModel.cpp
+SRC/element/frictionBearing/frictionModel/FrictionResponse.h
+SRC/element/frictionBearing/frictionModel/FrictionResponse.cpp
+SRC/bool.h
+SRC/matrix/Versor.h
+SRC/matrix/Versor.tpp
+SRC/matrix/Vector3D.h
+SRC/matrix/VectorND.h
+SRC/matrix/VectorND.tpp
+SRC/matrix/Matrix3D.h
+SRC/matrix/MatrixND.h
+SRC/matrix/MatrixND.tpp
+SRC/matrix/routines/xblas.h routines
+SRC/matrix/routines/cmx.h routines
+SRC/domain/constraints/EQ_Constraint.h
+SRC/domain/domain/EQ_ConstraintIter.h
+SRC/domain/domain/single/SingleDomEQ_Iter.h
+SRC/domain/domain/single/SingleDomEQ_Iter.cpp
+SRC/domain/domain/DomainModalProperties.h
+SRC/material/nD/BeamFiberMaterial2dPS.h
+SRC/material/nD/BeamFiberMaterial2dPS.cpp
+SRC/material/section/SectionForceDeformation.h
+SRC/material/uniaxial/MaterialState.h
 SRC/api/win32Functions.cpp

@@ -61,6 +61,10 @@ class ConstraintHandler : public MovableObject
     virtual int handle(const ID *nodesNumberedLast =0) =0;
     virtual int update(void);
     virtual int applyLoad(void);
+    // updates the elements whose nodes applyLoad() may have moved; where the
+    // whole domain is not updated right after applyLoad() this must be called
+    // before the next displacement increment, which replaces the last one
+    virtual int updateElements(void);
     virtual int doneNumberingDOF(void);
     virtual void clearAll(void) =0;    
 

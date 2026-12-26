@@ -11,8 +11,8 @@
 **                                                                    **
 ** Commercial use of this program without express permission of the   **
 ** University of California, Berkeley, is strictly prohibited.  See   **
-** file 'COPYRIGHT'  in main directory for information on usage and   **
-** redistribution,  and for a DISCLAIMER OF ALL WARRANTIES.           **
+** file 'COPYRIGHT' in main directory for information on usage and    **
+** redistribution, and for a DISCLAIMER OF ALL WARRANTIES.            **
 **                                                                    **
 ** Developed by:                                                      **
 **   Frank McKenna (fmckenna@ce.berkeley.edu)                         **
@@ -27,11 +27,14 @@
 // Description: This file contains global variables used in OpenSees files.
 // if you change some of the variables, you must recompile ALL the code.
 
+#define OPS_VERSION "3.8.0"
 
-#define OPS_VERSION "3.0.3"
-
+#ifdef _WIN32
 #ifndef _WIN64
 #define WIN_ARCH "32-Bit"
+#else
+#define WIN_ARCH "64-Bit"
+#endif
 #else
 #define WIN_ARCH "64-Bit"
 #endif
@@ -63,6 +66,7 @@ class Element;
 
 extern double   ops_Dt;                // current delta T for current domain doing an update
 // extern double  *ops_Gravity;        // gravity factors for current domain undergoing an update
+extern int ops_Creep;
 extern Domain  *ops_TheActiveDomain;   // current domain undergoing an update
 extern Element *ops_TheActiveElement;  // current element undergoing an update
 

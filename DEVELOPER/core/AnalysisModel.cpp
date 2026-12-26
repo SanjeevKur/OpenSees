@@ -334,6 +334,7 @@ AnalysisModel::getDOFGraph(void)
     FE_EleIter &eleIter = this->getFEs();
     int cnt = 0;
     
+	myDOFGraph->startAddEdge();
     while((elePtr = eleIter()) != 0) {
       const ID &id = elePtr->getID();
       cnt++;
@@ -343,12 +344,11 @@ AnalysisModel::getDOFGraph(void)
 	
 	// if eqnNum of DOF is a valid eqn number add an edge
 	// to all other DOFs with valid eqn numbers.
-	
 	if (eqn1 >=START_EQN_NUM) {
 	  for (int j=i+1; j<size; j++) {
 	    int eqn2 = id(j);
 	    if (eqn2 >=START_EQN_NUM)
-	      myDOFGraph->addEdge(eqn1-START_EQN_NUM+START_VERTEX_NUM,
+	      myDOFGraph->addEdgeFast(eqn1-START_EQN_NUM+START_VERTEX_NUM,
 				  eqn2-START_EQN_NUM+START_VERTEX_NUM);
 	  }
 	}
@@ -564,7 +564,22 @@ AnalysisModel::applyLoadDomain(double pseudoTime)
 
     // invoke the method; a load that cannot be applied fails the step
     int res = myDomain->applyLoad(pseudoTime);
-    myHandler->applyLoad();
+    if (res < 0)
+      return res;
+
+    res = myHandler->applyLoad();
+    if (res < 0)
+      return res;
+
+    // Displacements imposed on the nodes reach the elements now: the next
+    // incrDisp() replaces the increment the nodes hold, and an element that
+    // works with the increment (forceBeamColumn) would never see them.
+    // updateDomain(newTime, dT) needs no such update, it updates the whole
+    // domain right after the loads.
+    res = myHandler->updateElements();
+    if (res < 0)
+      opserr << "WARNING AnalysisModel::applyLoadDomain() - an element failed to take the imposed displacements\n";
+
     return res;
 }
 

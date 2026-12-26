@@ -170,7 +170,6 @@ FE_Element::FE_Element(int tag, int numDOF_Group, int ndof)
    myEle(0), theResidual(0), theTangent(0), theIntegrator(0)
 {
     // this is for a subtype, the subtype must set the myDOF_Groups ID array
-    numFEs++;
 
     // if this is the first FE_Element we now
     // create the arrays used to store pointers to class wide
@@ -189,6 +188,12 @@ FE_Element::FE_Element(int tag, int numDOF_Group, int ndof)
 	}
     }
     
+    // counted after the test above, as in the other constructor: counted
+    // before it, the arrays were never made when the first FE_Element was of
+    // a subtype (the penalty or Lagrange constraint elements of a model with
+    // no element), and the destructor of the last one read them
+    numFEs++;
+
     // as subtypes have no access to the tangent or residual we don't set them
     // this way we can detect if subclass does not provide all methods it should
 }
@@ -351,13 +356,16 @@ FE_Element::zeroTangent(void)
 void  
 FE_Element::addKtToTang(double fact)
 {
-    if (myEle != 0) {
+    if (myEle != 0 && myEle->isActive()) {
 	
 	// check for a quick return	
 	if (fact == 0.0) 
 	    return;
 	else if (myEle->isSubdomain() == false)	    
-	    theTangent->addMatrix(1.0, myEle->getTangentStiff(),fact);
+	{
+	    const Matrix& Kt = myEle->getTangentStiff();
+	    theTangent->addMatrix(1.0, Kt,fact);
+	}
 	else {
 	    opserr << "WARNING FE_Element::addKToTang() - ";
 	    opserr << "- this should not be called on a Subdomain!\n";
@@ -368,7 +376,7 @@ FE_Element::addKtToTang(double fact)
 void  
 FE_Element::addCtoTang(double fact)
 {
-    if (myEle != 0) {
+    if (myEle != 0 && myEle->isActive()) {
 	
 	// check for a quick return	
 	if (fact == 0.0) 
@@ -385,7 +393,7 @@ FE_Element::addCtoTang(double fact)
 void  
 FE_Element::addMtoTang(double fact)
 {
-    if (myEle != 0) {
+    if (myEle != 0 && myEle->isActive()) {
 
 	// check for a quick return	
 	if (fact == 0.0) 
@@ -403,7 +411,7 @@ FE_Element::addMtoTang(double fact)
 void
 FE_Element::addKiToTang(double fact)
 {
-  if (myEle != 0) {
+  if (myEle != 0 && myEle->isActive()) {
     // check for a quick return	
     if (fact == 0.0) 
       return;
@@ -419,7 +427,7 @@ FE_Element::addKiToTang(double fact)
 void
 FE_Element::addKgToTang(double fact)
 {
-  if (myEle != 0) {
+  if (myEle != 0 && myEle->isActive()) {
     // check for a quick return	
     if (fact == 0.0) 
       return;
@@ -435,7 +443,7 @@ FE_Element::addKgToTang(double fact)
 void
 FE_Element::addKpToTang(double fact, int numP)
 {
-  if (myEle != 0) {
+  if (myEle != 0 && myEle->isActive()) {
     // check for a quick return	
     if (fact == 0.0) 
       return;
@@ -484,7 +492,7 @@ FE_Element::addRtoResidual(double fact)
 {
   if (myEle != 0) {
     // check for a quick return	
-    if (fact == 0.0) 
+    if (fact == 0.0 || !myEle->isActive()) 
       return;
     else if (myEle->isSubdomain() == false) {
       const Vector &eleResisting = myEle->getResistingForce();
@@ -507,7 +515,7 @@ FE_Element::addRIncInertiaToResidual(double fact)
 {
     if (myEle != 0) {
 	// check for a quick return	
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return;
 	else if (myEle->isSubdomain() == false) {
 	  const Vector &eleResisting = myEle->getResistingForceIncInertia();
@@ -521,9 +529,38 @@ FE_Element::addRIncInertiaToResidual(double fact)
     else {
 	opserr << "WARNING FE_Element::addRtoResidual() - no Element *given ";
 	opserr << "- subclasses must provide implementation\n";
-    }    	        
+    }
 }
 
+
+void
+FE_Element::addKtAccelToResidual(double fact)
+{
+    if (myEle == 0 || fact == 0.0 || !myEle->isActive() || myEle->isSubdomain())
+	return;
+
+    const Matrix &Kt = myEle->getTangentStiff();
+    Node **theNodes = myEle->getNodePtrs();
+    int numNodes = myEle->getNumExternalNodes();
+    int size = theResidual->Size();
+
+    int col = 0;
+    for (int n=0; n<numNodes; n++) {
+	const Vector &accel = theNodes[n]->getTrialAccel();
+	for (int i=0; i<accel.Size() && col<size; i++, col++) {
+	    double a = fact*accel(i);
+	    if (a != 0.0)
+		for (int row=0; row<size; row++)
+		    (*theResidual)(row) -= Kt(row,col)*a;
+	}
+    }
+}
+
+const Vector *
+FE_Element::getAccelResidual(const Vector &x)
+{
+    return 0;
+}
 
 const Vector &
 FE_Element::getTangForce(const Vector &disp, double fact)
@@ -534,7 +571,7 @@ FE_Element::getTangForce(const Vector &disp, double fact)
 	theResidual->Zero();
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return *theResidual;
 
 	// get the components we need out of the vector
@@ -583,7 +620,7 @@ FE_Element::getK_Force(const Vector &disp, double fact)
 	theResidual->Zero();
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return *theResidual;
 
 	// get the components we need out of the vector
@@ -621,7 +658,7 @@ FE_Element::getKi_Force(const Vector &disp, double fact)
 	theResidual->Zero();
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return *theResidual;
 
 	// get the components we need out of the vector
@@ -659,7 +696,7 @@ FE_Element::getM_Force(const Vector &disp, double fact)
 	theResidual->Zero();
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return *theResidual;
 
 	// get the components we need out of the vector
@@ -697,7 +734,7 @@ FE_Element::getC_Force(const Vector &disp, double fact)
 	theResidual->Zero();
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return *theResidual;
 
 	// get the components we need out of the vector
@@ -765,7 +802,7 @@ FE_Element::addM_Force(const Vector &accel, double fact)
     if (myEle != 0) {    
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return;
 	if (myEle->isSubdomain() == false) {
 	    // get the components we need out of the vector
@@ -801,7 +838,7 @@ FE_Element::addD_Force(const Vector &accel, double fact)
     if (myEle != 0) {    
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return;
 	if (myEle->isSubdomain() == false) {
 	    // get the components we need out of the vector
@@ -837,7 +874,7 @@ FE_Element::addK_Force(const Vector &disp, double fact)
     if (myEle != 0) {    
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return;
 	if (myEle->isSubdomain() == false) {
 	    // get the components we need out of the vector
@@ -873,7 +910,7 @@ FE_Element::addKg_Force(const Vector &disp, double fact)
     if (myEle != 0) {    
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return;
 	if (myEle->isSubdomain() == false) {
 	    // get the components we need out of the vector
@@ -910,7 +947,7 @@ FE_Element::addLocalM_Force(const Vector &accel, double fact)
     if (myEle != 0) {    
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return;
 	if (myEle->isSubdomain() == false) {
 	    if (theResidual->addMatrixVector(1.0, myEle->getMass(),
@@ -937,7 +974,7 @@ FE_Element::addLocalD_Force(const Vector &accel, double fact)
     if (myEle != 0) {    
 
 	// check for a quick return
-	if (fact == 0.0) 
+	if (fact == 0.0 || !myEle->isActive()) 
 	    return;
 	if (myEle->isSubdomain() == false) {
 	    if (theResidual->addMatrixVector(1.0, myEle->getDamp(),
@@ -1101,11 +1138,38 @@ FE_Element::commitSensitivity(int gradNum, int numGrads)
 int  
 FE_Element::updateElement(void)
 {
-  if (myEle != 0) {
-    return myEle->update();
-    opserr << "FE_Element::update()"; myEle->Print(opserr, 0);
+  if (myEle != 0 && myEle->isActive()) {
+    // through the domain, which makes itself and the element the active ones
+    Domain *theDomain = myEle->getDomain();
+    return (theDomain != 0) ? theDomain->updateElement(myEle) : myEle->update();
   }
 
-  
   return 0;
+}
+
+
+void FE_Element::activate()
+{ 
+	myEle->activate();
+}
+
+
+void FE_Element::deactivate()
+{ 
+	myEle->deactivate();
+}
+
+
+bool FE_Element::isActive()
+{ 
+	if (myEle->isActive())
+	{
+		// opserr << "Element # " << myEle->getTag() << " is ACTIVE." << endln;
+		return true;
+	} 
+	else
+	{
+		// opserr << "Element # " << myEle->getTag() << " is INACTIVE." << endln;
+		return false;
+	}
 }

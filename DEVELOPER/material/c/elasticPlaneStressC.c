@@ -37,7 +37,7 @@
 
 #ifdef _USRDLL
 #include <windows.h>
-#define OPS_Export _declspec(dllexport)
+#define OPS_Export extern "C" _declspec(dllexport)
 #elif _MACOSX
 #define OPS_Export extern "C" __attribute__((visibility("default")))
 #else
@@ -75,14 +75,13 @@ elasticPlaneStressC(matObj *thisObj,
 
     /* Allocate the element state */
     thisObj->tag = iData[0];
+    thisObj->matType = OPS_PLANESTRESS_TYPE;
     thisObj->nParam = 2;  /* E, v */
     thisObj->nState = 3;  /* strain */
     OPS_AllocateMaterial(thisObj);
 
     thisObj->theParam[0] = dData[0];
     thisObj->theParam[1] = dData[1];
-
-    *result = OPS_PLANESTRESS_TYPE;
 
   } else if (*isw == ISW_COMMIT) {
     int i;
@@ -123,7 +122,7 @@ elasticPlaneStressC(matObj *thisObj,
 
     stress[0] = tang[0]*strain[0] + tang[3]*strain[1];
     stress[1] = tang[1]*strain[0] + tang[4]*strain[1];
-    stress[2] = 2.0 * tang[8] * strain[2];
+    stress[2] = tang[8] * strain[2];    // strain[2] is the angle gamma, 2 eps_xy
   }
 
 }

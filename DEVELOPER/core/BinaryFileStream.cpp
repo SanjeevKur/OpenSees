@@ -31,6 +31,9 @@
 #include <Channel.h>
 #include <Message.h>
 #include <Matrix.h>
+#include <string.h>
+#include <cmath>
+#include <limits>
 
 using std::cerr;
 using std::ios;
@@ -41,16 +44,16 @@ using std::getline;
 
 BinaryFileStream::BinaryFileStream()
   :OPS_Stream(OPS_STREAM_TAGS_BinaryFileStream), 
-   fileOpen(0), fileName(0), sendSelfCount(0),
+   float32Values(false), fileOpen(0), fileName(0), sendSelfCount(0),
    theChannels(0), numDataRows(0),
    mapping(0), maxCount(0), sizeColumns(0), theColumns(0), theData(0), theRemoteData(0)
 {
 
 }
 
-BinaryFileStream::BinaryFileStream(const char *file, openMode mode)
+BinaryFileStream::BinaryFileStream(const char *file, openMode mode, bool float32)
   :OPS_Stream(OPS_STREAM_TAGS_BinaryFileStream), 
-   fileOpen(0), fileName(0), sendSelfCount(0),
+   float32Values(float32), fileOpen(0), fileName(0), sendSelfCount(0),
    theChannels(0), numDataRows(0),
    mapping(0), maxCount(0), sizeColumns(0), theColumns(0), theData(0), theRemoteData(0)
 {
@@ -156,9 +159,14 @@ BinaryFileStream::open(void)
 
   theOpenMode = APPEND;
 
-  if (theFile.bad()) {
-    std::cerr << "WARNING - BinaryFileStream::setFile()";
-    std::cerr << " - could not open file " << fileName << std::endl;
+  // a file that cannot be opened (its folder does not exist, no permission)
+  // sets failbit, not badbit: it was never reported and nothing was written
+  if (!theFile.is_open() || theFile.fail()) {
+    if (!openFailed)
+      std::cerr << "WARNING - BinaryFileStream - could not open file " << fileName
+		<< " (does its folder exist?); nothing is written to it" << std::endl;
+    openFailed = true;
+    theFile.clear();
     fileOpen = 0;
     return -1;
   } else
@@ -177,6 +185,26 @@ BinaryFileStream::close(void)
   return 0;
 }
 
+
+int
+BinaryFileStream::writeValues(const double *values, int count)
+{
+  if (float32Values) {
+    floatBuffer.resize(count);
+    for (int i=0; i<count; ++i) {
+      if (std::isfinite(values[i]) && std::fabs(values[i]) > std::numeric_limits<float>::max()) {
+        opserr << "BinaryFileStream: value exceeds float32 output range" << endln;
+        theFile.setstate(std::ios::badbit);
+        return -1;
+      }
+      floatBuffer[i] = static_cast<float>(values[i]);
+    }
+    theFile.write(reinterpret_cast<const char*>(floatBuffer.data()), sizeof(float)*count);
+  } else {
+    theFile.write(reinterpret_cast<const char*>(values), sizeof(double)*count);
+  }
+  return theFile ? 0 : -1;
+}
 
 int 
 BinaryFileStream::setPrecision(int prec)
@@ -282,7 +310,7 @@ BinaryFileStream::write(Vector &data)
     int numData = (int)printMapping(2,i);
     double *data = theData[fileID];
     //    for (int j=0; j<numData; j++)
-    theFile.write((char *)(&data[startLoc]), 8*numData);
+    if (writeValues(&data[startLoc], numData) < 0) return -1;
   }
   theFile << "\n";
 
@@ -326,7 +354,7 @@ BinaryFileStream::write(const double *s, int n)
 
   if (fileOpen != 0) {
     //    for (int i=0; i<n; i++)
-    theFile.write((char *)(&s[0]), 8*n);
+    if (writeValues(s, n) < 0) return *this;
 
     theFile << '\n';
     theFile.flush();
@@ -476,7 +504,7 @@ BinaryFileStream::operator<<(double n)
     this->open();
 
   if (fileOpen != 0)
-    theFile.write((char *)&n, 8);
+    writeValues(&n, 1);
 
   return *this;
 }
@@ -515,6 +543,8 @@ BinaryFileStream::sendSelf(int commitTag, Channel &theChannel)
   else
     idData(1) = 1;
 
+  // Keep the historical header size; bit 1 selects float32 storage.
+  if (float32Values) idData(1) |= 2;
   idData(2) = sendSelfCount;
 
   if (theChannel.sendID(0, commitTag, idData) < 0) {
@@ -548,7 +578,8 @@ BinaryFileStream::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker 
   }
 
   int fileNameLength = idData(0);
-  if (idData(1) == 0)
+  float32Values = (idData(1) & 2) != 0;
+  if ((idData(1) & 1) == 0)
     theOpenMode = OVERWRITE;
   else
     theOpenMode = APPEND;
@@ -875,8 +906,16 @@ BinaryFileStream::setOrder(const ID &orderData)
       count++;
     }
     
-    opserr << printMapping;
+    //opserr << printMapping;
   }
 
+  return 0;
+}
+
+int
+BinaryFileStream::flush() {
+  if (theFile.is_open() && theFile.good()) {
+    theFile.flush();
+  }
   return 0;
 }

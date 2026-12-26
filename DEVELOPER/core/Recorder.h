@@ -48,15 +48,27 @@ class Recorder: public MovableObject, public TaggedObject
     virtual ~Recorder();
 
     virtual int record(int commitTag, double timeStamp) =0;
-    
+    virtual int flush();
+
     virtual int restart(void);
+    // the domain's clock was set to newTime (loadConst -time, setTime,
+    // reset): a recorder that records every deltaT starts its interval
+    // again at newTime instead of waiting for the time it was last due
+    virtual int timeSet(double newTime);
     virtual int domainChanged(void);
+
+    // called by the Domain when it removes a node or an element (still alive
+    // during the call): a recorder that keeps pointers to it, or to its
+    // responses, drops them and writes NaN for it from then on
+    virtual int removedNode(int nodeTag);
+    virtual int removedElement(int eleTag);
     virtual int setDomain(Domain &theDomain);
     virtual int sendSelf(int commitTag, Channel &theChannel);  
     virtual int recvSelf(int commitTag, Channel &theChannel, 
 			 FEM_ObjectBroker &theBroker);
 
     virtual void Print(OPS_Stream &s, int flag); 
+	virtual double getRecordedValue(int clmnId, int rowOffset, bool reset) { return 0; } //added by SAJalali
 
   protected:
     

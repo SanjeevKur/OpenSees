@@ -98,6 +98,13 @@ FEM_ObjectBroker::getNewMP(int classTag)
 }
 
 
+EQ_Constraint *
+FEM_ObjectBroker::getNewEQ(int classTag)
+{
+  return 0;
+}
+
+
 SP_Constraint *
 FEM_ObjectBroker::getNewSP(int classTag)
 {
@@ -129,12 +136,47 @@ FEM_ObjectBroker::getNewCrdTransf(int classTag)
   return 0;
 }
 
+Damping*
+FEM_ObjectBroker::getNewDamping(int classTag)
+{
+  return 0;
+}
+
 BeamIntegration *
 FEM_ObjectBroker::getNewBeamIntegration(int classTag)
 {
   return 0;
 }
 
+SectionIntegration *
+FEM_ObjectBroker::getNewSectionIntegration(int classTag)
+{
+  return 0;
+}
+
+HystereticBackbone *
+FEM_ObjectBroker::getNewHystereticBackbone(int classTag)
+{
+  return 0;
+}
+
+UnloadingRule *
+FEM_ObjectBroker::getNewUnloadingRule(int classTag)
+{
+  return 0;
+}
+
+StiffnessDegradation *
+FEM_ObjectBroker::getNewStiffnessDegradation(int classTag)
+{
+  return 0;
+}
+
+StrengthDegradation *
+FEM_ObjectBroker::getNewStrengthDegradation(int classTag)
+{
+  return 0;
+}
 
 UniaxialMaterial *
 FEM_ObjectBroker::getNewUniaxialMaterial(int classTag)

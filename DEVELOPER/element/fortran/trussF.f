@@ -119,7 +119,8 @@ c            OPS_Error("Warning - truss element has zero length\n", 1);
             j=OPS_InvokeMaterialDirectly(theCMatPtr, modl, strn, strs,
      +       tng, isw)
             
-         ELSE IF (isw == ISW_REVERT_TO_START) THEN
+         ELSE IF (isw == ISW_REVERT .OR.
+     +            isw == ISW_REVERT_TO_START) THEN
 
             call c_f_pointer(eleObj%mats, theCMatPtrPtr, [1]);
             theCMatPtr = theCMatPtrPtr(1); 

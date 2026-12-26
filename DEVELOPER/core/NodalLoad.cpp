@@ -124,7 +124,7 @@ NodalLoad::applyLoad(double loadFactor)
 {
     if (myNodePtr == 0) {
       Domain *theDomain=this->getDomain();
-      if ((theDomain == 0) || 
+      if ((theDomain == 0) ||
 	  (myNodePtr = theDomain->getNode(myNode)) == 0) {
 	opserr << "WARNING NodalLoad::applyLoad() - No associated Node node " ;
 	opserr << " for NodalLoad " << *this;
@@ -332,8 +332,7 @@ NodalLoad::applyLoad(Vector& loadFactors) {
 
 const Vector&
 NodalLoad::getData(int& type) {
-  Vector* Empty = new Vector();
-  return *Empty;
+  return *load;
 }
 
 //Adding general function for using NodalThermalAction, L.Jiang [SIF]

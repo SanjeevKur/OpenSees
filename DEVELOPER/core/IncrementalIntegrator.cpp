@@ -35,6 +35,7 @@
 #include <LinearSOE.h>
 #include <AnalysisModel.h>
 #include <Vector.h>
+#include <ID.h>
 #include <DOF_Group.h>
 #include <FE_EleIter.h>
 #include <DOF_GrpIter.h>
@@ -46,9 +47,33 @@ IncrementalIntegrator::IncrementalIntegrator(int clasTag)
  statusFlag(CURRENT_TANGENT), theEigenSOE(0), 
  eigenVectors(0), eigenValues(0), dampingForces(0),isDiagonal(false),diagMass(0),
  mV(0),tmpV1(0),tmpV2(0),
- theSOE(0), theAnalysisModel(0), theTest(0)
+ theSOE(0), theAnalysisModel(0), theTest(0),
+ tangentRevision(0), lastStepSize(0.0)
 {
-  
+
+}
+
+long long
+IncrementalIntegrator::getTangentRevision(void) const
+{
+  return tangentRevision;
+}
+
+void
+IncrementalIntegrator::setStepSize(double deltaT)
+{
+  // a transient integrator's coefficients depend on the step size, so a new size
+  // makes any matrix factored for the previous one stale
+  if (deltaT != lastStepSize) {
+    lastStepSize = deltaT;
+    this->tangentCoefficientsChanged();
+  }
+}
+
+void
+IncrementalIntegrator::tangentCoefficientsChanged(void)
+{
+  tangentRevision++;
 }
 
 IncrementalIntegrator::~IncrementalIntegrator()
@@ -218,8 +243,12 @@ IncrementalIntegrator::revertToLastStep(void)
 int
 IncrementalIntegrator::revertToStart()
 {
-  opserr << "ERROR: revertToStart() method not yet implemented " << endln
-	 << " for the chosen type of integrator. " << endln;
+  // called by the analysis at its first step after Domain::revertToStart(),
+  // before domainChanged(), which takes the response from the nodes.
+  // An integrator that keeps more than that from step to step (an adapted
+  // step length, the sign of the last load increment) sets it here to what
+  // it was created with; domainChanged() must leave it, as a model changed
+  // in the middle of an analysis keeps the step reached
   
   return 0;
 }    
@@ -300,9 +329,9 @@ IncrementalIntegrator::setModalDampingFactors(const Vector &factors)
 }
 */
 
-/* slow code
+ /*
 int 
-IncrementalIntegrator::addModalDampingForce(void)
+IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues)
 {
   int res = 0;
   
@@ -344,9 +373,9 @@ IncrementalIntegrator::addModalDampingForce(void)
 
   return res;
 }
-*/
+ */
 
- /*int 
+/*int 
 IncrementalIntegrator::addModalDampingForce(void)
 {
   int res = 0;
@@ -384,16 +413,17 @@ IncrementalIntegrator::addModalDampingForce(void)
     mV = new Vector(numDOF);
     tmpV1 = new Vector(numDOF);
     tmpV2 = new Vector(numDOF);
-    
+
     DOF_GrpIter &theDOFs2 = theAnalysisModel->getDOFs();
     DOF_Group *dofPtr;
-    while ((dofPtr = theDOFs2()) != 0) { 
+    while ((dofPtr = theDOFs2()) != 0) {
       const Matrix &dofEigenvectors =dofPtr->getEigenvectors();
       const ID &dofID = dofPtr->getID();
-      for (int j=0; j<numModes; j++) {
-	for (int i=0; i<dofID.Size(); i++) {
+      // a node without eigenvectors (an empty matrix) contributes nothing
+      for (int j=0; j<numModes && j<dofEigenvectors.noCols(); j++) {
+	for (int i=0; i<dofID.Size() && i<dofEigenvectors.noRows(); i++) {
 	  int id = dofID(i);
-	  if (id >= 0) 
+	  if (id >= 0)
 	    eigenVectors[j*numDOF + id] = dofEigenvectors(i,j);
 	}
       }
@@ -468,13 +498,14 @@ IncrementalIntegrator::setupModal(const Vector *modalDampingValues)
 
     DOF_GrpIter &theDOFs2 = theAnalysisModel->getDOFs();
     DOF_Group *dofPtr;
-    while ((dofPtr = theDOFs2()) != 0) { 
+    while ((dofPtr = theDOFs2()) != 0) {
       const Matrix &dofEigenvectors =dofPtr->getEigenvectors();
       const ID &dofID = dofPtr->getID();
-      for (int j=0; j<numModes; j++) {
-	for (int i=0; i<dofID.Size(); i++) {
+      // a node without eigenvectors (an empty matrix) contributes nothing
+      for (int j=0; j<numModes && j<dofEigenvectors.noCols(); j++) {
+	for (int i=0; i<dofID.Size() && i<dofEigenvectors.noRows(); i++) {
 	  int id = dofID(i);
-	  if (id >= 0) 
+	  if (id >= 0)
 	    eigenVectors[j*numDOF + id] = dofEigenvectors(i,j);
 	}
       }
@@ -489,6 +520,8 @@ IncrementalIntegrator::setupModal(const Vector *modalDampingValues)
       Vector v2(mEigenVectorI,numDOF);
       this->doMv(v1, v2);    
     }
+    if (eigenVectors != 0)
+      delete [] eigenVectors;
     eigenVectors = eigenVectors2;
   }
 
@@ -497,10 +530,10 @@ IncrementalIntegrator::setupModal(const Vector *modalDampingValues)
 
 
 int 
-IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues)
+IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues, double fact)
 {
   int res = 0;
-  
+
   if (modalDampingValues == 0)
     return 0;
 
@@ -509,8 +542,10 @@ IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues)
   const Vector &eigenvalues = theAnalysisModel->getEigenvalues();
   int numEigen = eigenvalues.Size();
 
-  if (numEigen < numModes) 
+  if (numEigen < numModes) {
     numModes = numEigen;
+    opserr << "WARNING: HAving to reset numModes to : " << numModes << "as not enough eigenvalues. NOTE if 0 you have done something to require new analysis or have not issued eigen command\n";
+  }
 
   int numDOF = theSOE->getNumEqn();
 
@@ -518,25 +553,28 @@ IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues)
     this->setupModal(modalDampingValues);
   }
 
-
   const Vector &vel = this->getVel();
+
   dampingForces->Zero();
 
   for (int i=0; i<numModes; i++) {
 
     double eigenvalue = (*eigenValues)(i);
-    if (eigenvalue > 0) {
+    double modalDampingValue = (*modalDampingValues)(i);
+    if (eigenvalue > 0 && modalDampingValue != 0.0) {
       double wn = sqrt(eigenvalue);
+
       double *eigenVectorI = &eigenVectors[numDOF*i];
       double beta = 0.0;
       
       for (int j=0; j<numDOF; j++) {
 	double eij = eigenVectorI[j];
-	if (eij != 0)
+	if (eij != 0) {
 	  beta += eij * vel(j);
+	}
       }
-      
-      beta = -2.0 * (*modalDampingValues)(i) * wn * beta;
+
+      beta = -2.0 * modalDampingValue * wn * beta;
 
       for (int j=0; j<numDOF; j++) {
 	double eij = eigenVectorI[j];
@@ -546,7 +584,13 @@ IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues)
     }
   }
 
-  theSOE->setB(*dampingForces);
+  // add to B: the _TP kinds already hold the forces of the last step in it
+  ID allEqns(numDOF);
+  for (int i=0; i<numDOF; i++)
+    allEqns(i) = i;
+
+  if (theSOE->addB(*dampingForces, allEqns, fact) < 0)
+    res = -1;
   
   return res;
 }
@@ -585,7 +629,8 @@ IncrementalIntegrator::addModalDampingMatrix(const Vector *modalDampingValues) {
     for (int i=0; i<numModes; i++) {
 
       double eigenvalue = (*eigenValues)(i);
-      if (eigenvalue > 0) {
+      double modalDampingValue = (*modalDampingValues)(i);      
+      if (eigenvalue > 0 && modalDampingValue != 0.0) {
 	double wn = sqrt(eigenvalue);
 	double *eigenVectorI = &eigenVectors[numDOF*i];
 	double ei_dof = eigenVectors[numDOF*i+dof];
@@ -593,7 +638,7 @@ IncrementalIntegrator::addModalDampingMatrix(const Vector *modalDampingValues) {
 	if (ei_dof != 0.0) {
 	  zeroCol = false;
 	
-	  double beta = 2.0 * (*modalDampingValues)(i) * wn * ei_dof * cFactor;
+	  double beta = 2.0 * modalDampingValue * wn * ei_dof * cFactor;
 	  
 	  for (int j=0; j<numDOF; j++) {
 	    double eij = eigenVectorI[j];
@@ -614,7 +659,7 @@ IncrementalIntegrator::addModalDampingMatrix(const Vector *modalDampingValues) {
 
 const Vector &
 IncrementalIntegrator::getVel(void) {
-  opserr << "IncrementalIntegrator::getVel() - not implemeneted for this integrator\n";
+  opserr << "IncrementalIntegrator::getVel() - not implemented for this integrator\n";
   return theSOE->getX();
 }
 

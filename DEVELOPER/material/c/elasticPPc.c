@@ -37,7 +37,7 @@
 
 #ifdef _USRDLL
 #include <windows.h>
-#define OPS_Export _declspec(dllexport)
+#define OPS_Export extern "C" _declspec(dllexport)
 #elif _MACOSX
 #define OPS_Export extern "C" __attribute__((visibility("default")))
 #else
@@ -68,14 +68,13 @@ elasticPPc (matObj *thisObj,
 
     /* Allocate the element state */
     thisObj->tag = iData[0];
+    thisObj->matType = OPS_UNIAXIAL_MATERIAL_TYPE;
     thisObj->nParam = 2;  /* E, eyp */
     thisObj->nState = 2;  /* strain, ep */
     OPS_AllocateMaterial(thisObj);
 
     thisObj->theParam[0] = dData[0];
     thisObj->theParam[1] = dData[1];
-
-    *result = OPS_UNIAXIAL_MATERIAL_TYPE;
 
   } else if (*isw == ISW_COMMIT) {
 
@@ -113,7 +112,7 @@ elasticPPc (matObj *thisObj,
 
   } else if (*isw == ISW_REVERT) {
     int i;
-    for (i=0; i<3; i++)
+    for (i=0; i<2; i++)
       thisObj->tState[i] = thisObj->cState[i];
 
   } else if (*isw == ISW_REVERT_TO_START) {

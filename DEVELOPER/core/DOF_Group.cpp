@@ -728,6 +728,40 @@ DOF_Group::incrNodeAccel(const Vector &udotdot)
     myNode->incrTrialAccel(accel);
 }
 
+const Vector & 
+DOF_Group::getTrialDisp()
+{
+    if (myNode == 0) {
+	opserr << "DOF_Group::getTrialDisp: no associated Node ";
+	opserr << " returning the error Vector\n";
+	return errVect;
+    }
+    return myNode->getTrialDisp();
+}
+
+
+const Vector & 
+DOF_Group::getTrialVel()
+{
+    if (myNode == 0) {
+	opserr << "DOF_Group::getTrialVel: no associated Node ";
+	opserr << " returning the error Vector\n";
+	return errVect;	
+    }
+    return myNode->getTrialVel();
+}
+
+
+const Vector & 
+DOF_Group::getTrialAccel()
+{
+    if (myNode == 0) {
+	opserr << "DOF_Group::getTrialAccel: no associated Node ";
+	opserr << " returning the error Vector\n";
+	return errVect;	
+    }
+    return myNode->getTrialAccel();
+}
 
 
 void
@@ -904,14 +938,23 @@ DOF_Group::addM_ForceSensitivity(const Vector &Udotdot, double fact)
 	    accel(i) = Udotdot(loc); 
 	else accel(i) = 0.0;
     }
-	
-    if (unbalance->addMatrixVector(1.0, myNode->getMassSensitivity(), accel, fact) < 0) {  
-	opserr << "DOF_Group::addM_Force() ";
+
+    this->addLocalM_ForceSensitivity(accel, fact);
+}
+
+void
+DOF_Group::addLocalM_ForceSensitivity(const Vector &accel, double fact)
+{
+    if (myNode == 0) {
+	opserr << "DOF_Group::addLocalM_ForceSensitivity() - no Node associated";
+	opserr << " subclass should not call this method \n";
+	return;
+    }
+
+    if (unbalance->addMatrixVector(1.0, myNode->getMassSensitivity(), accel, fact) < 0) {
+	opserr << "DOF_Group::addLocalM_ForceSensitivity() ";
 	opserr << " invoking addMatrixVector() on the unbalance failed\n";
     }
-    else {
-
-    }		
 }
 
 void
@@ -932,12 +975,21 @@ DOF_Group::addD_Force(const Vector &Udot, double fact)
         else vel(i) = 0.0;
     }
 
-    if (unbalance->addMatrixVector(1.0, myNode->getDamp(), vel, fact) < 0) {
-        opserr << "DOF_Group::addD_Force() ";
-        opserr << " invoking addMatrixVector() on the unbalance failed\n";
-    }
-    else {
+    this->addLocalD_Force(vel, fact);
+}
 
+void
+DOF_Group::addLocalD_Force(const Vector &vel, double fact)
+{
+    if (myNode == 0) {
+        opserr << "DOF_Group::addLocalD_Force() - no Node associated";
+        opserr << " subclass should not call this method \n";
+        return;
+    }
+
+    if (unbalance->addMatrixVector(1.0, myNode->getDamp(), vel, fact) < 0) {
+        opserr << "DOF_Group::addLocalD_Force() ";
+        opserr << " invoking addMatrixVector() on the unbalance failed\n";
     }
 }
 
@@ -959,12 +1011,21 @@ DOF_Group::addD_ForceSensitivity(const Vector &Udot, double fact)
         else vel(i) = 0.0;
     }
 
-    if (unbalance->addMatrixVector(1.0, myNode->getDampSensitivity(), vel, fact) < 0) {
-        opserr << "DOF_Group::addD_ForceSensitivity() ";
-        opserr << " invoking addMatrixVector() on the unbalance failed\n";
-    }
-    else {
+    this->addLocalD_ForceSensitivity(vel, fact);
+}
 
+void
+DOF_Group::addLocalD_ForceSensitivity(const Vector &vel, double fact)
+{
+    if (myNode == 0) {
+        opserr << "DOF_Group::addLocalD_ForceSensitivity() - no Node associated";
+        opserr << " subclass should not call this method \n";
+        return;
+    }
+
+    if (unbalance->addMatrixVector(1.0, myNode->getDampSensitivity(), vel, fact) < 0) {
+        opserr << "DOF_Group::addLocalD_ForceSensitivity() ";
+        opserr << " invoking addMatrixVector() on the unbalance failed\n";
     }
 }
 
@@ -1001,6 +1062,12 @@ DOF_Group::getDampingBetaForce(int mode, double beta)
   const Matrix & mass = myNode->getMass();
   const Matrix & eigenVectors = myNode->getEigenvectors();
   int numDOF = eigenVectors.noRows();
+
+  // no eigenvector for this mode at this node (none computed): no force
+  if (mode < 0 || mode >= eigenVectors.noCols() || numDOF != mass.noRows()) {
+    unbalance->Zero();
+    return *unbalance;
+  }
 
   Vector eigenvector(numDOF);
 

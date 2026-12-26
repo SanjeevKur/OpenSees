@@ -45,6 +45,9 @@ Matrix  PlaneStressMaterial::tangent(3,3) ;
 //null constructor
 PlaneStressMaterial::PlaneStressMaterial( ) : 
 NDMaterial(0, ND_TAG_PlaneStressMaterial ), 
+Tstrain22(0.0), Tgamma02(0.0), Tgamma12(0.0),
+Cstrain22(0.0), Cgamma02(0.0), Cgamma12(0.0),
+theMaterial(nullptr),
 strain(3) 
 { }
 
@@ -529,7 +532,7 @@ PlaneStressMaterial::sendSelf(int commitTag, Channel &theChannel)
 {
   int res = 0;
 
-  // put tag and assocaited materials class and database tags into an id and send it
+  // put tag and associated materials class and database tags into an id and send it
   static ID idData(3);
   idData(0) = this->getTag();
   idData(1) = theMaterial->getClassTag();
@@ -547,10 +550,16 @@ PlaneStressMaterial::sendSelf(int commitTag, Channel &theChannel)
   }
 
   // put the strains in a vector and send it
-  static Vector vecData(3);
-  vecData(0) = Cstrain22;
-  vecData(1) = Cgamma02;
-  vecData(2) = Cgamma12;
+  static Vector vecData(9);
+  vecData(0) = Tstrain22;
+  vecData(1) = Tgamma02;
+  vecData(2) = Tgamma12;
+  vecData(3) = Cstrain22;
+  vecData(4) = Cgamma02;
+  vecData(5) = Cgamma12;
+  vecData(6) = strain(0);
+  vecData(7) = strain(1);
+  vecData(8) = strain(2);
 
   res = theChannel.sendVector(this->getDbTag(), commitTag, vecData);
   if (res < 0) {
@@ -571,11 +580,11 @@ PlaneStressMaterial::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBrok
 {
   int res = 0;
 
-  // recv an id containg the tag and associated materials class and db tags
+  // recv an id containing the tag and associated materials class and db tags
   static ID idData(3);
-  res = theChannel.sendID(this->getDbTag(), commitTag, idData);
+  res = theChannel.recvID(this->getDbTag(), commitTag, idData);
   if (res < 0) {
-    opserr << "PlaneStressMaterial::sendSelf() - failed to send id data\n";
+    opserr << "PlaneStressMaterial::recvSelf() - failed to recv id data\n";
     return res;
   }
 
@@ -596,25 +605,26 @@ PlaneStressMaterial::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBrok
   theMaterial->setDbTag(idData(2));
 
   // recv a vector containing strains and set the strains
-  static Vector vecData(3);
+  static Vector vecData(9);
   res = theChannel.recvVector(this->getDbTag(), commitTag, vecData);
   if (res < 0) {
-    opserr << "PlaneStressMaterial::sendSelf() - failed to send vector data\n";
+    opserr << "PlaneStressMaterial::recvSelf() - failed to recv vector data\n";
     return res;
   }
-
-  Cstrain22 = vecData(0);
-  Cgamma02 = vecData(1);
-  Cgamma12  = vecData(2);
-
-  Tstrain22 = Cstrain22;
-  Tgamma02 = Cgamma02;
-  Tgamma12  = Cgamma12;
+  Tstrain22 = vecData(0);
+  Tgamma02 = vecData(1);
+  Tgamma12 = vecData(2);
+  Cstrain22 = vecData(3);
+  Cgamma02 = vecData(4);
+  Cgamma12 = vecData(5);
+  strain(0) = vecData(6);
+  strain(1) = vecData(7);
+  strain(2) = vecData(8);
 
   // now receive the materials data
   res = theMaterial->recvSelf(commitTag, theChannel, theBroker);
   if (res < 0) 
-    opserr << "PlaneStressMaterial::sendSelf() - failed to send vector material\n";
+    opserr << "PlaneStressMaterial::recvSelf() - failed to recv vector material\n";
   
   return res;
 }
@@ -624,4 +634,21 @@ PlaneStressMaterial::setParameter(const char **argv, int argc,
 				  Parameter &param)
 {
   return theMaterial->setParameter(argv, argc, param);
+}
+
+Response* PlaneStressMaterial::setResponse(const char** argv, int argc, OPS_Stream& s)
+{
+    // for strain, stress and tangent use the base class implementation
+        // so that the output will be that of the adapter
+    if (strcmp(argv[0], "Tangent") == 0 ||
+        strcmp(argv[0], "tangent") == 0 ||
+        strcmp(argv[0], "stress") == 0 ||
+        strcmp(argv[0], "stresses") == 0 ||
+        strcmp(argv[0], "strain") == 0 ||
+        strcmp(argv[0], "strains") == 0
+        ) {
+        return NDMaterial::setResponse(argv, argc, s);
+    }
+    // otherwise, for other custom results, forward the call to the adaptee
+    return theMaterial->setResponse(argv, argc, s);
 }

@@ -44,6 +44,7 @@ class Node;
 class SP_Constraint;
 class MP_Constraint;
 class Pressure_Constraint;
+class EQ_Constraint;
 class NodalLoad;
 class ElementalLoad;
 class LoadPattern;
@@ -54,6 +55,7 @@ class NodeIter;
 class SP_ConstraintIter;
 class MP_ConstraintIter;
 class Pressure_ConstraintIter;
+class EQ_ConstraintIter;
 class LoadPatternIter;
 class ParameterIter;
 
@@ -62,6 +64,7 @@ class SingleDomNodIter;
 class SingleDomSP_Iter;
 class SingleDomMP_Iter;
 class SingleDomPC_Iter;
+class SingleDomEQ_Iter;
 class SingleDomAllSP_Iter;
 class SingleDomParamIter;
 
@@ -75,17 +78,20 @@ class FEM_ObjectBroker;
 
 class TaggedObjectStorage;
 
+class DomainModalProperties;
+
 class Domain
 {
   public:
     Domain();
-    Domain(int numNodes, int numElements, int numSPs, int numMPs,
+    Domain(int numNodes, int numElements, int numSPs, int numMPs, int numEQs,
 	   int numLoadPatterns);
 
     Domain(TaggedObjectStorage &theNodesStorage,
 	   TaggedObjectStorage &theElementsStorage,
 	   TaggedObjectStorage &theMPsStorage,
 	   TaggedObjectStorage &theSPsStorage,
+	   TaggedObjectStorage &theEQsStorage,
 	   TaggedObjectStorage &theLoadPatternsStorage);
 
     Domain(TaggedObjectStorage &theStorageType);
@@ -102,6 +108,7 @@ class Domain
 				   const ID &fixityCodes, 
 				   double tol=1e-10);
     virtual  bool addMP_Constraint(MP_Constraint *); 
+    virtual  bool addEQ_Constraint(EQ_Constraint *); 
     virtual  bool addLoadPattern(LoadPattern *);            
     virtual  bool addParameter(Parameter *);            
     
@@ -117,9 +124,11 @@ class Domain
     virtual SP_Constraint *removeSP_Constraint(int tag);
     virtual Pressure_Constraint *removePressure_Constraint(int tag);
     virtual MP_Constraint *removeMP_Constraint(int tag);
+    virtual EQ_Constraint *removeEQ_Constraint(int tag);
 
     virtual int removeMP_Constraints(int constrainedNodeTag);
     virtual int removeSP_Constraint(int nodeTag, int dof, int loadPatternTag);
+    virtual int removeEQ_Constraints(int constrainedNodeTag);
 
     virtual LoadPattern   *removeLoadPattern(int tag);
     virtual Parameter     *removeParameter(int tag);
@@ -139,6 +148,7 @@ class Domain
     virtual  SP_ConstraintIter &getSPs();
     virtual  Pressure_ConstraintIter &getPCs();
     virtual  MP_ConstraintIter &getMPs();
+    virtual  EQ_ConstraintIter &getEQs();
     virtual  LoadPatternIter   &getLoadPatterns();
     virtual  SP_ConstraintIter &getDomainAndLoadPatternSPs();
     virtual  ParameterIter     &getParameters();
@@ -148,6 +158,7 @@ class Domain
     virtual  SP_Constraint *getSP_Constraint(int tag);    
     virtual  Pressure_Constraint *getPressure_Constraint(int tag);    
     virtual  MP_Constraint *getMP_Constraint(int tag);    
+    virtual  EQ_Constraint *getEQ_Constraint(int tag);    
     virtual  LoadPattern   *getLoadPattern(int tag);        
     virtual  Parameter     *getParameter(int tag);        
     // Following two methods to map index to tag and vice versa
@@ -156,12 +167,20 @@ class Domain
 
     // methods to query the state of the domain
     virtual double  getCurrentTime(void) const;
+    // a bound on how far the current time may be from the time the user's
+    // steps add up to: the time is a running sum, each addition rounds by at
+    // most half an ulp of the new time; 0 after setTime, loadConst -time,
+    // wipe and revertToStart (the time is then exactly what was set)
+    virtual double  getTimeRoundingBound(void) const;
+    virtual double  getDT(void) const;
+    virtual int getCreep(void) const;
     virtual int     getCommitTag(void) const;    	
     virtual int getNumElements(void) const;
     virtual int getNumNodes(void) const;
     virtual int getNumSPs(void) const;
     virtual int getNumPCs(void) const;
     virtual int getNumMPs(void) const;
+    virtual int getNumEQs(void) const;
     virtual int getNumLoadPatterns(void) const;            
     virtual int getNumParameters(void) const;            
     virtual const Vector &getPhysicalBounds(void); 
@@ -177,7 +196,8 @@ class Domain
     // methods to update the domain
     virtual  void setCommitTag(int newTag);    	
     virtual  void setCurrentTime(double newTime);    
-    virtual  void setCommittedTime(double newTime);        
+    virtual  void setCommittedTime(double newTime);
+    virtual void setCreep(int newCreep);
     // applies every load pattern; returns 0, or a negative value if a load
     // could not be applied
     virtual  int applyLoad(double pseudoTime);
@@ -191,6 +211,9 @@ class Domain
     virtual  int  revertToStart(void);    
     virtual  int  update(void);
     virtual  int  update(double newTime, double dT);
+    // updates one element with this domain, its time step and the element the
+    // active ones, which material laws read; every update goes through it
+    int  updateElement(Element *theElement);
     virtual  int  updateParameter(int tag, int value);
     virtual  int  updateParameter(int tag, double value);    
     
@@ -201,7 +224,9 @@ class Domain
     virtual int setEigenvalues(const Vector &theEigenvalues);
     virtual const Vector &getEigenvalues(void);
     virtual double getTimeEigenvaluesSet(void);
-
+    void setModalProperties(const DomainModalProperties& dmp);
+    void unsetModalProperties(void);
+    int getModalProperties(DomainModalProperties & dmp) const;
     int setModalDampingFactors(Vector *, bool inclModalMatrix = false);
     const Vector *getModalDampingFactors(void);
     bool inclModalDampingMatrix(void);
@@ -209,8 +234,23 @@ class Domain
     // methods for other objects to determine if model has changed
     virtual int hasDomainChanged(void);
     virtual bool getDomainChangeFlag(void);    
-    virtual void domainChange(void);    
+    virtual void domainChange(void);
     virtual void setDomainChangeStamp(int newStamp);
+
+    // A stamp that moves when the domain changes data entering the system matrices: a domain
+    // change, a nodal mass, coordinate or Rayleigh factor, an element's Rayleigh factors, modal
+    // damping, new eigenvalues, a parameter update through updateParameter, an element
+    // activated or deactivated. An algorithm that keeps a factorization across steps
+    // (-factorOnce, -initial) forms it again when the stamp has moved. It covers changes made
+    // through these setters only; a change made elsewhere (an element changing its own
+    // matrices, a Parameter updated directly) needs the domainChange command.
+    virtual long long getMatrixDataStamp(void) const;
+    virtual void matrixDataChanged(void);
+
+    // a count of the returns to the start (revertToStart): an analysis whose
+    // count is behind restarts its integrator from the nodes at its next step
+    // (the model itself has not changed)
+    int getStartStamp(void) const;
 
 
     // methods for output
@@ -218,6 +258,7 @@ class Domain
     virtual int  removeRecorders(void);
     virtual int  removeRecorder(int tag);
     virtual int  record(bool fromAnalysis=true);
+    virtual int flushRecorders();
 
     virtual int  addRegion(MeshRegion &theRegion);    	
     virtual MeshRegion *getRegion(int region);    	
@@ -237,6 +278,10 @@ class Domain
     virtual int setMass(const Matrix &mass, int nodeTag);
 
     virtual int calculateNodalReactions(int flag);
+	Recorder* getRecorder(int tag);	//by SAJalali
+
+    virtual int activateElements(const ID& elementList);
+    virtual int deactivateElements(const ID& elementList);
 
   protected:    
 
@@ -250,11 +295,15 @@ class Domain
     double currentTime;               // current pseudo time
     double committedTime;             // the committed pseudo time
     double dT;                        // difference between committed and current time
+    double currentTimeBound;          // bound on the rounding in currentTime
+    double committedTimeBound;        // bound on the rounding in committedTime
     int	   currentGeoTag;             // an integer used to mark if domain has changed
     bool   hasDomainChangedFlag;      // a bool flag used to indicate if GeoTag needs to be ++
+    long long matrixDataStamp;        // moves when data entering the system matrices changes
+    int    startStamp = 0;            // the returns to the start (revertToStart)
     int    theDbTag;                   // the Domains unique database tag == 0
     int    lastGeoSendTag;            // the value of currentGeoTag when sendSelf was last invoked
-    int dbEle, dbNod, dbSPs, dbPCs, dbMPs, dbLPs, dbParam; // database tags for storing info
+    int dbEle, dbNod, dbSPs, dbPCs, dbMPs, dbEQs, dbLPs, dbParam; // database tags for storing info
 
     bool eleGraphBuiltFlag;
     bool nodeGraphBuiltFlag;
@@ -267,6 +316,7 @@ class Domain
     TaggedObjectStorage  *theSPs;    
     TaggedObjectStorage  *thePCs;    
     TaggedObjectStorage  *theMPs;    
+    TaggedObjectStorage  *theEQs;    
     TaggedObjectStorage  *theLoadPatterns;        
     TaggedObjectStorage  *theParameters;        
 
@@ -275,6 +325,7 @@ class Domain
     SingleDomSP_Iter      *theSP_Iter;
     SingleDomPC_Iter      *thePC_Iter;
     SingleDomMP_Iter      *theMP_Iter;
+    SingleDomEQ_Iter      *theEQ_Iter;
     LoadPatternIter       *theLoadPatternIter;        
     SingleDomAllSP_Iter   *allSP_Iter;
     SingleDomParamIter    *theParamIter;
@@ -285,9 +336,12 @@ class Domain
     int commitTag;
     
     Vector theBounds;
+    bool initBounds; // added to fix bug when all nodes are positive or negative - ambaker1
+    bool resetBounds; // added to optimize bound resetting for when nodes are removed.
     
     Vector *theEigenvalues;
     double theEigenvalueSetTime;
+    DomainModalProperties* theModalProperties;
     Vector *theModalDampingFactors;
     bool inclModalMatrix;
 
