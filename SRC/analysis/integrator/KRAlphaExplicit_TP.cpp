@@ -191,27 +191,31 @@ int KRAlphaExplicit_TP::newStep(double _deltaT)
         c1 = beta*deltaT*deltaT;
         c2 = gamma*deltaT;
         c3 = 1.0;
-        this->TransientIntegrator::formTangent(INITIAL_TANGENT);
+        bool failed = (this->TransientIntegrator::formTangent(INITIAL_TANGENT) < 0);
         Matrix A(*tmp);
         
         c1 *= (1.0 - alphaF);
         c2 *= (1.0 - alphaF);
         c3 = (1.0 - alphaI);
-        this->TransientIntegrator::formTangent(INITIAL_TANGENT);
+        if (this->TransientIntegrator::formTangent(INITIAL_TANGENT) < 0)
+            failed = true;
         Matrix B3(*tmp);
         
         // solve [M + gamma*deltaT*C + beta*deltaT^2*K]*[alpha3] = 
         // [alphaI*M + alphaF*gamma*deltaT*C + alphaF*beta*deltaT^2*K] for alpha3
-        A.Solve(B3, *alpha3);
+        if (A.Solve(B3, *alpha3) < 0)
+            failed = true;
         
         c1 = 0.0;
         c2 = 0.0;
         c3 = 1.0;
-        this->TransientIntegrator::formTangent(INITIAL_TANGENT);
+        if (this->TransientIntegrator::formTangent(INITIAL_TANGENT) < 0)
+            failed = true;
         Matrix B1(*tmp);
         
         // solve [M + gamma*deltaT*C + beta*deltaT^2*K]*[alpha1] = [M] for alpha1
-        A.Solve(B1, *alpha1);
+        if (A.Solve(B1, *alpha1) < 0)
+            failed = true;
         
         // calculate the effective mass matrix Mhat
         Mhat->addMatrix(0.0, B1, 1.0);
@@ -219,9 +223,16 @@ int KRAlphaExplicit_TP::newStep(double _deltaT)
         
         // switch the SOE back to the user specified one
         this->IncrementalIntegrator::setLinks(*theModel, *theLinSOE, theTest);
+        delete theFullLinSOE;
+        if (failed)  {
+            opserr << "WARNING KRAlphaExplicit_TP::newStep() - ";
+            opserr << "failed to compute the integration parameter matrices\n";
+            return -5;
+        }
         
         // formTangent only when initAlphaMatrices is set to true
-        this->KRAlphaExplicit_TP::formTangent(INITIAL_TANGENT);
+        if (this->KRAlphaExplicit_TP::formTangent(INITIAL_TANGENT) < 0)
+            return -5;
         // set flag that initializations are done
         initAlphaMatrices = 0;
     }
@@ -244,7 +255,10 @@ int KRAlphaExplicit_TP::newStep(double _deltaT)
         opserr << "WARNING KRAlphaExplicit::newStep() - failed to update the domain\n";
         return -7;
     }
-    this->TransientIntegrator::formUnbalance();
+    if (this->TransientIntegrator::formUnbalance() < 0)  {
+        opserr << "WARNING KRAlphaExplicit_TP::newStep() - failed to form the unbalance at t\n";
+        return -8;
+    }
     (*Put) = theLinSOE->getB();
     
     // determine new response at time t+deltaT
@@ -270,7 +284,10 @@ int KRAlphaExplicit_TP::newStep(double _deltaT)
     
     // compute the unweighted unbalance at time t + deltaT
     alphaM = 1.0; // include acceleration term
-    this->TransientIntegrator::formUnbalance();
+    if (this->TransientIntegrator::formUnbalance() < 0)  {
+        opserr << "WARNING KRAlphaExplicit_TP::newStep() - failed to form the unbalance at t+deltaT\n";
+        return -8;
+    }
     
     // Set the weighted unbalance vector as:
     //    weightedUnbalance = (1.0 - alphaF) * (unbalance at time t) + 

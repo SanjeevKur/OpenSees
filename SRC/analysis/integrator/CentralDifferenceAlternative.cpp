@@ -233,7 +233,10 @@ CentralDifferenceAlternative::update(const Vector &X)
   // update the disp & responses at the DOFs
   theModel->setDisp(*Utp1);
   theModel->setVel(*Udot);
-  theModel->updateDomain();
+  if (theModel->updateDomain() < 0) {
+    opserr << "WARNING CentralDifferenceAlternative::update() - failed to update the domain\n";
+    return -4;
+  }
 
   return 0;
   }    

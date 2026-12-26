@@ -230,7 +230,7 @@ int HHTExplicit_TP::formUnbalance()
     // do modal damping
     const Vector *modalValues = theModel->getModalDampingFactors();
     if (modalValues != 0)  {
-        this->addModalDampingForce(modalValues);
+        this->addModalDampingForce(modalValues, alphaD);
     }
     
     if (this->formElementResidual() < 0)  {
@@ -420,7 +420,10 @@ int HHTExplicit_TP::domainChanged()
     // from current step instead of previous step
     alphaD = alphaR = alphaP = (1.0 - alpha);
     if (alpha < 1.0)  {
-        this->TransientIntegrator::formUnbalance();
+        if (this->formUnbalanceToKeep(alphaD) < 0)  {
+            opserr << "WARNING HHTExplicit_TP::domainChanged() - failed to form the unbalance\n";
+            return -1;
+        }
         (*Put) = theLinSOE->getB();
     } else {
         Put->Zero();
@@ -486,15 +489,18 @@ int HHTExplicit_TP::commit(void)
         return -1;
     }
     
+    // get unbalance Put and store it for next step
+    alphaD = alphaR = alphaP = (1.0 - alpha);
+    if (this->formUnbalanceToKeep(alphaD) < 0)  {
+        opserr << "WARNING HHTExplicit_TP::commit() - failed to form the unbalance\n";
+        return -1;
+    }
+    (*Put) = theLinSOE->getB();
+
     // set response at t of next step to be that at t+deltaT
     (*Ut) = *U;
     (*Utdot) = *Udot;
     (*Utdotdot) = *Udotdot;
-    
-    // get unbalance Put and store it for next step
-    alphaD = alphaR = alphaP = (1.0 - alpha);
-    this->TransientIntegrator::formUnbalance();
-    (*Put) = theLinSOE->getB();
     
     return theModel->commitDomain();
 }

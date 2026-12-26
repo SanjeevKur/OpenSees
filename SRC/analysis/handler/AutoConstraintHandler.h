@@ -66,6 +66,7 @@ public:
 
     int handle(const ID* nodesNumberedLast = 0);
     int applyLoad();
+    int updateElements(void);
     void clearAll(void);
     int doneNumberingDOF(void);
 
@@ -79,6 +80,7 @@ private:
     double auto_penalty_oom = 3.0;
     double user_penalty = 0.0;
     std::vector<TransformationDOF_Group*> theDOFs;
+    std::vector<FE_Element*> theFEs; // the elements with a node in theDOFs
 };
 
 #endif

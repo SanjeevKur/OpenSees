@@ -564,7 +564,22 @@ AnalysisModel::applyLoadDomain(double pseudoTime)
 
     // invoke the method; a load that cannot be applied fails the step
     int res = myDomain->applyLoad(pseudoTime);
-    myHandler->applyLoad();
+    if (res < 0)
+      return res;
+
+    res = myHandler->applyLoad();
+    if (res < 0)
+      return res;
+
+    // Displacements imposed on the nodes reach the elements now: the next
+    // incrDisp() replaces the increment the nodes hold, and an element that
+    // works with the increment (forceBeamColumn) would never see them.
+    // updateDomain(newTime, dT) needs no such update, it updates the whole
+    // domain right after the loads.
+    res = myHandler->updateElements();
+    if (res < 0)
+      opserr << "WARNING AnalysisModel::applyLoadDomain() - an element failed to take the imposed displacements\n";
+
     return res;
 }
 

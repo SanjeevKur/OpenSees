@@ -472,12 +472,19 @@ TransformationConstraintHandler::enforceSPs(void)
 	theDof->enforceSPs(0);
     }
 
-    for (int j=0; j<numFE; j++) {
-      FE_Element *theEle = theFEs[j];
-      theEle->updateElement();
-    }
-
     return 0;
+}
+
+int
+TransformationConstraintHandler::updateElements(void)
+{
+    // theFEs: the elements with a constrained node
+    int result = 0;
+    for (int j=0; j<numFE; j++)
+      if (theFEs[j]->updateElement() < 0)
+	result = -1;
+
+    return result;
 }
 
 int 

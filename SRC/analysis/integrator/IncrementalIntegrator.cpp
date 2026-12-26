@@ -35,6 +35,7 @@
 #include <LinearSOE.h>
 #include <AnalysisModel.h>
 #include <Vector.h>
+#include <ID.h>
 #include <DOF_Group.h>
 #include <FE_EleIter.h>
 #include <DOF_GrpIter.h>
@@ -529,10 +530,10 @@ IncrementalIntegrator::setupModal(const Vector *modalDampingValues)
 
 
 int 
-IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues)
+IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues, double fact)
 {
   int res = 0;
-  
+
   if (modalDampingValues == 0)
     return 0;
 
@@ -583,7 +584,13 @@ IncrementalIntegrator::addModalDampingForce(const Vector *modalDampingValues)
     }
   }
 
-  theSOE->setB(*dampingForces);
+  // add to B: the _TP kinds already hold the forces of the last step in it
+  ID allEqns(numDOF);
+  for (int i=0; i<numDOF; i++)
+    allEqns(i) = i;
+
+  if (theSOE->addB(*dampingForces, allEqns, fact) < 0)
+    res = -1;
   
   return res;
 }

@@ -149,7 +149,10 @@ ArcLength::newStep(void)
 	signLastDeltaLambdaStep = +1;
 
     // determine dUhat
-    this->formTangent();
+    if (this->formTangent() < 0) {
+      opserr << "ArcLength::newStep(void) - failed to form the tangent\n";
+      return -1;
+    }
     theLinSOE->setB(*phat);
    // opserr<<" ArcLength: Phat is "<<*phat<<endln;
     if (theLinSOE->solve() < 0) {
@@ -217,7 +220,10 @@ ArcLength::newStep(void)
          /////
     if (theModel->applyLoadDomain(currentLambda) < 0)
       return -1;
-    theModel->updateDomain();
+    if (theModel->updateDomain() < 0) {
+      opserr << "ArcLength::newStep(void) - model failed to update for new dU\n";
+      return -1;
+    }
 //opserr<<" newStep:   end"<<endln;
 
     return 0;
@@ -242,7 +248,10 @@ ArcLength::update(const Vector &dU)
 //opserr<<"Update:   phat is = "<<*phat<<"////////////////////////////"<<endln;
     // determine dUhat    
     theLinSOE->setB(*phat);
-    theLinSOE->solve();
+    if (theLinSOE->solve() < 0) {
+      opserr << "ArcLength::update(void) - failed in solver\n";
+      return -1;
+    }
 
     (*deltaUhat) = theLinSOE->getX();    
 
@@ -304,7 +313,10 @@ dLAMBDA2=dLambda;
       return -1;
 
 
-    theModel->updateDomain();
+    if (theModel->updateDomain() < 0) {
+      opserr << "ArcLength::update(void) - model failed to update for new dU\n";
+      return -1;
+    }
     
     // set the X soln in linearSOE to be deltaU for convergence Test
     theLinSOE->setX(*deltaU);
@@ -484,7 +496,8 @@ if (deltaUstep2 == 0 || deltaUstep2->Size() != size) {
     currentLambda = theModel->getCurrentDomainTime();
     currentLambda += 1.0;
     int loadResult = theModel->applyLoadDomain(currentLambda);
-    this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
+    if (this->formUnbalance() < 0) // NOTE: this assumes unbalance at last was 0
+      loadResult = -1;
     (*phat) = theLinSOE->getB();
     currentLambda -= 1.0;
     theModel->setCurrentDomainTime(currentLambda);

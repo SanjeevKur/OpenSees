@@ -262,7 +262,7 @@ int HHTHSFixedNumIter_TP::formUnbalance()
     // do modal damping
     const Vector *modalValues = theModel->getModalDampingFactors();
     if (modalValues != 0)  {
-        this->addModalDampingForce(modalValues);
+        this->addModalDampingForce(modalValues, alphaD);
     }
     
     if (this->formElementResidual() < 0)  {
@@ -482,9 +482,12 @@ int HHTHSFixedNumIter_TP::domainChanged()
     // from current step instead of previous step
     alphaM = (1.0 - alphaI);
     alphaD = alphaR = alphaP = (1.0 - alphaF);
-    this->TransientIntegrator::formUnbalance();
+    if (this->formUnbalanceToKeep(alphaD) < 0)  {
+        opserr << "WARNING HHTHSFixedNumIter_TP::domainChanged() - failed to form the unbalance\n";
+        return -1;
+    }
     (*Put) = theLinSOE->getB();
-    
+
     if (polyOrder == 2)
         opserr << "\nWARNING: HHTHSFixedNumIter_TP::domainChanged() - assuming Ut-1 = Ut\n";
     else if (polyOrder == 3)
@@ -607,30 +610,53 @@ int HHTHSFixedNumIter_TP::commit(void)
             return -3;
         }
         const Vector &deltaU = theLinSOE->getX();
-        
+
         //  determine the response at t+deltaT
+        scaledDeltaU->addVector(0.0, deltaU, c1);
         U->addVector(1.0, deltaU, c1);
-        
+
         Udot->addVector(1.0, deltaU, c2);
-        
+
         Udotdot->addVector(1.0, deltaU, c3);
-        
-        // update the response at the DOFs
-        theModel->setResponse(*U, *Udot, *Udotdot);
+
+        // update the velocities and accelerations at the DOFs; the displacements
+        // stay where the elements are until the unbalance is formed
+        theModel->setVel(*Udot);
+        theModel->setAccel(*Udotdot);
     }
     
+    // get unbalance Put and store it for next step
+    alphaM = (1.0 - alphaI);
+    alphaD = alphaR = alphaP = (1.0 - alphaF);
+    if (this->formUnbalanceToKeep(alphaD) < 0)  {
+        opserr << "WARNING HHTHSFixedNumIter_TP::commit() - failed to form the unbalance\n";
+        return -4;
+    }
+    if (updDomFlag == true)  {
+        // the elements are not updated for the correction above, which would be
+        // one more command to a specimen: its forces come from the tangent
+        FE_Element *elePtr;
+        FE_EleIter &theEles = theModel->getFEs();
+        while ((elePtr = theEles()) != 0)  {
+            if (elePtr->getElement() == 0)
+                continue;
+            const Vector &force = (statusFlag == INITIAL_TANGENT) ?
+                elePtr->getKi_Force(*scaledDeltaU) : elePtr->getK_Force(*scaledDeltaU);
+            if (theLinSOE->addB(force, elePtr->getID(), -alphaR) < 0)  {
+                opserr << "WARNING HHTHSFixedNumIter_TP::commit() - failed in addB for ID " << elePtr->getID();
+                return -5;
+            }
+        }
+        theModel->setDisp(*U);
+    }
+    (*Put) = theLinSOE->getB();
+
     // set response at t of next step to be that at t+deltaT
     (*Utm2) = *Utm1;
     (*Utm1) = *Ut;
     (*Ut) = *U;
     (*Utdot) = *Udot;
     (*Utdotdot) = *Udotdot;
-    
-    // get unbalance Put and store it for next step
-    alphaM = (1.0 - alphaI);
-    alphaD = alphaR = alphaP = (1.0 - alphaF);
-    this->TransientIntegrator::formUnbalance();
-    (*Put) = theLinSOE->getB();
     
     return theModel->commitDomain();
 }

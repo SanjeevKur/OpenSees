@@ -204,27 +204,31 @@ int KRAlphaExplicit::newStep(double _deltaT)
         c1 = beta*deltaT*deltaT;
         c2 = gamma*deltaT;
         c3 = 1.0;
-        this->TransientIntegrator::formTangent(INITIAL_TANGENT);
+        bool failed = (this->TransientIntegrator::formTangent(INITIAL_TANGENT) < 0);
         Matrix A(*tmp);
         
         c1 *= (1.0 - alphaF);
         c2 *= (1.0 - alphaF);
         c3 = (1.0 - alphaM);
-        this->TransientIntegrator::formTangent(INITIAL_TANGENT);
+        if (this->TransientIntegrator::formTangent(INITIAL_TANGENT) < 0)
+            failed = true;
         Matrix B3(*tmp);
         
         // solve [M + gamma*deltaT*C + beta*deltaT^2*K]*[alpha3] = 
         // [alphaM*M + alphaF*gamma*deltaT*C + alphaF*beta*deltaT^2*K] for alpha3
-        A.Solve(B3, *alpha3);
+        if (A.Solve(B3, *alpha3) < 0)
+            failed = true;
         
         c1 = 0.0;
         c2 = 0.0;
         c3 = 1.0;
-        this->TransientIntegrator::formTangent(INITIAL_TANGENT);
+        if (this->TransientIntegrator::formTangent(INITIAL_TANGENT) < 0)
+            failed = true;
         Matrix B1(*tmp);
         
         // solve [M + gamma*deltaT*C + beta*deltaT^2*K]*[alpha1] = [M] for alpha1
-        A.Solve(B1, *alpha1);
+        if (A.Solve(B1, *alpha1) < 0)
+            failed = true;
         
         // calculate the effective mass matrix Mhat
         Mhat->addMatrix(0.0, B1, 1.0);
@@ -232,9 +236,16 @@ int KRAlphaExplicit::newStep(double _deltaT)
         
         // switch the SOE back to the user specified one
         this->IncrementalIntegrator::setLinks(*theModel, *theLinSOE, theTest);
+        delete theFullLinSOE;
+        if (failed)  {
+            opserr << "WARNING KRAlphaExplicit::newStep() - ";
+            opserr << "failed to compute the integration parameter matrices\n";
+            return -5;
+        }
         
         // formTangent only when initAlphaMatrices is set to true
-        this->KRAlphaExplicit::formTangent(INITIAL_TANGENT);
+        if (this->KRAlphaExplicit::formTangent(INITIAL_TANGENT) < 0)
+            return -5;
         // set flag that initializations are done
         initAlphaMatrices = 0;
     }
@@ -563,8 +574,10 @@ int KRAlphaExplicit::commit(void)
     theModel->setCurrentDomainTime(time);
     
     // update the displacements in the elements
-    if (updElemDisp == true)
-        theModel->updateDomain();
+    if (updElemDisp == true && theModel->updateDomain() < 0)  {
+        opserr << "WARNING KRAlphaExplicit::commit() - failed to update the domain\n";
+        return -1;
+    }
     
     return theModel->commitDomain();
 }
