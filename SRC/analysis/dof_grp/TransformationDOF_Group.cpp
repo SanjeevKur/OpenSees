@@ -1234,7 +1234,8 @@ TransformationDOF_Group::saveDispSensitivity(const Vector &u,
     int loc = theID(i);
     if (loc >= 0)
       (*modUnbalance)(i) = u(loc);
-    // DO THE SP STUFF
+    else
+      (*modUnbalance)(i) = 0.0;       // what is prescribed does not depend on a parameter
   }    
   Matrix *T = this->getT();
   if (T != 0) {
@@ -1265,7 +1266,8 @@ TransformationDOF_Group::saveVelSensitivity(const Vector &u,
     int loc = theID(i);
     if (loc >= 0)
       (*modUnbalance)(i) = u(loc);
-    // DO THE SP STUFF
+    else
+      (*modUnbalance)(i) = 0.0;       // what is prescribed does not depend on a parameter
   }    
   Matrix *T = this->getT();
   if (T != 0) {
@@ -1296,7 +1298,8 @@ TransformationDOF_Group::saveAccSensitivity(const Vector &u,
     int loc = theID(i);
     if (loc >= 0)
       (*modUnbalance)(i) = u(loc);
-    // DO THE SP STUFF
+    else
+      (*modUnbalance)(i) = 0.0;       // what is prescribed does not depend on a parameter
   }    
   Matrix *T = this->getT();
   if (T != 0) {

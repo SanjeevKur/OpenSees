@@ -135,6 +135,39 @@ StaticIntegrator::sumTerms(const EquationTerms &terms, const Vector &x)
 }
 
 int
+StaticIntegrator::addLoadSensitivity(Domain &theDomain, LinearSOE &theSOE,
+				     int gradNumber, bool withLoadFactor)
+{
+  int numLoads = 0;
+  Vector value(1);
+  ID equation(1);
+
+  LoadPattern *thePattern;
+  LoadPatternIter &thePatterns = theDomain.getLoadPatterns();
+  while ((thePattern = thePatterns()) != 0) {
+    // pairs of node and dof, counted from 1; a single entry if there is none
+    const Vector &loads = thePattern->getExternalForceSensitivity(gradNumber);
+    double factor = withLoadFactor ? thePattern->getLoadFactor() : 1.0;
+
+    for (int i=0; i+1<loads.Size(); i+=2) {
+      Node *theNode = theDomain.getNode((int)loads(i));
+      if (theNode == 0 || theNode->getDOF_GroupPtr() == 0)
+	continue;
+
+      EquationTerms terms = getTerms(*theNode->getDOF_GroupPtr(), (int)loads(i+1)-1);
+      for (size_t j=0; j<terms.size(); j++) {
+	equation(0) = terms[j].first;
+	value(0) = factor*terms[j].second;
+	theSOE.addB(value, equation);
+      }
+      numLoads++;
+    }
+  }
+
+  return numLoads;
+}
+
+int
 StaticIntegrator::commitPathStep(const Vector *deltaUstep)
 {
   int result = this->StaticIntegrator::commit();
