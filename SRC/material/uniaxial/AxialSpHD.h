@@ -124,6 +124,12 @@ class AxialSpHD : public UniaxialMaterial
   double ur7;   // ref. point no.7
   double fr7;   // ref. point no.7
 
+  // committed values of the variables above that a trial sets and a later
+  // trial reads
+  double cstp, cuch, cfch;
+  double cuc0, cur1, cfr1, cur2, cfr2, cur3, cfr3, cur4, cfr4;
+  double cur5, cfr5, cur6, cfr6, cur7, cfr7;
+
   int trialStg; // index for Stg
   int commitStg;//
 
