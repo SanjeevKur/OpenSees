@@ -12,7 +12,8 @@
 // command has none of them.
 
 static const char *const OPS_CAPABILITIES[] = {
-    "startAcceleration"            // the command of this name
+    "startAcceleration",           // the command of this name
+    "resetRestartsIntegrator"      // after reset the integrator starts again from the nodes
 };
 
 static const int OPS_NUM_CAPABILITIES = sizeof(OPS_CAPABILITIES)/sizeof(OPS_CAPABILITIES[0]);

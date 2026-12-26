@@ -94,6 +94,25 @@ def test_the_same_steps_after_reset(integrator, algorithm, test):
    assert _off(first, again) <= 1e-12
 
 
+def test_the_capability_is_named():
+   assert 'resetRestartsIntegrator' in ops.capabilities()
+
+
+@pytest.mark.parametrize('integrator,algorithm,test', CASES, ids=IDS)
+def test_the_same_steps_after_reset_from_the_calculated_accelerations(integrator, algorithm, test):
+   _model(integrator, algorithm, test)
+   assert ops.startAcceleration() == 0
+   start = ops.nodeAccel(3, 1)
+   assert start == pytest.approx(1.5/(1.0 + 0.5), rel=1e-8)
+   first = _steps(80)
+   ops.reset(); ops.setTime(0.0)
+   assert ops.startAcceleration() == 0
+   assert ops.nodeAccel(3, 1) == pytest.approx(start, rel=1e-12)
+   again = _steps(80)
+   ops.wipe()
+   assert _off(first, again) <= 1e-12
+
+
 VELOCITY = [c for c in CASES if c[0][0] in ('Newmark', 'HHT', 'TRBDF2', 'Houbolt', 'KRAlphaExplicit',
                                                'KRAlphaExplicit_TP', 'HHT_TP', 'CentralDifference')]
 
