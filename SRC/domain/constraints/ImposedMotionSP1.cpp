@@ -93,8 +93,11 @@ ImposedMotionSP1::applyConstraint(double time)
       return -4;
     }
 
-    // now get the response from the ground motion
-    theGroundMotionResponse = theGroundMotion->getDispVelAccel(time);
+    // now get the response from the ground motion, at the domain's running
+    // time within the domain's bound on its rounding
+    Domain *theTimeDomain = this->getDomain();
+    double timeTolerance = (theTimeDomain != 0) ? theTimeDomain->getTimeRoundingBound() : 0.0;
+    theGroundMotionResponse = theGroundMotion->getDispVelAccelAt(time, timeTolerance);
 
     return 0;
 }

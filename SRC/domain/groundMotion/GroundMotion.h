@@ -66,7 +66,16 @@ class GroundMotion : public MovableObject
     virtual double getVel(double time);
     virtual double getDisp(double time);
     virtual const  Vector &getDispVelAccel(double time);
-    
+
+    // the same at a time that may be off by up to timeTolerance from the
+    // time the analysis' steps add up to (see TimeSeries::getFactorAt); the
+    // plain getters are these with a tolerance of 0. A class derived from
+    // GroundMotion that overrides the plain getters overrides these too.
+    virtual double getAccelAt(double time, double timeTolerance);
+    virtual double getVelAt(double time, double timeTolerance);
+    virtual double getDispAt(double time, double timeTolerance);
+    virtual const  Vector &getDispVelAccelAt(double time, double timeTolerance);
+
     void setIntegrator(TimeSeriesIntegrator *integrator);
     TimeSeries *integrate(TimeSeries *theSeries, double delta = 0.01); 
     TimeSeries *differentiate(TimeSeries *theSeries, double delta = 0.01); 
