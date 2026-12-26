@@ -386,7 +386,11 @@ TDConcreteMC10NL::setTrialStrain(double trialStrain, double strainRate)
 		//opserr<<"\n   eps_m = "<<eps_m;
 		//opserr<<"\n   sig = "<<sig;
 	}
-    iter ++;
+    // an evaluation at the committed time (the update after a revert or a
+    // restore) is not an iteration of a new step: the creep and shrinkage of
+    // the next step are computed at its first evaluation
+    if (fabs(t-TIME_i[count]) > 0.0001)
+      iter ++;
 	return 0;
 }
 
@@ -585,6 +589,9 @@ TDConcreteMC10NL::commitState(void)
 int 
 TDConcreteMC10NL::revertToLastCommit(void)
 {
+  // the trial state as after the last commit: the next evaluation is the
+  // first of its step
+  iter = 0;
   	eps_total = epsP_total; //Added by AMK;
     eps_shb = epsP_shb; //ntosic
 	eps_shd = epsP_shd; //ntosic
