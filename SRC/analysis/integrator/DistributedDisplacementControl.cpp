@@ -279,16 +279,22 @@ DistributedDisplacementControl::domainChanged(void)
 	opserr << "BUG DistributedDisplacementControl::domainChanged() - no DOF_Group associated with the node!!\n";
 	return -1;
       }
-      const ID &theID = theGroup->getID();
-      if (theDof < 0 || theDof >= theID.Size()) {
+      if (theDof < 0 || theDof >= theNodePtr->getNumberDOF()) {
 	opserr << "DistributedDisplacementControl::domainChanged() - not a valid dof " << theDof << endln;
 	return -1;
       }
-      theDofID = theID(theDof);
-      if (theDofID < 0) {
+      EquationTerms terms = getTerms(*theGroup, theDof);
+      if (terms.empty()) {
 	opserr << "DistributedDisplacementControl::domainChanged() - constrained dof not a valid a dof\n";;
 	return -1;
       }
+      // the processes tell each other one equation
+      if (terms.size() != 1 || terms[0].second != 1.0) {
+	opserr << "DistributedDisplacementControl::domainChanged() - dof " << theDof+1 << " of node " << theNode;
+	opserr << " depends on several displacements of the node it is tied to: control that node\n";
+	return -1;
+      }
+      theDofID = terms[0].first;
     }
 
     static ID data(1);    

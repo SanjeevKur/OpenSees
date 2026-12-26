@@ -101,12 +101,14 @@ class DisplacementControl : public StaticIntegrator
   
           //  IncrementalIntegrator *K_newStep;
    private:
+      int findTerms(Domain *domain);
+
       int theNode;          // the node that is being followed
       int theDof;           // the dof at the node being followed
       double theIncrement;  // deltaU at step (i)
       double startIncrement;  // deltaU given for the first step
       Domain *theDomain;    // the domain containing the node being followed
-      int theDofID;         // the system level id of the dof being followed
+      EquationTerms theTerms; // the dof being followed in terms of the equations
       Vector *deltaUhat, *deltaUbar, *deltaU,*phat,*deltaUstep,*dphatdh;
       //  Vector *deltaUhat_newStep ;
       Vector *dLAMBDAdh; 
