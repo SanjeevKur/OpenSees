@@ -116,6 +116,34 @@ StaticIntegrator::followsPath(void) const
   return false;
 }
 
+StaticIntegrator::EquationTerms
+StaticIntegrator::getTerms(DOF_Group &theGroup, int dof)
+{
+  EquationTerms terms;
+  const ID &id = theGroup.getID();
+  const Matrix *T = theGroup.getT();
+
+  if (T == 0) {
+    if (dof >= 0 && dof < id.Size() && id(dof) >= 0)
+      terms.push_back(std::make_pair(id(dof), 1.0));
+  } else if (dof >= 0 && dof < T->noRows()) {
+    for (int j=0; j<T->noCols() && j<id.Size(); j++)
+      if ((*T)(dof,j) != 0.0 && id(j) >= 0)
+	terms.push_back(std::make_pair(id(j), (*T)(dof,j)));
+  }
+
+  return terms;
+}
+
+double
+StaticIntegrator::sumTerms(const EquationTerms &terms, const Vector &x)
+{
+  double sum = 0.0;
+  for (size_t i=0; i<terms.size(); i++)
+    sum += terms[i].second*x(terms[i].first);
+  return sum;
+}
+
 int
 StaticIntegrator::commitPathStep(const Vector *deltaUstep)
 {
