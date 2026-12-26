@@ -152,6 +152,32 @@ def test_a_failure_in_a_stretched_last_step_ends_the_analysis():
    assert 1 <= attempts <= 30, attempts
 
 
+@pytest.mark.parametrize('dtmin', [1e-3, 1e-5])
+@pytest.mark.parametrize('jd', [1, 2, 5, 10, 50])
+def test_steps_get_shorter_until_dtmin_where_the_solver_fails(jd, dtmin):
+   # A spring that yields at 1.0 under the load 10 t, without mass: at t = 0.1
+   # there is no stiffness left, and the solver fails at once, after a single
+   # iteration. That count says nothing of how long the next attempt may be:
+   # for Jd 5 it asks for one five times as long, and the analysis stopped at
+   # 0.09, three orders above dtMin, though every step up to 0.1 can be made.
+   # A failed step is now followed by one at most half as long, so the
+   # analysis ends less than dtMin before the time where the spring yields.
+   ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+   ops.node(1, 0.0); ops.node(2, 0.0); ops.fix(1, 1)
+   ops.uniaxialMaterial('ElasticPP', 1, 100.0, 0.01)
+   ops.element('zeroLength', 1, 1, 2, '-mat', 1, '-dir', 1)
+   ops.timeSeries('Linear', 1, '-factor', 10.0); ops.pattern('Plain', 1, 1); ops.load(2, 1.0)
+   ops.constraints('Plain'); ops.numberer('Plain'); ops.system('FullGeneral')
+   ops.test('NormDispIncr', 1e-10, 10); ops.algorithm('Newton'); ops.integrator('Newmark', 0.5, 0.25)
+   ops.analysis('VariableTransient')
+   result = ops.analyze(30, 0.01, dtmin, 0.01, jd)
+   t, u = ops.getTime(), ops.nodeDisp(2, 1)
+   ops.wipe()
+   assert result < 0
+   assert 0.1 - 1.001 * dtmin <= t <= 0.1 + 1e-9
+   assert u == pytest.approx(10.0 * t / 100.0, abs=1e-9)
+
+
 @pytest.mark.parametrize('dt,n', SHORT)
 def test_steps_at_dt_end_at_the_total(dt, n):
    _oscillator()
