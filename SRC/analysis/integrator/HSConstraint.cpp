@@ -187,13 +187,14 @@ HSConstraint::update(const Vector &dU)
            + 
            psi_f2 * (f_ext^f_ext);
     
-    double a2 = 2.0 *(
+    // a1 dLambda^2 + 2 a2 dLambda + a3 = 0
+    double a2 = (
            psi_u2/u_ref2*(((*deltaUhat)^(*deltaUbar))+((*deltaUhat)^(*deltaUstep)))
            +
            psi_f2*deltaLambdaStep  * (f_ext^f_ext));
     
     double a3 = 
-           psi_u2/u_ref2 * ((*deltaUstep)+(*deltaUbar))^((*deltaUstep)+(*deltaUbar)) 
+           psi_u2/u_ref2 * (((*deltaUstep)+(*deltaUbar))^((*deltaUstep)+(*deltaUbar))) 
            - 
            arcLength2 
            + 

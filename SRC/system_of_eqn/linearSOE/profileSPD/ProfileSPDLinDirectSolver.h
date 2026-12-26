@@ -52,6 +52,7 @@ class ProfileSPDLinDirectSolver : public ProfileSPDLinSolver
     virtual int solve(void);        
     virtual int setSize(void);    
     double getDeterminant(void);
+    int getDeterminantSign(void);
 
     
     virtual int factor(int n);
