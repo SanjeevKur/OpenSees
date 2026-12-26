@@ -101,11 +101,24 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
   double currentTimeIncr = 0.0;
   double currentDt = dT;
   double incrBound = 0.0;   // on the rounding of the summed currentTimeIncr
+  double failedDt = 0.0;    // the length of the attempt that has just failed (0 after a success)
+  int failure = 0;          // and what it returned
 
   // loop until analysis has performed the total time incr requested: the
   // sum is at the total within its bound on rounding (a sum one ulp short,
   // as ten steps of 0.1 give, took another whole step)
   while (sumShortOfTotal(currentTimeIncr, totalTimeIncr, incrBound)) {
+
+    // after a failure the next attempt must be shorter than the one that
+    // failed; if it is not, the analysis stops with that failure (with Jd
+    // larger than the iterations the test allows, a failed step was tried
+    // again as long or longer, for ever)
+    if (failedDt > 0.0 && !(currentDt < failedDt)) {
+      opserr << "VariableTimeStepDirectIntegrationAnalysis::analyze() - ";
+      opserr << " failed at time " << theDom->getCurrentTime();
+      opserr << ": the step that failed (" << failedDt << ") is not followed by a shorter one\n";
+      return failure;
+    }
 
     if (theModel->analysisStep(currentDt) < 0) {
       opserr << "DirectIntegrationAnalysis::analyze() - the AnalysisModel failed in newStepDomain";
@@ -169,6 +182,7 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
     if (result >= 0) {
       currentTimeIncr += currentDt;
       incrBound += roundingOfSum(currentTimeIncr);
+      failedDt = 0.0;
     } else {
 
       // invoke the revertToLastCommit
@@ -183,7 +197,10 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
       }
 
       
-      // if still here reset result for next loop
+      // if still here reset result for next loop (the next attempt must
+      // be shorter than this one)
+      failedDt = currentDt;
+      failure = result;
       result = 0;
     }
 
