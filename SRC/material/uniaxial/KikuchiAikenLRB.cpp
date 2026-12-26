@@ -192,6 +192,9 @@ KikuchiAikenLRB::KikuchiAikenLRB(int tag, int type, double ar, double hr, double
   commitDDeformLastSign = 0;
   commitIdxRev=0;
 
+  keq = u = n = p = a = c = xm = fm = 0.0;
+  commitKeq = commitU = commitN = commitP = commitA = commitC = commitXm = commitFm = 0.0;
+
   revB[0] = 0.0;
 
 
@@ -251,6 +254,10 @@ KikuchiAikenLRB::setTrialStrain(double strain, double strainRate)
   // deformation -> strain -> stress  -> force
   //                strain -> modulus -> spring constant
 
+  // every trial starts from the committed state: the elastic flag, the
+  // maximum strain and the model parameters are otherwise left by the
+  // previous trial, and the early return below keeps them
+  this->revertToLastCommit();
 
   //(input: deformation->strain)
   trialDeform = strain;
@@ -556,6 +563,9 @@ KikuchiAikenLRB::commitState(void)
   commitDDeformLastSign = trialDDeformLastSign;
   commitIdxRev = trialIdxRev;
 
+  commitKeq = keq; commitU = u; commitN = n; commitP = p; commitA = a;
+  commitC = c; commitXm = xm; commitFm = fm;
+
   return 0;
 }
 
@@ -574,6 +584,9 @@ KikuchiAikenLRB::revertToLastCommit(void)
   trialDDeform = commitDDeform;
   trialDDeformLastSign = commitDDeformLastSign;
   trialIdxRev = commitIdxRev;
+
+  keq = commitKeq; u = commitU; n = commitN; p = commitP; a = commitA;
+  c = commitC; xm = commitXm; fm = commitFm;
 
   return 0;
 }
@@ -605,6 +618,9 @@ KikuchiAikenLRB::revertToStart(void)
   commitDDeform = 0.0;
   commitDDeformLastSign = 0;
   commitIdxRev=0;
+
+  keq = u = n = p = a = c = xm = fm = 0.0;
+  commitKeq = commitU = commitN = commitP = commitA = commitC = commitXm = commitFm = 0.0;
 
   revB[0] = 0.0;
 
@@ -658,6 +674,15 @@ KikuchiAikenLRB::getCopy(void)
   theCopy->commitDDeformLastSign = commitDDeformLastSign;
   theCopy->commitIdxRev = commitIdxRev;
 
+  theCopy->commitKeq = commitKeq;
+  theCopy->commitU = commitU;
+  theCopy->commitN = commitN;
+  theCopy->commitP = commitP;
+  theCopy->commitA = commitA;
+  theCopy->commitC = commitC;
+  theCopy->commitXm = commitXm;
+  theCopy->commitFm = commitFm;
+
   return theCopy;
 }
 
@@ -677,7 +702,7 @@ KikuchiAikenLRB::sendSelf(int cTag, Channel &theChannel)
     return -1;
   }  
 
-  Vector data(18+3+11+6*numIdx);
+  Vector data(18+3+11+6*numIdx+8);
   data(0) = Ar;
   data(1) = Hr;
   data(2) = Gr;
@@ -720,9 +745,19 @@ KikuchiAikenLRB::sendSelf(int cTag, Channel &theChannel)
     data(32 + 2*numIdx + i) = revXEnd[i];
     data(32 + 3*numIdx + i) = revQ2End[i];
     data(32 + 4*numIdx + i) = revB[i];
-    data(32 + 5*numIdx + i) = revAlpha[i];                    
+    data(32 + 5*numIdx + i) = revAlpha[i];
   }
-  
+
+  // committed model parameters, after the reversal points
+  data(32 + 6*numIdx    ) = commitKeq;
+  data(32 + 6*numIdx + 1) = commitU;
+  data(32 + 6*numIdx + 2) = commitN;
+  data(32 + 6*numIdx + 3) = commitP;
+  data(32 + 6*numIdx + 4) = commitA;
+  data(32 + 6*numIdx + 5) = commitC;
+  data(32 + 6*numIdx + 6) = commitXm;
+  data(32 + 6*numIdx + 7) = commitFm;
+
   res = theChannel.sendVector(this->getDbTag(), cTag, data);
   if (res < 0) {
     opserr << "KikuchiAikenLRB::sendSelf - failed to send vector data" << endln;
@@ -751,7 +786,7 @@ KikuchiAikenLRB::recvSelf(int cTag, Channel &theChannel,
 
   this->setType(Type);
   
-  Vector data(18+3+11+6*numIdx);
+  Vector data(18+3+11+6*numIdx+8);
   res = theChannel.recvVector(this->getDbTag(), cTag, data);
   if (res < 0) {
     opserr << "KikuchiAikenLRB::recvSelf - failed to receive vector data" << endln;
@@ -815,6 +850,15 @@ KikuchiAikenLRB::recvSelf(int cTag, Channel &theChannel,
     revB[i]     = data(32 + 4*numIdx + i);
     revAlpha[i] = data(32 + 5*numIdx + i);
   }
+
+  commitKeq = data(32 + 6*numIdx    );
+  commitU   = data(32 + 6*numIdx + 1);
+  commitN   = data(32 + 6*numIdx + 2);
+  commitP   = data(32 + 6*numIdx + 3);
+  commitA   = data(32 + 6*numIdx + 4);
+  commitC   = data(32 + 6*numIdx + 5);
+  commitXm  = data(32 + 6*numIdx + 6);
+  commitFm  = data(32 + 6*numIdx + 7);
 
   this->revertToLastCommit();
   
