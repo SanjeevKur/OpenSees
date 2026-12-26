@@ -438,8 +438,9 @@ int HHTHSIncrLimit_TP::domainChanged()
     (*Ut) = *U;
     (*Utdot) = *Udot;
     (*Utdotdot) = *Udotdot;
-    if (theModel->applyLoadDomain(theModel->getCurrentDomainTime()) < 0)  {
-        opserr << "WARNING HHTHSIncrLimit_TP::domainChanged() - failed to apply the load at the start\n";
+    if (theModel->applyLoadDomain(theModel->getCurrentDomainTime()) < 0 ||
+        theModel->updateDomain() < 0)  {  // the elements take a start velocity too
+        opserr << "WARNING HHTHSIncrLimit_TP::domainChanged() - failed to set the load and the elements at the start\n";
         return -1;
     }
 
