@@ -151,15 +151,19 @@ FireLoadPattern::applyLoad(double time)
 {
 	// first determine the load factor
   if (theSeries1 != 0 && isConstant != 0) {
-    loadFactors(0) = theSeries1->getFactor(time);
-    loadFactors(1) = theSeries2->getFactor(time);
-    loadFactors(2) = theSeries3->getFactor(time);
-    loadFactors(3) = theSeries4->getFactor(time);
-    loadFactors(4) = theSeries5->getFactor(time);
-    loadFactors(5) = theSeries6->getFactor(time);
-    loadFactors(6) = theSeries7->getFactor(time);
-    loadFactors(7) = theSeries8->getFactor(time);
-    loadFactors(8) = theSeries9->getFactor(time);
+    // the time is the domain's running sum: the series decide their limits
+    // within the domain's bound on that sum's rounding
+    Domain *theDomain = this->getDomain();
+    double tol = (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0;
+    loadFactors(0) = theSeries1->getFactorAt(time, tol);
+    loadFactors(1) = theSeries2->getFactorAt(time, tol);
+    loadFactors(2) = theSeries3->getFactorAt(time, tol);
+    loadFactors(3) = theSeries4->getFactorAt(time, tol);
+    loadFactors(4) = theSeries5->getFactorAt(time, tol);
+    loadFactors(5) = theSeries6->getFactorAt(time, tol);
+    loadFactors(6) = theSeries7->getFactorAt(time, tol);
+    loadFactors(7) = theSeries8->getFactorAt(time, tol);
+    loadFactors(8) = theSeries9->getFactorAt(time, tol);
   }
   //this is a fire load pattern so we always need multiple timeseries
 	NodalLoad *nodLoad;
