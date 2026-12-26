@@ -24,6 +24,11 @@ step went back, and the path ran down the way it had come, with every analyze
 returning 0 (ArcLength: 22 of 39 arc lengths). The step now goes to the side on
 which the displacements continue the last one, as EQPath does.
 
+The first equation of ProfileSPD. The solver goes on with a negative pivot,
+which a tangent beyond a limit point has, but not in the first equation: with
+a spring of 8 the path stopped in ProfileSPD where the arch's own stiffness is
+-8, and went on when the nodes were numbered the other way round.
+
 The oracle is the closed form of a shallow arch (half of it, one free degree
 of freedom): P = EA (l0 - l)/l0 (h - v)/l, l = sqrt(b^2 + (h - v)^2).
 """
@@ -103,6 +108,35 @@ def test_the_path_goes_on_beyond_the_limit_point_for_every_arc_length(integrator
          if v > 0.95:
             break
       assert v > 0.95, (arc, v)
+
+
+def _softening(system, a, b, stiffness=-11.0):
+   """A spring of 8 on one of another stiffness; the displacements of its two ends."""
+   ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+   for n in (1, 2, 3):
+      ops.node(n, 0.0)
+   ops.fix(1, 1)
+   ops.uniaxialMaterial('Elastic', 1, stiffness); ops.uniaxialMaterial('Elastic', 2, 8.0)
+   ops.element('zeroLength', 1, 1, a, '-mat', 1, '-dir', 1)
+   ops.element('zeroLength', 2, a, b, '-mat', 2, '-dir', 1)
+   ops.timeSeries('Linear', 1); ops.pattern('Plain', 1, 1); ops.load(b, 1.0)
+   ops.constraints('Plain'); ops.numberer('Plain'); ops.system(system)
+   ops.algorithm('Linear'); ops.integrator('LoadControl', 1.0); ops.analysis('Static')
+   return ops.analyze(1), ops.nodeDisp(a, 1), ops.nodeDisp(b, 1)
+
+
+@pytest.mark.parametrize('system, digits', [('ProfileSPD', 1e-14), ('SProfileSPD', 1e-6), ('FullGeneral', 1e-14)])
+@pytest.mark.parametrize('a, b', [(2, 3), (3, 2)], ids=['numbered first', 'numbered second'])
+def test_a_negative_pivot_is_solved_in_every_equation(system, digits, a, b):
+   result, u, w = _softening(system, a, b)
+   assert result == 0
+   assert u == pytest.approx(-1.0/11.0, rel=digits)
+   assert w == pytest.approx(-1.0/11.0 + 1.0/8.0, rel=digits)
+
+
+@pytest.mark.parametrize('system', ['ProfileSPD', 'SProfileSPD'])
+def test_a_first_pivot_of_zero_is_refused(system):
+   assert _softening(system, 2, 3, -8.0)[0] < 0
 
 
 def test_minunbaldispnorm_goes_on_for_every_load_step():

@@ -182,12 +182,13 @@ ProfileSPDLinDirectSolver::solve(void)
 	// if the matrix has not been factored already factor it into U^t D U
 	// storing D^-1 in invD as we go
 
+	// a negative pivot is accepted, here as for the other equations below
 	double a00 = theSOE->A[0];
-	if (a00 <= 0.0) {
+	if (a00 == 0.0 || fabs(a00) <= minDiagTol) {
 	  opserr << "ProfileSPDLinDirectSolver::solve() - ";
-	  opserr << " aii < 0 (i, aii): (0,0)\n"; 
+	  opserr << " aii < minDiagTol (i, aii): (0, " << a00 << ")\n";
 	  return(-2);
-	}    
+	}
 	
         invD[0] = 1.0/theSOE->A[0];	
 	
