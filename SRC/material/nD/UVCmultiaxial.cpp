@@ -268,7 +268,9 @@ int UVCmultiaxial::returnMapping() {
   yieldStress = calculateYieldStress();
   isotropicModulus = calculateIsotropicModulus();
   yieldFunction = stressRelativeNorm - sqrt(2. / 3.) * yieldStress;
-  if (yieldFunction > RETURN_MAP_TOL) {
+  const double yieldTol = RETURN_MAP_TOL *
+    (initialYield + sqrt(dotprod6(stressTrial, stressTrial)) + stressRelativeNorm);
+  if (yieldFunction > yieldTol) {
     converged = false;
   }
 
@@ -296,7 +298,7 @@ int UVCmultiaxial::returnMapping() {
     strainPEqTrial = strainPEqConverged + sqrt(2. / 3.) * consistParam;
 
     // Check convergence
-    if (fabs(pMultNumer) < RETURN_MAP_TOL) {
+    if (fabs(pMultNumer) < yieldTol) {
       converged = true;
     }
   }
@@ -324,12 +326,12 @@ int UVCmultiaxial::returnMapping() {
   calculateStiffness(consistParam, stressRelativeNorm, alphaDiff);
 
   // Warn the user if the algorithm did not converge
-  if (iterationNumber >= MAXIMUM_ITERATIONS - 1) {
+  if (!converged) {
     opserr << "UVCmultiaxial::returnMapping return mapping in UVCmultiaxial did not converge!" << endln;
     opserr << "\tDelta epsilon 11 = " << strainTrial[0] - strainConverged[0] << endln;
     opserr << "\tDelta epsilon 22 = " << strainTrial[1] - strainConverged[1] << endln;
     opserr << "\tDelta epsilon 12 = " << strainTrial[3] - strainConverged[3] << endln;
-    opserr << "\tExiting with yield function = " << pMultNumer << " > " << RETURN_MAP_TOL << endln;
+    opserr << "\tExiting with yield function = " << pMultNumer << " > " << yieldTol << endln;
     ret_val = -1;
   }
 
