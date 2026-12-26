@@ -147,6 +147,8 @@ private:
 	double CgammaF;
 	double gammaKUsed;
 	double gammaFUsed;
+	double CgammaKUsed;	// committed gammaKUsed
+	double CgammaFUsed;	// committed gammaFUsed
 
 	// Trial Material History Parameters
 	int Tstate;
@@ -179,6 +181,7 @@ private:
 
 	void SetEnvelope(void);
 	void getstate(double, double);
+	void restoreCommittedDamage(void);
 	double posEnvlpStress(double);
 	double posEnvlpTangent(double);
 	double negEnvlpStress(double);
