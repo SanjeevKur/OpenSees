@@ -326,8 +326,6 @@ ElementRecorderRMS::ElementRecorderRMS(const ID *ele,
    runningTotal(0), currentData(0), count(0),
   initializationDone(false), responseArgs(0), numArgs(0), addColumnInfo(0)
 {
-  opserr << "ElementRMS:: constructor\n";
-
   if (ele != 0) {
     numEle = ele->Size();
     eleID = new ID(*ele);
@@ -372,15 +370,11 @@ ElementRecorderRMS::~ElementRecorderRMS()
   if (eleID != 0)
     delete eleID;
 
-  opserr << "ElementRMS DESTRUCTOR\n";
-
   if (theHandler != 0 && currentData != 0) {
 
     theHandler->tag("Data"); // Data
 
     if (runningTotal != 0) {
-
-      opserr << "ElementRMS DESTRUCTOR - runin\n" << runningTotal->Size() << "\n";
 
       for (int j=0; j<runningTotal->Size(); j++) {
 	// per column: an element removed during the analysis stopped adding
@@ -897,14 +891,11 @@ ElementRecorderRMS::initialize(void)
       if (theEle == 0) {
 	theResponses[i] = 0;
       } else {
-	opserr << *theEle;
-
-	for (int a=0; a<numArgs; a++)
-	  opserr << responseArgs[i];
-
+	// (debugging output was printed here: each element, and the response
+	// words indexed by the element's position, which read past the words
+	// for a second element and ended the program)
 	theResponses[i] = theEle->setResponse((const char **)responseArgs, numArgs, *theHandler);
 	if (theResponses[i] != 0) {
-	  opserr << "HAS RESPONSE\n";
 	  // from the response type determine no of cols for each
 	  Information &eleInfo = theResponses[i]->getInformation();
 	  const Vector &eleData = eleInfo.getData();
@@ -922,8 +913,8 @@ ElementRecorderRMS::initialize(void)
 	      for (int j=0; j<numDOF; j++)
 		responseOrder[responseCount++] = i+1;
 	  }
-	} else { opserr << "NO RESPONSE\n";}
-      } 
+	}
+      }
     }
 
     theHandler->setOrder(responseOrder);
@@ -996,8 +987,6 @@ ElementRecorderRMS::initialize(void)
   //
   // create the matrix & vector that holds the data
   //
-
-  opserr << numEle << " " << numDbColumns << "\n";
 
   runningTotal = new Vector(numDbColumns);
   currentData = new Vector(numDbColumns);
