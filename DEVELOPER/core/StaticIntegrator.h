@@ -40,9 +40,12 @@
 // What: "@(#) StaticIntegrator.h, revA"
 
 #include <IncrementalIntegrator.h>
+#include <utility>
+#include <vector>
 
 class LinearSOE;
 class AnalysisModel;
+class DOF_Group;
 class FE_Element;
 class Vector;
 
@@ -87,6 +90,14 @@ class StaticIntegrator : public IncrementalIntegrator
     virtual bool getPrescribedDOF(int &node, int &dof) const;
     // whether the integrator chooses itself to which side the load goes
     virtual bool followsPath(void) const;
+
+    // The displacement of a dof of a node as a sum over the unknowns of the
+    // equations: pairs of equation and factor, none if the dof is fixed. With
+    // the transformation handler a tied dof has no equation of its own, and the
+    // equations of its group are not in the order of the dofs of the node.
+    typedef std::vector<std::pair<int, double> > EquationTerms;
+    static EquationTerms getTerms(DOF_Group &theGroup, int dof);
+    static double sumTerms(const EquationTerms &terms, const Vector &x);
 
   private:
     int directionFromDomain(const Vector &deltaUhat, const Vector &phat);  // +1, -1, or 0: no step

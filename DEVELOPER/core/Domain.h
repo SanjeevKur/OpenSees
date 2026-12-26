@@ -264,9 +264,8 @@ class Domain
       std::vector<double> disp;       // the increments, node by node in the order of getNodes()
       bool followedPath;              // made by an integrator that chooses the sign of the load
       int  node, dof;                 // the dof whose displacement was prescribed, or node = 0, dof = -1
-      double dTime;                   // the change of the load factor
     };
-    void keepStaticStep(StaticStep &&step);
+    void keepStaticStep(bool followedPath, int node, int dof);   // the one that commit() ends next
     void forgetStaticStep(void);
     const StaticStep *getStaticStep(void) const;       // 0 if there is none
 
@@ -371,6 +370,7 @@ class Domain
 
     StaticStep staticStep;            // see keepStaticStep()
     bool hasStaticStep = false;
+    bool keepNextCommit = false;
     bool partOfModel = false;
 
     // Integer array: index[i] = tag of component i
