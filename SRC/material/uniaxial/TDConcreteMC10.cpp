@@ -647,7 +647,7 @@ TDConcreteMC10::sendSelf(int commitTag, Channel &theChannel)
     return -1;
   }
 
-  Vector data(37 + 2*numHist); //ntosic
+  Vector data(37 + 2*numHist + 1); //ntosic
   data(0) =ft;    
   data(1) =Ec;
   data(2) =Ecm;  //ntosic 
@@ -692,6 +692,8 @@ TDConcreteMC10::sendSelf(int commitTag, Channel &theChannel)
     data(37 + 2*i) = TIME_i[i];
     data(38 + 2*i) = DSIG_i[i];
   }
+  // the committed time in full (TIME_i is float), after the history
+  data(37 + 2*numHist) = tCommitted;
 
   if (theChannel.sendVector(this->getDbTag(), commitTag, data) < 0) {
     opserr << "TDConcreteMC10::sendSelf() - failed to sendSelf\n";
@@ -711,7 +713,7 @@ TDConcreteMC10::recvSelf(int commitTag, Channel &theChannel,
   }
   int numHist = (idata(0) < 5000) ? idata(0) + 1 : 5000;
 
-  Vector data(37 + 2*numHist); //ntosic
+  Vector data(37 + 2*numHist + 1); //ntosic
 
   if (theChannel.recvVector(this->getDbTag(), commitTag, data) < 0) {
     opserr << "TDConcreteMC10::recvSelf() - failed to recvSelf\n";
@@ -759,6 +761,7 @@ TDConcreteMC10::recvSelf(int commitTag, Channel &theChannel,
     TIME_i[i] = data(37 + 2*i);
     DSIG_i[i] = data(38 + 2*i);
   }
+  tCommitted = data(37 + 2*numHist);
 
   // the trial state as after a commit
   iter = 0;
