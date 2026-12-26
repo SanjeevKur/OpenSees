@@ -159,9 +159,17 @@ TimeSeries *MPAccSeries::getCopy()
 
 double MPAccSeries::getFactor(double pseudoTime)
 {
+    return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double MPAccSeries::getFactorAt(double pseudoTime, double timeTolerance)
+{
     static double onepi = 2*asin(1.0);
 
-    if (pseudoTime >= tStart && pseudoTime <= tFinish)  {
+    // the window is closed: a time at tStart or tFinish within the
+    // tolerance is in it
+    if (!isBefore(pseudoTime, tStart, timeTolerance) &&
+        !isAfter(pseudoTime, tFinish, timeTolerance))  {
         double part2 = gammaMP * sin((2 * onepi * pseudoTime) / period - onepi * gammaMP + (nuMP * onepi)/180) * (1 - cos((2 * onepi * pseudoTime) / (period * gammaMP)));
         return ((AFactor * onepi) / (period * gammaMP)) * (sin((2 * onepi * pseudoTime) / (period * gammaMP)) * (cos((2 * onepi * pseudoTime) / period - onepi * gammaMP + (nuMP * onepi)/180)) - part2);
     }
