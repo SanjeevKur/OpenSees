@@ -225,13 +225,14 @@ int HHTHSFixedNumIter_TP::newStep(double _deltaT)
 
 int HHTHSFixedNumIter_TP::revertToLastStep()
 {
-    // set response at t+deltaT to be that at t .. for next step
+    // set response at t+deltaT to be that at t .. for next step; the history
+    // (Ut, Utm1, Utm2) is moved on in commit(), not in newStep, so there is
+    // nothing to move back (it was moved back here: every failed or refused
+    // step set the response at t to the one of the step before)
     if (U != 0)  {
         (*U) = *Ut;
         (*Udot) = *Utdot;
         (*Udotdot) = *Utdotdot;
-        (*Ut) = *Utm1;
-        (*Utm1) = *Utm2;
     }
     
     return 0;

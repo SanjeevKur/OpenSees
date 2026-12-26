@@ -155,6 +155,17 @@ AlphaOSGeneralized::~AlphaOSGeneralized()
 
 int AlphaOSGeneralized::newStep(double _deltaT)
 {
+    // the response at t is the committed one: take it before any check that
+    // can refuse the step, so that revertToLastStep(), which the analysis
+    // calls when newStep fails, restores it (taken after the checks, a
+    // refused step, e.g. dT = 0, left the response of the step before in Ut,
+    // and the analysis went one step back)
+    if (U != 0) {
+        (*Ut) = *U;
+        (*Utdot) = *Udot;
+        (*Utdotdot) = *Udotdot;
+    }
+
     updateCount = 0;
     
     if (beta == 0 || gamma == 0 )  {
@@ -183,10 +194,7 @@ int AlphaOSGeneralized::newStep(double _deltaT)
         return -3;
     }
     
-    // set response at t to be that at t+deltaT of previous step
-    (*Ut) = *U;
-    (*Utdot) = *Udot;
-    (*Utdotdot) = *Udotdot;
+    // (the response at t was taken at the start)
     
     // determine new displacements and velocities at time t+deltaT
     U->addVector(1.0, *Utdot, deltaT);

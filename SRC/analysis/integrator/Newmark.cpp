@@ -156,6 +156,17 @@ Newmark::~Newmark()
 
 int Newmark::newStep(double deltaT)
 {
+    // the response at t is the committed one: take it before any check that
+    // can refuse the step, so that revertToLastStep(), which the analysis
+    // calls when newStep fails, restores it (taken after the checks, a
+    // refused step, e.g. dT = 0, left the response of the step before in Ut,
+    // and the analysis went one step back)
+    if (U != 0) {
+        (*Ut) = *U;
+        (*Utdot) = *Udot;
+        (*Utdotdot) = *Udotdot;
+    }
+
     if ((beta == 0 || gamma == 0) && displ != 3)  {
         opserr << "Newmark::newStep() - error in variable\n";
         opserr << "gamma = " << gamma << " beta = " << beta << endln;
@@ -207,9 +218,7 @@ int Newmark::newStep(double deltaT)
 
     converged = true;
 
-    (*Ut) = *U;        
-    (*Utdot) = *Udot;  
-    (*Utdotdot) = *Udotdot;
+    // (the response at t was taken at the start)
     
     if (displ == 1)  {    
         // determine new velocities and accelerations at t+deltaT
