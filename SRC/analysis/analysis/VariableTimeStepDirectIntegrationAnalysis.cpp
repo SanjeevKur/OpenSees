@@ -88,9 +88,15 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
   // short took another whole step past the end)
   while (TimeSeries::isBefore(currentTimeIncr, totalTimeIncr, incrBound)) {
 
-    // the last step ends at the total, not past it
-    if (currentDt > totalTimeIncr - currentTimeIncr)
-      currentDt = totalTimeIncr - currentTimeIncr;
+    // the last step ends at the total, not past it, and no step is left
+    // shorter than dtMin: when what would remain after this step is shorter
+    // than dtMin, this step takes all of it (in two equal steps where one
+    // would be longer than dtMax)
+    double remaining = totalTimeIncr - currentTimeIncr;
+    if (currentDt >= remaining)
+      currentDt = remaining;
+    else if (remaining - currentDt < dtMin)
+      currentDt = (remaining <= dtMax) ? remaining : 0.5*remaining;
 
     if (theModel->analysisStep(currentDt) < 0) {
       opserr << "DirectIntegrationAnalysis::analyze() - the AnalysisModel failed in newStepDomain";
@@ -207,9 +213,11 @@ VariableTimeStepDirectIntegrationAnalysis::determineDt(double dT,
   newDt *= factor;
   
   // ensure: dtMin <~~ dT <= dtMax
+  // (dtMin itself, not dtMin - DBL_EPSILON: a failure at dtMin already ends
+  // the analysis, and steps a hair short of dtMin added up short of the
+  // total, leaving a meaningless last step of the difference)
   if (newDt < dtMin)
-    newDt = dtMin - DBL_EPSILON;  // to ensure we get out of the analysis 
-                               // loop if can't converge on next step
+    newDt = dtMin;
   else if (newDt > dtMax)
     newDt = dtMax;
     
