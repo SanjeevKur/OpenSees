@@ -1744,6 +1744,9 @@ int OPS_Integrator()
     } else if (strcmp(type,"MinUnbalDispNorm") == 0) {
 	si = (StaticIntegrator*)OPS_MinUnbalDispNorm();
 
+    } else if (strcmp(type,"EQPath") == 0) {
+	si = (StaticIntegrator*)OPS_EQPath();
+
     } else if (strcmp(type,"HarmonicSteadyState") == 0 || strcmp(type,"HarmonicSS") == 0) {
 	si = (StaticIntegrator*)OPS_HarmonicSteadyState();
 
