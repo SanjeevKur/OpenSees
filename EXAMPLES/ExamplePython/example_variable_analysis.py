@@ -18,7 +18,7 @@ ops.pattern('Plain', 1, 1)
 ops.load(2, 100.0)
 
 ops.constraints('Transformation')
-ops.numberer('ParallelPlain')
+ops.numberer('Plain')
 ops.test('NormDispIncr', 1e-6, 6, 2)
 ops.system('ProfileSPD')
 ops.integrator('Newmark', 0.5, 0.25)
