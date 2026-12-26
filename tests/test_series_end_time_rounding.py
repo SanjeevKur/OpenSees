@@ -170,6 +170,26 @@ def test_triangle_window_last_step_is_in_it(h, ks, ke):
    assert f[ke] == pytest.approx(1.0, abs=1e-9) and f[ke + 1] == 0.0
 
 
+def _mpacc(t, period, gamma, nu, a):
+   # the Mavroeidis and Papageorgiou pulse acceleration MPAccSeries returns
+   pi = math.pi
+   phase = 2.0 * pi * t / period - pi * gamma + nu * pi / 180.0
+   part2 = gamma * math.sin(phase) * (1.0 - math.cos(2.0 * pi * t / (period * gamma)))
+   return (a * pi) / (period * gamma) * (math.sin(2.0 * pi * t / (period * gamma)) * math.cos(phase) - part2)
+
+
+@pytest.mark.parametrize('h,ks,ke', WINDOWS)
+def test_mpacc_window_first_and_last_steps_are_in_it(h, ks, ke):
+   # every step against the closed form at the time the steps add up to
+   period, gamma, nu, a = (ke - ks) * h, 2.0, 30.0, 1.5
+   f = _window_history(['MPAcc', 1, ks * h, ke * h, period, '-gammaMP', gamma, '-nuMP', nu, '-AFactor', a], h, ke)
+   t = 0.0
+   for k in range(1, ke + 2):
+      t += h
+      expected = _mpacc(t, period, gamma, nu, a) if ks <= k <= ke else 0.0
+      assert f[k] == pytest.approx(expected, rel=1e-9, abs=1e-12), (k, t)
+
+
 INTEGRATORS = [('Newmark', 0.5, 0.25), ('HHT', 0.7), ('HHT', 2.0 / 3.0),
                ('GeneralizedAlpha', 0.9, 0.8), ('CentralDifference',)]
 

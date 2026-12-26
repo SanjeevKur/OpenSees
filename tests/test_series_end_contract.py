@@ -15,8 +15,8 @@ except ModuleNotFoundError:
 # every 1/128 s from 2 to 3 (read through a static step of 0 at each time)
 # make a Path series from 2 to 3; sdfResponse of the series and of that Path
 # must agree, which they do only if the series ends where its last point is.
-# (MPAccSeries is not checked: it has no getStartTime of its own, and its
-# header cannot be edited yet.)
+# MPAccSeries had no getStartTime of its own (0), so its last point was at
+# tFinish - tStart; it returns tStart now.
 
 # a step of 2**-7 s: every sum of steps from 2 is exact, so the series is
 # read at the same times by the static steps and by sdfResponse
@@ -27,6 +27,7 @@ SERIES = {
    'Triangle': ['Triangle', 1, 2.0, 3.0, 0.4],
    'Pulse': ['Pulse', 1, 2.0, 3.0, 0.3, '-width', 0.4],
    'Ramp': ['Ramp', 1, 2.0, 1.0],
+   'MPAcc': ['MPAcc', 1, 2.0, 3.0, 1.0, '-gammaMP', 2.0, '-nuMP', 30.0],
    'Path -dt': ['Path', 1, '-dt', 0.25, '-values', 0.0, 1.0, -0.5, 0.75, 0.25, '-startTime', 2.0],
    'Path -time': ['Path', 1, '-time', 2.0, 2.3, 2.6, 3.0, '-values', 0.0, 1.0, -1.0, 0.5],
 }
