@@ -192,9 +192,11 @@ HystereticMaterial::HystereticMaterial():
 UniaxialMaterial(0, MAT_TAG_Hysteretic),
 pinchX(0.0), pinchY(0.0), damfc1(0.0), damfc2(0.0), beta(0.0),
 mom1p(0.0), rot1p(0.0), mom2p(0.0), rot2p(0.0), mom3p(0.0), rot3p(0.0),
-mom1n(0.0), rot1n(0.0), mom2n(0.0), rot2n(0.0), mom3n(0.0), rot3n(0.0)
+mom1n(0.0), rot1n(0.0), mom2n(0.0), rot2n(0.0), mom3n(0.0), rot3n(0.0),
+energyA(0.0)
 {
-
+  // the object recvSelf fills (a restore): energyA, the envelope slopes and
+  // the history are set there
 }
 
 HystereticMaterial::~HystereticMaterial()
@@ -623,7 +625,15 @@ HystereticMaterial::recvSelf(int commitTag, Channel &theChannel,
 
   // Set envelope slopes
   this->setEnvelope();
-  
+
+  // the energy of the backbone, which the energy damage divides by, is not
+  // sent: compute it from the backbone as the constructors do (the three-point
+  // formula; the two-point constructor's midpoints give the same value). It
+  // was left unset, so after a restore the damage and, through it, the
+  // pinched branches took whatever the memory held.
+  energyA = 0.5 * (rot1p*mom1p + (rot2p-rot1p)*(mom2p+mom1p) + (rot3p-rot2p)*(mom3p+mom2p) +
+		   rot1n*mom1n + (rot2n-rot1n)*(mom2n+mom1n) + (rot3n-rot2n)*(mom3n+mom2n));
+
   return 0;
 }
     
