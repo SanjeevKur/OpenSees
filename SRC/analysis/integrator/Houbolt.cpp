@@ -89,25 +89,32 @@ int Houbolt::newStep(double deltaT)
     return -3;	
   }
 
-  // mark step as bootstrap or not
+  // response at t: the last committed response (U, Udot, Udotdot hold it
+  // here, after a commit or after revertToLastStep)
+  (*Ut) = *U;
+  (*Utdot) = *Udot;
+  (*Utdotdot) = *Udotdot;
+
+  // a step that is refused changes nothing: no history, no step count, no dt
+  if (deltaT <= 0.0) {
+    opserr << "Houbolt::newStep() - error in variable\n";
+    opserr << "dT = " << deltaT << endln;
+    return -2;
+  }
+
+  // mark step as bootstrap or not: step counts the steps committed with
+  // this deltaT (see commit()); the history Utm1, Utm2 is moved on only
+  // when a step is committed, so a step that fails and is tried again
+  // starts from the same history. (The history was moved here, before the
+  // step was known to succeed, and not moved back when it failed: the step
+  // tried again used a history one step out of place.)
   if ( deltaT != dt )
       step = 0;
-  else
-      step++;
 
   // get a pointer to the AnalysisModel
   AnalysisModel *theModel = this->getAnalysisModel();
 
-  // set response at t to be that at t+deltaT of previous step
   dt = deltaT;
-
-  // save storage quantites before updating
-  (*Utm2) = *Utm1;
-  (*Utm1) = *Ut;
-
-  (*Ut) = *U;        
-  (*Utdot) = *Udot;  
-  (*Utdotdot) = *Udotdot;
 
   // set the constants
   const double c1Last = c1, c2Last = c2, c3Last = c3;
@@ -153,21 +160,47 @@ int Houbolt::newStep(double deltaT)
     opserr << "Houbolt::newStep() - failed to update the domain\n";
     return -4;
   }
-  
+
+  stepTaken = true;
   return 0;
 }
 
 
 int Houbolt::revertToLastStep()
 {
-  // set response at t+deltaT to be that at t .. for next newStep
+  // set response at t+deltaT to be that at t .. for next newStep; the
+  // history and the step count are those of the committed steps and stay
+  // (step was set to 0 here, which made the two steps after any failure
+  // trapezoidal ones)
   if (U != 0)  {
-    (*U) = *Ut;        
-    (*Udot) = *Utdot;  
+    (*U) = *Ut;
+    (*Udot) = *Utdot;
     (*Udotdot) = *Utdotdot;
-      
-      // this is crude, should be based on previous steps taken
-    step = 0;
+  }
+  stepTaken = false;
+
+  return 0;
+}
+
+
+int Houbolt::commit(void)
+{
+  int res = this->TransientIntegrator::commit();
+  if (res < 0)
+    return res;
+
+  // the step from t to t+deltaT is accepted: the response at t becomes the
+  // one at t-deltaT for the next step, and so on. Only a commit that ends a
+  // step of this integrator does so: the analysis also commits without a
+  // step (DirectIntegrationAnalysis::initialize), and the history must not
+  // move then.
+  if (stepTaken) {
+    if (Utm2 != 0 && Utm1 != 0 && Ut != 0) {
+      (*Utm2) = *Utm1;
+      (*Utm1) = *Ut;
+    }
+    step++;
+    stepTaken = false;
   }
 
   return 0;
@@ -215,7 +248,12 @@ int Houbolt::domainChanged()
     LinearSOE *theLinSOE = this->getLinearSOE();
     const Vector &x = theLinSOE->getX();
     int size = x.Size();
-    
+
+    // the history Utm1, Utm2 is made anew (zero) or numbered by the old
+    // equations: start again with the trapezoidal steps
+    step = 0;
+    stepTaken = false;
+
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {
         

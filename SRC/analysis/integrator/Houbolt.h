@@ -60,10 +60,11 @@ public:
     int formEleTangent(FE_Element *theEle);
     int formNodTangent(DOF_Group *theDof);        
     
-    int domainChanged(void);    
-    int newStep(double deltaT);    
-    int revertToLastStep(void);        
+    int domainChanged(void);
+    int newStep(double deltaT);
+    int revertToLastStep(void);
     int update(const Vector &deltaU);
+    int commit(void); // an accepted step moves the history on
 
     const Vector &getVel(void);
     
@@ -77,6 +78,7 @@ public:
  private:
     int step;       // keep track of previous points performed
     double dt;      // last dt, if not same as previous we do trapezoidal step
+    bool stepTaken = false; // newStep succeeded and no commit or revert since
     
     double c1, c2, c3;                  // some constants we need to keep
     Vector *Utm2;                       // response quantities at time t-2
