@@ -177,16 +177,7 @@ PVDRecorder::~PVDRecorder()
 int
 PVDRecorder::record(int ctag, double timestamp)
 {
-    if (dT == 0.0 || timestamp - nextTime >= -dT * relDeltaTTol) {
-      if (dT > 0.0) {
-        nextTime = timestamp + dT;
-      }
-
-
-      if (dT > 0) {
-        nextTime = timestamp+dT;
-      }
-
+    if (this->isDue(timestamp, dT, relDeltaTTol, nextTime, theDomain)) {
       if(precision==0)
          return 0;
 

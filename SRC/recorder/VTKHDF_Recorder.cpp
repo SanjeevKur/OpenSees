@@ -2258,7 +2258,7 @@ int VTKHDF_Recorder::record(int commitTag, double timeStamp)
         this->writeMesh();
     }
 
-    if (deltaT == 0.0 || timeStamp - nextTimeStampToRecord >= -deltaT * relDeltaTTol) {
+    if (this->isDue(timeStamp, deltaT, relDeltaTTol, nextTimeStampToRecord, theDomain)) {
         if (this->writeStep(timeStamp) < 0) {
             opserr << "VTKHDF_Recorder::record() - writeStep() failed\n";
             return -1;
@@ -2349,10 +2349,6 @@ int VTKHDF_Recorder::record(int commitTag, double timeStamp)
                 opserr << "VTKHDF_Recorder::record() - writeLocalForce3D() failed\n";
                 return -1;
             }
-        }
-
-        if (deltaT != 0.0) {
-            nextTimeStampToRecord = timeStamp + deltaT;
         }
     }
     H5Fflush(file_id, H5F_SCOPE_GLOBAL);

@@ -90,10 +90,7 @@ PatternRecorder::record(int commitTag, double timeStamp)
   
   // where relDeltaTTol is the maximum reliable ratio between analysis time step and deltaT
   // and provides tolerance for floating point precision (see floating-point-tolerance-for-recorder-time-step.md)
-    if (deltaT == 0.0 || timeStamp - nextTimeStampToRecord >= -deltaT * relDeltaTTol) {
-
-    if (deltaT != 0.0)
-      nextTimeStampToRecord = timeStamp + deltaT;
+    if (this->isDue(timeStamp, deltaT, relDeltaTTol, nextTimeStampToRecord, theDomain)) {
     
     LoadPattern *pattern = theDomain->getLoadPattern(thePattern);
     if (pattern != 0) {
