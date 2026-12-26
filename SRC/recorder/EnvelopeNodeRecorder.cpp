@@ -1097,13 +1097,24 @@ EnvelopeNodeRecorder::initialize(void)
       return -1;
     }
 
+    // every node asked for keeps its columns; a node that does not exist is
+    // recorded as NaN, as a removed one is (it was left out, and the
+    // columns of the nodes after it moved up, without a word)
+    int numMissing = 0;
     for (int i=0; i<numNode; i++) {
       int nodeTag = (*theNodalTags)(i);
       Node *theNode = theDomain->getNode(nodeTag);
-      if (theNode != 0) {
-	theNodes[numValidNodes] = theNode;
-	numValidNodes++;
-      } 
+      theNodes[i] = theNode;
+      if (theNode == 0)
+	numMissing++;
+    }
+    numValidNodes = numNode;
+    if (numMissing != 0) {
+      opserr << "WARNING recorder EnvelopeNode: node(s) not found:";
+      for (int i=0; i<numNode; i++)
+	if (theNodes[i] == 0)
+	  opserr << " " << (*theNodalTags)(i);
+      opserr << "; their columns are recorded as NaN" << endln;
     }
   } else {
 
@@ -1190,17 +1201,14 @@ EnvelopeNodeRecorder::initialize(void)
     int nodeCount = 0;
 
     int numNode = theNodalTags->Size();
+    // every node has its columns, found or not (NaN when not)
     for (int i=0; i<numNode; i++) {
-      int nodeTag = (*theNodalTags)(i);
-      Node *theNode = theDomain->getNode(nodeTag);
-      if (theNode != 0) {
-	xmlOrder(nodeCount++) = i+1;
+      xmlOrder(nodeCount++) = i+1;
+      for (int j=0; j<numDOF; j++)
+	dataOrder(count++) = i+1;
+      if (echoTimeFlag == true) {
 	for (int j=0; j<numDOF; j++)
 	  dataOrder(count++) = i+1;
-	if (echoTimeFlag == true) {
-	  for (int j=0; j<numDOF; j++)
-	    dataOrder(count++) = i+1;
-	}
       }
     }
 
@@ -1208,7 +1216,8 @@ EnvelopeNodeRecorder::initialize(void)
   }
 
   for (int i=0; i<numValidNodes; i++) {
-    int nodeTag = theNodes[i]->getTag();
+    // a node that does not exist: the tag asked for
+    int nodeTag = (theNodes[i] != 0) ? theNodes[i]->getTag() : (*theNodalTags)(i);
 
     theHandler->tag("NodeOutput");
     theHandler->attr("nodeTag", nodeTag);
