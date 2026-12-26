@@ -3964,6 +3964,13 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
       }
     }
 
+    // the elements are updated below as Domain::update() does it, with this
+    // domain the active one: a material that reads the time (creep,
+    // shrinkage) reads it from there, and before any update of the program
+    // it would read a time of 0 and take the update for a new step
+    ops_Dt = dT;
+    ops_TheActiveDomain = this;
+
     Element *theEle;
     ElementIter &theElements = this->getElements();
     while ((theEle = theElements()) != 0) {
@@ -3971,6 +3978,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 	opserr << "Domain::recv - element with tag " << theEle->getTag() <<  " failed in recvSelf\n";
 	return -8;
       }
+      ops_TheActiveElement = theEle;
       theEle->update();
     }
 
