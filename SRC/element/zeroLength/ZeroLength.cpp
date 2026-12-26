@@ -1217,10 +1217,20 @@ ZeroLength::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBr
 
   // the Rayleigh factors (see sendSelf)
   static Vector rayleighFactors(4);
-  res += theChannel.recvVector(dataTag, commitTag, rayleighFactors);
-  if (res < 0) {
-    opserr << "ZeroLength::recvSelf -- failed to receive the Rayleigh factors\n";
-    return res;
+  if (theChannel.recvVector(dataTag, commitTag, rayleighFactors) < 0) {
+    // a database written before the Rayleigh factors were saved has none:
+    // no Rayleigh factors, as before
+    if (theChannel.isDatastore() == 0) {
+      opserr << "ZeroLength::recvSelf -- failed to receive the Rayleigh factors\n";
+      return -1;
+    }
+    rayleighFactors.Zero();
+    static bool warned = false;
+    if (warned == false) {
+      opserr << "WARNING ZeroLength::recvSelf -- the database holds no Rayleigh factors of the elements;"
+	     << " they are 0 in the restored model (set them again with the rayleigh command)\n";
+      warned = true;
+    }
   }
   alphaM = rayleighFactors(0);
   betaK = rayleighFactors(1);

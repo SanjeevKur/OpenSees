@@ -1597,8 +1597,23 @@ Node::recvSelf(int cTag, Channel &theChannel,
     // the coordinates and the Rayleigh mass factor (see sendSelf)
     Vector crdAndAlphaM(numberCrd + 1);
     if (theChannel.recvVector(dataTag, cTag, crdAndAlphaM) < 0) {
-      opserr << "Node::recvSelf() - failed to receive the Coordinate vector\n";
-      return -2;
+      // a database written before alphaM was saved holds the coordinates
+      // alone: read them, with no Rayleigh mass factor, as before
+      Vector crdOnly(numberCrd);
+      if (theChannel.isDatastore() == 0 ||
+	  theChannel.recvVector(dataTag, cTag, crdOnly) < 0) {
+	opserr << "Node::recvSelf() - failed to receive the Coordinate vector\n";
+	return -2;
+      }
+      for (int i = 0; i < numberCrd; i++)
+	crdAndAlphaM(i) = crdOnly(i);
+      crdAndAlphaM(numberCrd) = 0.0;
+      static bool warned = false;
+      if (warned == false) {
+	opserr << "WARNING Node::recvSelf() - the database holds no Rayleigh mass factor of the nodes;"
+	       << " it is 0 in the restored model (set it again with the rayleigh command)\n";
+	warned = true;
+      }
     }
     for (int i = 0; i < numberCrd; i++)
       (*Crd)(i) = crdAndAlphaM(i);
