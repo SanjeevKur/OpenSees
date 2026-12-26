@@ -1066,21 +1066,22 @@ TransformationDOF_Group::enforceSPs(int doMP)
       
       if (theMP != 0) {
 	
-	const ID &theID = this->getID();
-	
+	// The displacements since the last commit follow those of the retained
+	// node, of its free dofs too: they are set anew here, not added to.
 	int retainedNode = theMP->getNodeRetained();
 	Domain *theDomain = myNode->getDomain();
 	Node *retainedNodePtr = theDomain->getNode(retainedNode);
-	const Vector &responseR = retainedNodePtr->getTrialDisp();
+	const Vector &trialR = retainedNodePtr->getTrialDisp();
+	const Vector &commitR = retainedNodePtr->getDisp();
+	const Vector &commitC = myNode->getDisp();
 	const ID &retainedDOF = theMP->getRetainedDOFs();
-	
-	modUnbalance->Zero();    
+
+	modUnbalance->Zero();
 	for (int i=numConstrainedNodeRetainedDOF, j=0; i<modNumDOF; i++, j++) {
-	  int loc = theID(i);
-	  if (loc < 0)
-	    (*modUnbalance)(i) = responseR(retainedDOF(j));
+	  int dof = retainedDOF(j);
+	  (*modUnbalance)(i) = trialR(dof) - commitR(dof);
 	}
-	
+
 	Matrix *T = this->getT();
 	if (T != 0) {
 	  
@@ -1090,7 +1091,10 @@ TransformationDOF_Group::enforceSPs(int doMP)
 	  const ID &constrainedDOF = theMP->getConstrainedDOFs();
 	  for (int i=0; i<constrainedDOF.Size(); i++) {
 	    int cDOF = constrainedDOF(i);
-	    myNode->setTrialDisp((*unbalance)(cDOF), cDOF);
+	    // back to the last iteration first: elements read the increment since
+	    // then, and an integrator may have moved the node already
+	    myNode->setTrialDisp(myNode->getTrialDisp()(cDOF) - myNode->getIncrDeltaDisp()(cDOF), cDOF);
+	    myNode->setTrialDisp(commitC(cDOF) + (*unbalance)(cDOF), cDOF);
 	  }
 	}
       }
