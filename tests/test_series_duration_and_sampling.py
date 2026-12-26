@@ -69,6 +69,35 @@ def test_an_integrated_ground_motion_ends_at_the_records_last_point():
    assert not wrong, wrong
 
 
+CHILD_FAR_END = r'''
+try:
+   import opensees as ops
+except ModuleNotFoundError:
+   import openseespy.opensees as ops
+ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+ops.node(1, 0.0); ops.node(2, 0.0); ops.mass(2, 1.0)
+ops.uniaxialMaterial('Elastic', 1, 1.0)
+ops.element('zeroLength', 1, 1, 2, '-mat', 1, '-dir', 1)
+ops.timeSeries('Trig', 1, 0.0, 1.0e10, 1.0)
+ops.pattern('MultipleSupport', 1)
+ops.groundMotion(1, 'Plain', '-accel', 1, '-dtInt', 0.01)
+ops.imposedMotion(1, 1, 1)
+ops.constraints('Transformation'); ops.numberer('Plain'); ops.system('FullGeneral')
+ops.test('NormUnbalance', 1e-10, 10); ops.algorithm('Linear'); ops.integrator('Newmark', 0.5, 0.25)
+ops.analysis('Transient')
+ops.analyze(1, 0.01)
+print('DONE', flush=True)
+'''
+
+
+def test_an_integration_too_long_for_a_vector_is_refused_at_once():
+   # a series ending at 1e10 s integrated every 0.01 s: 1e12 samples; the
+   # count was made by adding, 1e12 times, before anything was reported
+   import subprocess, sys
+   p = subprocess.run([sys.executable, '-c', CHILD_FAR_END], capture_output=True, text=True, timeout=60)
+   assert 'more samples than a Vector can hold' in p.stderr, p.stderr[-500:]
+
+
 def test_sdf_response_of_a_record_that_starts_later():
    acc = [3.0 * math.sin(2 * math.pi * k * 0.02 / 0.7) for k in range(200)]
    ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
