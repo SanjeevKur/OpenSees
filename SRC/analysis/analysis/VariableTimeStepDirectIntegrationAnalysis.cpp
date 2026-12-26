@@ -41,6 +41,7 @@
 #include <ConvergenceTest.h>
 #include <float.h>
 #include <AnalysisModel.h>
+#include <TimeSeries.h>
 
 // Constructor
 VariableTimeStepDirectIntegrationAnalysis::VariableTimeStepDirectIntegrationAnalysis(
@@ -80,9 +81,16 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
   double totalTimeIncr = numSteps * dT;
   double currentTimeIncr = 0.0;
   double currentDt = dT;
+  double incrBound = 0.0;   // on the rounding of the summed currentTimeIncr
 
-  // loop until analysis has performed the total time incr requested
-  while (currentTimeIncr < totalTimeIncr) {
+  // loop until analysis has performed the total time incr requested: the
+  // sum is at the total when within its bound on rounding (a sum one ulp
+  // short took another whole step past the end)
+  while (TimeSeries::isBefore(currentTimeIncr, totalTimeIncr, incrBound)) {
+
+    // the last step ends at the total, not past it
+    if (currentDt > totalTimeIncr - currentTimeIncr)
+      currentDt = totalTimeIncr - currentTimeIncr;
 
     if (theModel->analysisStep(currentDt) < 0) {
       opserr << "DirectIntegrationAnalysis::analyze() - the AnalysisModel failed in newStepDomain";
@@ -144,9 +152,10 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
     // if the time step was successful increment delta T for the analysis
     // otherwise revert the Domain to last committed state & see if can go on
 
-    if (result >= 0) 
+    if (result >= 0) {
       currentTimeIncr += currentDt;
-    else {
+      incrBound += TimeSeries::roundingOfSum(currentTimeIncr);
+    } else {
 
       // invoke the revertToLastCommit
       theDom->revertToLastCommit();	    

@@ -70,6 +70,11 @@ class TimeSeries : public TaggedObject, public MovableObject
     // tolerance of 0 the plain comparison
     static bool isAfter(double pseudoTime, double limit, double timeTolerance);
     static bool isBefore(double pseudoTime, double limit, double timeTolerance);
+    // the largest rounding of an addition whose result is t (half an ulp
+    // of t): what a running sum of times adds to the bound on its rounding
+    static double roundingOfSum(double t);
+    // the span from getStartTime() to the series' last point: the last point
+    // is at getStartTime() + getDuration()
     virtual double getDuration () = 0;
     virtual double getStartTime() { return 0.0; }
     virtual double getPeakFactor () = 0;

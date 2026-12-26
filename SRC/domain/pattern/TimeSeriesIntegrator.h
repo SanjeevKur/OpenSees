@@ -53,6 +53,27 @@ class TimeSeriesIntegrator : public MovableObject
     virtual TimeSeries* differentiate(TimeSeries *theSeries, double delta) = 0;
 
   protected:
+    // The number of samples of an integration or differentiation: at the
+    // summed times start, start + delta, ... up to the series' last point
+    // (getStartTime() + getDuration()), the last one decided within the
+    // bound on the rounding of that sum (as the domain does for the
+    // analysis time). The loops sum their time the same way and read the
+    // series with getFactorAt(time, bound).
+    static long long numberOfSamples(TimeSeries *theSeries, double delta) {
+      double t = theSeries->getStartTime();
+      double end = t + theSeries->getDuration();
+      double bound = 0.0;
+      long long n = 0;
+      while (!TimeSeries::isAfter(t, end, bound)) {
+	n++;
+	double next = t + delta;
+	if (next == t)
+	  break;
+	bound += TimeSeries::roundingOfSum(next);
+	t = next;
+      }
+      return n;
+    }
 
   private:
 };

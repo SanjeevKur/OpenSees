@@ -298,7 +298,10 @@ PeerMotion::getDuration()
     opserr << "WARNING -- PeerMotion::getDuration() on empty Vector" << endln;
 	return 0.0;
   }
-  return (thePath->Size() * dT);
+  // from the first point to the last (it was one interval more)
+  if (thePath->Size() < 1)
+    return 0.0;
+  return ((thePath->Size()-1) * dT);
 }
 
 double
