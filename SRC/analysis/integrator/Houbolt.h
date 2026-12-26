@@ -79,6 +79,11 @@ public:
     int step;       // keep track of previous points performed
     double dt;      // last dt, if not same as previous we do trapezoidal step
     bool stepTaken = false; // newStep succeeded and no commit or revert since
+    // dt and step as they were before the step now attempted, which a revert
+    // gives back (a failed attempt with another dt changed both)
+    bool stepAttempted = false;
+    double dtBefore = 0.0;
+    int stepBefore = 0;
     
     double c1, c2, c3;                  // some constants we need to keep
     Vector *Utm2;                       // response quantities at time t-2

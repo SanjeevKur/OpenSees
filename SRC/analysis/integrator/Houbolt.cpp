@@ -107,7 +107,15 @@ int Houbolt::newStep(double deltaT)
   // when a step is committed, so a step that fails and is tried again
   // starts from the same history. (The history was moved here, before the
   // step was known to succeed, and not moved back when it failed: the step
-  // tried again used a history one step out of place.)
+  // tried again used a history one step out of place.) dt and step are
+  // kept as they were, so that a revert gives them back: an attempt with
+  // another dt that failed left them changed, and the step tried again with
+  // the committed dt started again with trapezoidal steps.
+  if (stepAttempted == false) {
+      dtBefore = dt;
+      stepBefore = step;
+      stepAttempted = true;
+  }
   if ( deltaT != dt )
       step = 0;
 
@@ -178,6 +186,11 @@ int Houbolt::revertToLastStep()
     (*Udotdot) = *Utdotdot;
   }
   stepTaken = false;
+  if (stepAttempted) {
+    dt = dtBefore;
+    step = stepBefore;
+    stepAttempted = false;
+  }
 
   return 0;
 }
@@ -202,6 +215,7 @@ int Houbolt::commit(void)
     step++;
     stepTaken = false;
   }
+  stepAttempted = false;
 
   return 0;
 }
@@ -253,6 +267,7 @@ int Houbolt::domainChanged()
     // equations: start again with the trapezoidal steps
     step = 0;
     stepTaken = false;
+    stepAttempted = false;
 
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {
