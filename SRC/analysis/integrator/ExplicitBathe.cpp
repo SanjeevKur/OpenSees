@@ -672,9 +672,10 @@ void ExplicitBathe::applyLocalDamping(Vector &accel, const Vector &vel) {
 }
 
 
-// Get current velocity (for modal damping interface)
+// Get the velocity of the balance (for modal damping interface): the one
+// predicted for the end of the sub-step, which the elements have too
 const Vector &ExplicitBathe::getVel() {
-    return *V_t;
+    return *V_fake;
 }
 
 // Send object state for parallel processing

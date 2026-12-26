@@ -541,7 +541,8 @@ int HHTHSFixedNumIter::commit(void)
 const Vector &
 HHTHSFixedNumIter::getVel()
 {
-  return *Udot;
+  // the velocities of the balance, those the elements have
+  return *Ualphadot;
 }
 
 int HHTHSFixedNumIter::sendSelf(int cTag, Channel &theChannel)

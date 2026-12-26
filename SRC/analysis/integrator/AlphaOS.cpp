@@ -218,7 +218,8 @@ int AlphaOS::newStep(double _deltaT)
 const Vector &
 AlphaOS::getVel()
 {
-  return *Udot;
+  // the velocities of the balance, those the elements have
+  return *Ualphadot;
 }
 
 int AlphaOS::revertToLastStep()

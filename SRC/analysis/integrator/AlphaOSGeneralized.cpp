@@ -222,7 +222,8 @@ int AlphaOSGeneralized::newStep(double _deltaT)
 const Vector &
 AlphaOSGeneralized::getVel()
 {
-  return *Udot;
+  // the velocities of the balance, those the elements have
+  return *Ualphadot;
 }
 
 int AlphaOSGeneralized::revertToLastStep()

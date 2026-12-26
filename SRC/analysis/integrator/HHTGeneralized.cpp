@@ -438,7 +438,8 @@ int HHTGeneralized::commit(void)
 const Vector &
 HHTGeneralized::getVel()
 {
-  return *Udot;
+  // the velocities of the balance, those the elements have
+  return *Ualphadot;
 }
 
 int HHTGeneralized::sendSelf(int cTag, Channel &theChannel)
