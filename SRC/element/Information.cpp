@@ -32,6 +32,15 @@
 #include <ID.h>
 #include <Vector.h>
 #include <Matrix.h>
+#include <cmath>
+
+int
+Information::getIntValue(void) const
+{
+  if (theType == DoubleType)
+    return (int)std::lround(theDouble);
+  return theInt;
+}
 
 Information::Information() 
   :theType(UnknownType),

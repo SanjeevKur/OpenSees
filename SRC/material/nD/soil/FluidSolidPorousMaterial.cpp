@@ -315,7 +315,7 @@ int FluidSolidPorousMaterial::updateParameter(int responseID, Information &info)
 {
   if (responseID == 1) {
     //    opserr << "FluidSolidPorousMaterial updateMaterialStage" << info.theInt << endln;
-    loadStagex[matN] = info.theInt;
+    loadStagex[matN] = info.getIntValue();
   }
   else if (responseID == 2) {
     //    opserr << "FluidSolidPorousMaterial combinedBulk" << info.theDouble << endln;

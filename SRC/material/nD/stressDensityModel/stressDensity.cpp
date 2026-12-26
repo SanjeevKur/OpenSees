@@ -472,7 +472,7 @@ int
 stressDensity::updateParameter(int parameterID, Information &info)
 {	
 	if (parameterID == 1) {
-		theStage = info.theInt;
+		theStage = info.getIntValue();
 	} else if (parameterID == 5) {
         theStage = (int)info.theDouble;
     } else if (parameterID == 7) {

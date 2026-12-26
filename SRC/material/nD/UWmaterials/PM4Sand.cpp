@@ -770,7 +770,7 @@ PM4Sand::updateParameter(int responseID, Information &info)
 {
 	// called updateMaterialStage in tcl file
 	if (responseID == 1) {
-		me2p = info.theInt;
+		me2p = info.getIntValue();
 	}
 	// called materialState in tcl file
 	else if (responseID == 5) {
@@ -790,7 +790,7 @@ PM4Sand::updateParameter(int responseID, Information &info)
 	}
 	//called update first call
 	else if (responseID == 8) {
-		m_FirstCall = info.theInt;
+		m_FirstCall = info.getIntValue();
 		initialize(mSigma_n);
 		opserr << this->getTag() << " initialize" << endln;
 	}

@@ -965,7 +965,7 @@ SAniSandMS::updateParameter(int responseID, Information &info)
 {
 	// called updateMaterialStage in tcl file
 	if (responseID == 1) {
-		mElastFlag = info.theInt;
+		mElastFlag = info.getIntValue();
 	}
 	// called materialState in tcl file
 	else if (responseID == 5) {
