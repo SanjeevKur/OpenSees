@@ -550,10 +550,7 @@ NodeRecorder::record(int commitTag, double timeStamp)
   // where relDeltaTTol is the maximum reliable ratio between analysis time step and deltaT
   // to provide adequate tolerance for floating point precision (default=1.0e-5)
 
-    if (deltaT == 0.0 || timeStamp - nextTimeStampToRecord >= -deltaT * relDeltaTTol) {
-
-    if (deltaT != 0.0)
-      nextTimeStampToRecord = timeStamp + deltaT;
+    if (this->isDue(timeStamp, deltaT, relDeltaTTol, nextTimeStampToRecord, theDomain)) {
 
     //
     // if need nodal reactions get the domain to calculate them
