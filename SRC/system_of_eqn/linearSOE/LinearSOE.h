@@ -84,6 +84,7 @@ class LinearSOE : public MovableObject
     virtual int getSparseA(std::vector<int>& rowIndices, std::vector<int>& colIndices, std::vector<double>& values, int baseIndex = 0);
     int saveSparseABinary(const char *fileName, int baseIndex = 0);
     virtual double getDeterminant(void);
+    virtual int getDeterminantSign(void); // 1 or -1; 0 if the solver does not know it
     virtual double normRHS(void) = 0;
 
     virtual void setX(int loc, double value) =0;

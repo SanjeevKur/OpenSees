@@ -323,8 +323,21 @@ SProfileSPDLinSolver::solve(void)
     return 0;
 }
 
+int
+SProfileSPDLinSolver::getDeterminantSign(void)
+{
+   // each negative pivot changes the sign
+   if (theSOE == 0 || theSOE->isAfactored == false)
+     return 0;
+   int sign = 1;
+   for (int i=0; i<theSOE->size; i++)
+     if (invD[i] < 0.0)
+       sign = -sign;
+   return sign;
+}
+
 double
-SProfileSPDLinSolver::getDeterminant(void) 
+SProfileSPDLinSolver::getDeterminant(void)
 {
    int theSize = theSOE->size;
    float determinant = 1.0;

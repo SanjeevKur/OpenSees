@@ -49,6 +49,11 @@ class LinearSOESolver : public MovableObject
     virtual int solve(void) = 0;
     virtual int setSize(void) = 0;
     virtual double getDeterminant(void) {return 1.0;};
+
+    // the sign of the determinant of the matrix last factored, 1 or -1;
+    // 0 where the solver does not know it. (The value itself overflows or
+    // underflows in a model of any size)
+    virtual int getDeterminantSign(void) {return 0;};
     
   protected:
     
