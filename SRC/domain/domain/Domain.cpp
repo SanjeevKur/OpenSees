@@ -471,6 +471,11 @@ Domain::addElement(Element *element)
   bool result = theElements->addComponent(element);
   if (result == true) {
     element->setDomain(this);
+    // updated as Domain::update() does it, with this domain the active one:
+    // a material that reads the time reads it from there (a restore that
+    // builds the model again adds its elements here)
+    ops_Dt = dT;
+    ops_TheActiveDomain = this;
     element->update();
     // finally check the ele has correct number of dof
 #ifdef _G3DEBUG
