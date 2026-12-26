@@ -96,7 +96,7 @@ MultiSupportPattern::~MultiSupportPattern()
 
 
 
-void 
+int
 MultiSupportPattern::applyLoad(double time)
 {
   SP_Constraint *sp;
@@ -104,6 +104,7 @@ MultiSupportPattern::applyLoad(double time)
   while ((sp = theIter()) != 0) {
     sp->applyConstraint(time);
   }
+  return 0;
 }
     
 

@@ -1288,6 +1288,19 @@ ForceBeamColumn2dThermal::zeroLoad(void)
 int
 ForceBeamColumn2dThermal::addLoad(ElementalLoad *theLoad, double loadFactor)
 {
+  // the load is evaluated later, in computeReactions and computeSectionForces;
+  // these are the types they recognise (NodalThermalAction only in
+  // computeSectionForces): refuse any other now
+  int type;
+  theLoad->getData(type, loadFactor);
+  if (type != LOAD_TAG_Beam2dUniformLoad && type != LOAD_TAG_Beam2dPointLoad &&
+      type != LOAD_TAG_Beam2dThermalAction && type != LOAD_TAG_NodalThermalAction &&
+      type != LOAD_TAG_ThermalActionWrapper) {
+    opserr << "WARNING ForceBeamColumn2dThermal (element " << this->getTag()
+           << ") cannot take the element load " << theLoad->getClassType()
+           << " (load " << theLoad->getTag() << ")\n";
+    return -1;
+  }
 
 	 counterTemperature=0;
 //----------------------------------------

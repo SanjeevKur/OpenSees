@@ -116,20 +116,24 @@ LoadControl::newStep(void)
 	return -1;
     }
 
-    // determine delta lambda for this step based on dLambda and #iter of last step
+    // determine delta lambda for this step based on dLambda and #iter of last step;
+    // it becomes the integrator's step only once the loads have been applied,
+    // so that a step refused by a load leaves the integrator as it was
     double factor = specNumIncrStep/numIncrLastStep;
-    deltaLambda *=factor;
+    double newDeltaLambda = deltaLambda*factor;
 
-    if (deltaLambda < dLambdaMin)
-      deltaLambda = dLambdaMin;
-    else if (deltaLambda > dLambdaMax)
-      deltaLambda = dLambdaMax;
-    
+    if (newDeltaLambda < dLambdaMin)
+      newDeltaLambda = dLambdaMin;
+    else if (newDeltaLambda > dLambdaMax)
+      newDeltaLambda = dLambdaMax;
+
     double currentLambda = theModel->getCurrentDomainTime();
 
-    currentLambda += deltaLambda;
-    theModel->applyLoadDomain(currentLambda);
+    currentLambda += newDeltaLambda;
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+        return -1;
 
+    deltaLambda = newDeltaLambda;
     numIncrLastStep = 0;
    
      return 0;

@@ -79,6 +79,7 @@ class ThermalActionWrapper : public ElementalLoad
   ~ThermalActionWrapper();
   
   const Vector &getData(int &type, double loadFactor);
+  const char *getClassType(void) const {return "ThermalActionWrapper";}
    
   const Vector &getIntData(const Vector& theIntCrds);
 

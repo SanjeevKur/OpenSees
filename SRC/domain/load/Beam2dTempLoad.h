@@ -56,6 +56,7 @@ class Beam2dTempLoad : public ElementalLoad
   ~Beam2dTempLoad();
   
   const Vector &getData(int &type, double loadFactor);
+  const char *getClassType(void) const {return "Beam2dTempLoad";}
   
   int sendSelf(int commitTag, Channel &theChannel);  
   int recvSelf(int commitTag, Channel &theChannel,  

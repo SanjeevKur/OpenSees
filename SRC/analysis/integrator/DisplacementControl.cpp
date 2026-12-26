@@ -285,7 +285,8 @@ DisplacementControl::newStep(void)
 
    // update model with delta lambda and delta U
    theModel->incrDisp(*deltaU); 
-   theModel->applyLoadDomain(currentLambda);
+   if (theModel->applyLoadDomain(currentLambda) < 0)
+      return -1;
    if (theModel->updateDomain() < 0) {
       opserr << "DisplacementControl::newStep - model failed to update for new dU\n";
       return -1;
@@ -343,7 +344,8 @@ int DisplacementControl::update(const Vector &dU)
 
    // update the model
    theModel->incrDisp(*deltaU);    
-   theModel->applyLoadDomain(currentLambda);    
+   if (theModel->applyLoadDomain(currentLambda) < 0)
+      return -1;
    if (theModel->updateDomain() < 0) {
       opserr << "DisplacementControl::update - model failed to update for new dU\n";
       return -1;
@@ -516,12 +518,14 @@ DisplacementControl::domainChanged(void)
    // and getting phat from unbalance.
    currentLambda = theModel->getCurrentDomainTime();
    currentLambda += 1.0;
-   theModel->applyLoadDomain(currentLambda);    
+   int loadResult = theModel->applyLoadDomain(currentLambda);
    this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
    (*phat) = theLinSOE->getB();
 
    currentLambda -= 1.0;
-   theModel->setCurrentDomainTime(currentLambda);    
+   theModel->setCurrentDomainTime(currentLambda);
+   if (loadResult < 0)
+      return -1;
 
 
    // check there is a reference load

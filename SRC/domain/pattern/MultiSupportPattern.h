@@ -45,7 +45,7 @@ class MultiSupportPattern : public LoadPattern
     MultiSupportPattern();    
     virtual ~MultiSupportPattern();
 
-    virtual void applyLoad(double time);
+    virtual int applyLoad(double time);
     virtual bool addNodalLoad(NodalLoad *);
     virtual bool addElementalLoad(ElementalLoad *);
     

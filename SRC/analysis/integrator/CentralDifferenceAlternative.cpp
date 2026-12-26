@@ -91,7 +91,8 @@ CentralDifferenceAlternative::newStep(double _deltaT)
 
   AnalysisModel *theModel = this->getAnalysisModel();
   double time = theModel->getCurrentDomainTime();
-  theModel->applyLoadDomain(time);
+  if (theModel->applyLoadDomain(time) < 0)
+    return -1;
 
   return 0;
 }

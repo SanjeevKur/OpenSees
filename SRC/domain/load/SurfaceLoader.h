@@ -36,6 +36,7 @@ class SurfaceLoader : public ElementalLoad
 		~SurfaceLoader();
 
 		const Vector &getData(int &type, double loadFactor);
+		const char *getClassType(void) const {return "SurfaceLoader";}
 
 		int sendSelf(int commitTag, Channel &theChannel);
 		int recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBroker);

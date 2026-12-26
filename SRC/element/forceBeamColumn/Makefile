@@ -6,6 +6,7 @@ OBJS       = ForceBeamColumn2d.o ForceBeamColumn3d.o \
 	ElasticForceBeamColumnWarping2d.o \
 	ForceBeamColumnCBDI2d.o ForceBeamColumnCBDI3d.o \
 	ForceBeamColumnWarping2d.o \
+	BeamElementLoads.o \
 	TclForceBeamColumnCommand.o \
 	BeamIntegration.o \
 	LobattoBeamIntegration.o \

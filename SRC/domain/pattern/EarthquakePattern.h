@@ -45,7 +45,7 @@ class EarthquakePattern : public LoadPattern
     EarthquakePattern(int tag, int classTag);
     virtual ~EarthquakePattern();
 
-    virtual void applyLoad(double time);
+    virtual int applyLoad(double time);
     virtual bool addSP_Constraint(SP_Constraint *);
     virtual bool addNodalLoad(NodalLoad *);
     virtual bool addElementalLoad(ElementalLoad *);

@@ -132,7 +132,7 @@ public:
     void cleanup(); 
 
     void setDomain(Domain *theDomain);
-    void applyLoad(double time);
+    int applyLoad(double time);
     void Print(ostream &s, int flag = 0);
     int sendSelf(int commitTag, Channel &theChannel);
     int recvSelf(int commitTag, Channel &theChannel,

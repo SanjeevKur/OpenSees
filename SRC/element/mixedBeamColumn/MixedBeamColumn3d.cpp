@@ -41,6 +41,7 @@
 #include <math.h>
 #include <ElementResponse.h>
 #include <ElementalLoad.h>
+#include <BeamElementLoads.h>
 #include <iostream>
 #include <fstream>
 #include <Node.h>
@@ -248,7 +249,7 @@ MixedBeamColumn3d::MixedBeamColumn3d (int tag, int nodeI, int nodeJ, int numSec,
   committedInternalForceOpenSees(NDM_NATURAL_WITH_TORSION),
   naturalForce(NDM_NATURAL), committedNaturalForce(NDM_NATURAL),
   lastNaturalDisp(NDM_NATURAL), committedLastNaturalDisp(NDM_NATURAL),
-  sp(0),
+  sp(0), eleLoadsChanged(false),
   Hinv(NDM_NATURAL,NDM_NATURAL), committedHinv(NDM_NATURAL,NDM_NATURAL),
   GMH(NDM_NATURAL,NDM_NATURAL), committedGMH(NDM_NATURAL,NDM_NATURAL),
   kv(NDM_NATURAL_WITH_TORSION,NDM_NATURAL_WITH_TORSION),
@@ -441,7 +442,7 @@ MixedBeamColumn3d::MixedBeamColumn3d():
   internalForceOpenSees(NDM_NATURAL_WITH_TORSION), committedInternalForceOpenSees(NDM_NATURAL_WITH_TORSION),
   naturalForce(NDM_NATURAL), committedNaturalForce(NDM_NATURAL),
   lastNaturalDisp(NDM_NATURAL), committedLastNaturalDisp(NDM_NATURAL),
-  sp(0),
+  sp(0), eleLoadsChanged(false),
   Hinv(NDM_NATURAL,NDM_NATURAL), committedHinv(NDM_NATURAL,NDM_NATURAL),
   GMH(NDM_NATURAL,NDM_NATURAL), committedGMH(NDM_NATURAL,NDM_NATURAL),
   kv(NDM_NATURAL_WITH_TORSION,NDM_NATURAL_WITH_TORSION), kvcommit(NDM_NATURAL_WITH_TORSION,NDM_NATURAL_WITH_TORSION),
@@ -874,6 +875,13 @@ const Matrix & MixedBeamColumn3d::getInitialStiff(void) {
 }
 
 const Matrix & MixedBeamColumn3d::getTangentStiff(void) {
+  // The element loads enter the internal forces only through the state determination
+  // (update()), and an integrator may apply new loads without updating the domain
+  // (LoadControl): bring them up to date first, so that the step's first residual
+  // includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   // If things haven't be initialized, then do so
   if (initialFlag == 0) {
     this->revertToStart();
@@ -892,12 +900,21 @@ const Matrix & MixedBeamColumn3d::getTangentStiff(void) {
 }
 
 const Vector & MixedBeamColumn3d::getResistingForce(void) {
+  // The element loads enter the internal forces only through the state determination
+  // (update()), and an integrator may apply new loads without updating the domain
+  // (LoadControl): bring them up to date first, so that the step's first residual
+  // includes the loads' fixed-end forces
+  if (eleLoadsChanged)
+    this->update();
+
   crdTransf->update();  // Will remove once we clean up the corotational 3d transformation -- MHS
   Vector p0Vec(p0, NDM_NATURAL);
   return crdTransf->getGlobalResistingForce(internalForceOpenSees, p0Vec);
 }
 
 int MixedBeamColumn3d::update() {
+
+  eleLoadsChanged = false;
 
   // If things haven't be initialized, then do so
   if (initialFlag == 0) {
@@ -1197,8 +1214,10 @@ const Matrix & MixedBeamColumn3d::getDamp(void) {
 }
 
 void MixedBeamColumn3d::zeroLoad(void) {
-  if (sp != 0)
+  if (sp != 0) {
     sp->Zero();
+    eleLoadsChanged = true;  // the loads applied before are removed
+  }
 
   p0[0] = 0.0;
   p0[1] = 0.0;
@@ -1208,9 +1227,19 @@ void MixedBeamColumn3d::zeroLoad(void) {
 }
 
 int MixedBeamColumn3d::addLoad(ElementalLoad *theLoad, double loadFactor) {
-
   int type;
   const Vector &data = theLoad->getData(type, loadFactor);
+
+  double L = crdTransf->getInitialLength();
+
+  // The load's reactions in the simply supported basic system and its section forces come
+  // from BeamElementLoads, shared with the other force-interpolating beam-column elements.
+  // The rows of sp are this element's section forces: P, MZ, MY.
+  if (!BeamElementLoads::addBasicReactions3d(type, data, loadFactor, L, p0)) {
+    opserr << "MixedBeamColumn3d::addLoad() -- load type unknown for element with tag: " <<
+        this->getTag() << endln;
+    return -1;
+  }
 
   if (sp == 0) {
     sp = new Matrix(NDM_SECTION,numSections);
@@ -1220,87 +1249,22 @@ int MixedBeamColumn3d::addLoad(ElementalLoad *theLoad, double loadFactor) {
     }
   }
 
-  double L = crdTransf->getInitialLength();
+  ID code(NDM_SECTION);
+  code(0) = SECTION_RESPONSE_P;
+  code(1) = SECTION_RESPONSE_MZ;
+  code(2) = SECTION_RESPONSE_MY;
 
   double xi[MAX_NUM_SECTIONS];
   beamIntegr->getSectionLocations(numSections, L, xi);
 
-  if (type == LOAD_TAG_Beam3dUniformLoad) {
-    double wy = data(0)*loadFactor;  // Transverse
-    double wz = data(1)*loadFactor;  // Transverse
-    double wx = data(2)*loadFactor;  // Axial
-
-    Matrix &s_p = *sp;
-
-    // Accumulate applied section forces due to element loads
-    for (int i = 0; i < numSections; i++) {
-      double x = xi[i]*L;
-      // Axial
-      s_p(0,i) += wx*(L-x);
-      // Moment
-      s_p(1,i) += wy*0.5*x*(x-L);
-      // Moment
-      s_p(2,i) += wz*0.5*x*(L-x);
-    }
-
-    // Accumulate reactions in basic system
-    p0[0] -= wx*L;
-    double V;
-    V = 0.5*wy*L;
-    p0[1] -= V;
-    p0[2] -= V;
-    V = 0.5*wz*L;
-    p0[3] -= V;
-    p0[4] -= V;
-
-
-  } else if (type == LOAD_TAG_Beam3dPointLoad) {
-    double Py = data(0)*loadFactor;
-    double Pz = data(1)*loadFactor;
-    double N  = data(2)*loadFactor;
-    double aOverL = data(3);
-
-    if (aOverL < 0.0 || aOverL > 1.0)
-      return 0;
-
-    double a = aOverL*L;
-
-    double Vy2 = Py*aOverL;
-    double Vy1 = Py-Vy2;
-
-    double Vz2 = Pz*aOverL;
-    double Vz1 = Pz-Vz2;
-
-    Matrix &s_p = *sp;
-
-    // Accumulate applied section forces due to element loads
-    for (int i = 0; i < numSections; i++) {
-      double x = xi[i]*L;
-      if (x <= a) {
-        s_p(0,i) += N;
-        s_p(1,i) -= x*Vy1;
-        s_p(2,i) += x*Vz1;
-      }
-      else {
-        s_p(1,i) -= (L-x)*Vy2;
-        s_p(2,i) += (L-x)*Vz2;
-      }
-    }
-
-    // Accumulate reactions in basic system
-    p0[0] -= N;
-    p0[1] -= Vy1;
-    p0[2] -= Vy2;
-    p0[3] -= Vz1;
-    p0[4] -= Vz2;
-
-
-  } else {
-    opserr << "MixedBeamColumn3d::addLoad() -- load type unknown for element with tag: " <<
-        this->getTag() << endln;
-
-    return -1;
+  // add into column i of sp directly (a Matrix stores its columns contiguously)
+  Matrix &s_p = *sp;
+  for (int i = 0; i < numSections; i++) {
+    Vector spi(&s_p(0,i), NDM_SECTION);
+    BeamElementLoads::addSectionForces3d(type, data, loadFactor, L, xi[i]*L, code, 1.0, spi);  // no shear rows
   }
+
+  eleLoadsChanged = true;
 
   return 0;
 }

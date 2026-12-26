@@ -118,7 +118,9 @@ class ShadowSubdomain: public Shadow, public Subdomain
     virtual  void setCommitTag(int newTag);    	
     virtual  void setCurrentTime(double newTime);    
     virtual  void setCommittedTime(double newTime);        
-    virtual  void applyLoad(double pseudoTime);
+    virtual  int applyLoad(double pseudoTime);
+    virtual  int startApplyLoad(double pseudoTime);
+    virtual  int finishApplyLoad(void);
     virtual  void setLoadConstant(void);    
     virtual  int  setRayleighDampingFactors(double alphaM, double betaK, double betaK0, double betaKc);
 

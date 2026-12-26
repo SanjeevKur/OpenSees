@@ -1311,11 +1311,6 @@ BeamContact3Dp::zeroLoad(void)
     return;
 }
 
-int
-BeamContact3Dp::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-    return 0;
-}
 
 int
 BeamContact3Dp::addInertiaLoadToUnbalance(const Vector &accel)

@@ -84,7 +84,6 @@ public:
   // methods for returning and applying loads
   //virtual Vector &getUVLoadVector(double q1, double q2);
   void	zeroLoad(void);
-  int addLoad(ElementalLoad* theLoad, double loadFactor);
   int addInertiaLoadToUnbalance(const Vector& accel);
 
   const	Vector& getResistingForce(void);

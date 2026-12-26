@@ -560,12 +560,6 @@ LehighJoint2d::zeroLoad(void)
 	return;
 }
 
-int 
-LehighJoint2d::addLoad(ElementalLoad *theLoad, double loadFactor)
-{
-	//not applicable
-	return 0;
-}
 
 int 
 LehighJoint2d::addInertiaLoadToUnbalance(const Vector &accel)

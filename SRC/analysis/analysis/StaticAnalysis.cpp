@@ -160,8 +160,6 @@ StaticAnalysis::analyze(int numSteps, bool flush)
 
 	
 	if (stamp != domainStamp) {
-	    domainStamp = stamp;
-
 	    result = this->domainChanged();
 
 	    if (result < 0) {
@@ -174,6 +172,7 @@ StaticAnalysis::analyze(int numSteps, bool flush)
 	if (restarted && stamp == previousStamp) {
 	    result = theIntegrator->domainChanged();
 	    if (result < 0) {
+		domainStamp = 0;   // the next analyze sets everything up again
 		opserr << "StaticAnalysis::analyze() - the integrator failed to start again from the nodes";
 		opserr << " at step " << i << " of " << numSteps << endln;
 		return -1;
@@ -263,8 +262,6 @@ StaticAnalysis::eigen(int numMode, bool generalized, bool findSmallest)
     int stamp = the_Domain->hasDomainChanged();
 
     if (stamp != domainStamp) {
-      domainStamp = stamp;
-      
       result = this->domainChanged();
       
       if (result < 0) {
@@ -361,7 +358,6 @@ StaticAnalysis::initialize(void)
     // check if domain has undergone change
     int stamp = the_Domain->hasDomainChanged();
     if (stamp != domainStamp) {
-      domainStamp = stamp;	
       if (this->domainChanged() < 0) {
 	opserr << "DirectIntegrationAnalysis::initialize() - domainChanged() failed\n";
 	return -1;
@@ -383,7 +379,12 @@ StaticAnalysis::domainChanged(void)
 
     Domain *the_Domain = this->getDomainPtr();
     int stamp = the_Domain->hasDomainChanged();
-    domainStamp = stamp;
+
+    // domainStamp names the domain state this analysis is set up for. It is
+    // recorded only when the set-up below succeeds, so that a failed set-up
+    // (an integrator that cannot apply the reference load, say) is redone by
+    // the next analyze() instead of being taken as done.
+    domainStamp = 0;
 
     // Timer theTimer; theTimer.start();
     // opserr << "StaticAnalysis::domainChanged(void)\n";
@@ -466,8 +467,9 @@ StaticAnalysis::domainChanged(void)
     }	        
 
     // if get here successful
+    domainStamp = stamp;
     return 0;
-}    
+}
 
 int 
 StaticAnalysis::setNumberer(DOF_Numberer &theNewNumberer) 
@@ -505,8 +507,9 @@ StaticAnalysis::setAlgorithm(EquiSolnAlgo &theNewAlgorithm)
     
     // invoke domainChanged() either indirectly or directly
     //    domainStamp = 0;
-    if (domainStamp != 0)
-      theAlgorithm->domainChanged();
+    // (if it fails, the next analyze sets everything up again and says so)
+    if (domainStamp != 0 && theAlgorithm->domainChanged() < 0)
+      domainStamp = 0;
 
     return 0;
 }

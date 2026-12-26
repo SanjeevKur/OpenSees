@@ -619,10 +619,6 @@ void Joint3D::zeroLoad(void)
 
 }
 
-int Joint3D::addLoad(ElementalLoad* theLoad, double loadFactor)
-{
-  return 0;
-}
 
 int Joint3D::addInertiaLoadToUnbalance(const Vector& accel)
 {

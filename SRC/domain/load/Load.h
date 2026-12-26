@@ -49,7 +49,8 @@ class Load : public DomainComponent
     virtual ~Load();
 
     // pure virtual functions
-    virtual void applyLoad(double loadfactor) =0;
+    // applyLoad returns 0, or a negative value when the load cannot be applied
+    virtual int applyLoad(double loadfactor) =0;
     virtual void applyLoadSensitivity(double loadfactor) {return;}
     
     virtual void setLoadPatternTag(int loadPaternTag);

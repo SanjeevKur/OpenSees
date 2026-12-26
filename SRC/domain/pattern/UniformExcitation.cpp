@@ -304,12 +304,12 @@ UniformExcitation::setDomain(Domain *theDomain)
   }
 }
 
-void
+int
 UniformExcitation::applyLoad(double time)
 {
     Domain *theDomain = this->getDomain();
     if (theDomain == 0)
-        return;
+        return 0;
     
     NodeIter &theNodes = theDomain->getNodes();
     Node *theNode;
@@ -363,9 +363,7 @@ UniformExcitation::applyLoad(double time)
         }
     }
     
-    this->EarthquakePattern::applyLoad(time);
-    
-    return;
+    return this->EarthquakePattern::applyLoad(time);
 }
 
 

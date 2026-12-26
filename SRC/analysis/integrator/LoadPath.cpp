@@ -105,7 +105,8 @@ LoadPath::newStep(void)
     }
     
     currentStep++;
-    theModel->applyLoadDomain(currentLambda);
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+        return -1;
     
     return 0;
 }

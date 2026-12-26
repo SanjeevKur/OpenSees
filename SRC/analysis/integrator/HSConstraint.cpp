@@ -154,7 +154,8 @@ HSConstraint::newStep(void)
 
     // update model with delta lambda and delta U
     theModel->incrDisp(*deltaU);
-    theModel->applyLoadDomain(currentLambda);
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+      return -1;
     theModel->updateDomain();
 
     return 0;
@@ -257,7 +258,8 @@ HSConstraint::update(const Vector &dU)
 
     // update the model
     theModel->incrDisp(*deltaU);
-    theModel->applyLoadDomain(currentLambda);
+    if (theModel->applyLoadDomain(currentLambda) < 0)
+      return -1;
     theModel->updateDomain();
 
     // set the X soln in linearSOE to be deltaU for convergence Test
@@ -342,11 +344,13 @@ HSConstraint::domainChanged(void)
     // and getting phat from unbalance.
     currentLambda = theModel->getCurrentDomainTime();
     currentLambda += 1.0;
-    theModel->applyLoadDomain(currentLambda);
+    int loadResult = theModel->applyLoadDomain(currentLambda);
     this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
     (*phat) = theLinSOE->getB();
     currentLambda -= 1.0;
     theModel->setCurrentDomainTime(currentLambda);
+    if (loadResult < 0)
+      return -1;
 
 
     // check there is a reference load

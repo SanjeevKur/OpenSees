@@ -2018,7 +2018,7 @@ Domain::getCreep(void) const
   return ops_Creep;
 }
 
-void
+int
 Domain::applyLoad(double timeStep)
 {
 
@@ -2041,11 +2041,14 @@ Domain::applyLoad(double timeStep)
 	if (elePtr->isSubdomain() == false)
 	    elePtr->zeroLoad();    
 
-    // now loop over load patterns, invoking applyLoad on them
+    // now loop over load patterns, invoking applyLoad on them; every pattern
+    // is applied, and the first that fails is the result
+    int result = 0;
     LoadPattern *thePattern;
     LoadPatternIter &thePatterns = this->getLoadPatterns();
     while((thePattern = thePatterns()) != 0)
-      thePattern->applyLoad(timeStep);
+      if (thePattern->applyLoad(timeStep) < 0 && result == 0)
+        result = -1;
 
     //
     // finally loop over the MP_Constraints and SP_Constraints of the domain
@@ -2068,6 +2071,8 @@ Domain::applyLoad(double timeStep)
     }
 
     ops_Dt = dT;
+
+    return result;
 }
 
 
@@ -2205,9 +2210,10 @@ Domain::revertToLastCommit(void)
     dT = 0.0;
 
     // apply load for the last committed time
-    this->applyLoad(currentTime);
+    int result = this->applyLoad(currentTime);
 
-    return this->update();
+    int ok = this->update();
+    return (result < 0) ? result : ok;
 }
 
 int
@@ -2246,9 +2252,10 @@ Domain::revertToStart(void)
     startStamp++;
 
     // apply load for the last committed time
-    this->applyLoad(currentTime);
+    int result = this->applyLoad(currentTime);
 
-    return this->update();
+    int ok = this->update();
+    return (result < 0) ? result : ok;
 }
 
 int
@@ -2279,10 +2286,10 @@ Domain::update(void)
 int
 Domain::update(double newTime, double dT)
 {
-  this->applyLoad(newTime);
+  int result = this->applyLoad(newTime);
   this->update();
 
-  return 0;
+  return result;
 }
 
 
@@ -3899,7 +3906,7 @@ Domain::calculateNodalReactions(int flag)
 {
 
   // apply load again! (for case ele load removed and record before an analysis)
-  this->applyLoad(committedTime);
+  int result = this->applyLoad(committedTime);
 
   Node *theNode;
   Element *theElement;
@@ -3912,7 +3919,7 @@ Domain::calculateNodalReactions(int flag)
   while ((theElement = theElements()) != 0)
     if (theElement->isSubdomain() == false)
       theElement->addResistingForceToNodalReaction(flag);
-  return 0;
+  return result;
 }
 
 //added by SAJalali

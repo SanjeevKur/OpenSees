@@ -203,6 +203,7 @@ class ForceBeamColumnCBDI3d: public Element
   enum {NEBD = 6};         // number of element dof's in the basic system
 
   int numEleLoads; // Number of element load objects
+  bool eleLoadsChanged; // element loads added or removed since the last state determination
   int sizeEleLoads;
   ElementalLoad **eleLoads;
   double *eleLoadFactors;

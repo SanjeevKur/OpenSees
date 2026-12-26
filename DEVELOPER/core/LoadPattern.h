@@ -82,7 +82,9 @@ class LoadPattern : public DomainComponent
     virtual SP_Constraint *removeSP_Constraint(int tag);
 
     // methods to apply loads
-    virtual void applyLoad(double pseudoTime = 0.0);
+    // applyLoad applies every load and returns 0, or a negative value if a
+    // load could not be applied
+    virtual int applyLoad(double pseudoTime = 0.0);
     virtual void setLoadConstant(void);
 	virtual void unsetLoadConstant(void);
     virtual double getLoadFactor(void);

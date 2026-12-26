@@ -216,7 +216,8 @@ int HHTHSFixedNumIter_TP::newStep(double _deltaT)
     // increment the time to t+deltaT and apply the load
     double time = theModel->getCurrentDomainTime();
     time += deltaT;
-    theModel->applyLoadDomain(time);
+    if (theModel->applyLoadDomain(time) < 0)
+        return -1;
     
     return 0;
 }
@@ -461,7 +462,10 @@ int HHTHSFixedNumIter_TP::domainChanged()
     (*Ut) = *U;
     (*Utdot) = *Udot;
     (*Utdotdot) = *Udotdot;
-    theModel->applyLoadDomain(theModel->getCurrentDomainTime());
+    if (theModel->applyLoadDomain(theModel->getCurrentDomainTime()) < 0)  {
+        opserr << "WARNING HHTHSFixedNumIter_TP::domainChanged() - failed to apply the load at the start\n";
+        return -1;
+    }
 
     // now get unbalance at last commit and store it
     // warning: this will use committed stiffness prop. damping
