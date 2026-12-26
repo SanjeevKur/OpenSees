@@ -56,6 +56,7 @@
 #include <elementAPI.h>
 
 #include <string.h>
+#include <limits>
 
 void*
 OPS_ElementRecorder()
@@ -467,13 +468,16 @@ ElementRecorder::record(int commitTag, double timeStamp)
 	    for (int j=0; j<eleData.Size(); j++)
 	      (*data)(loc++) = eleData(j);
 	  } else {
-	    int dataSize = data->Size();
+	    // the component must exist in this element's response (it was
+	    // compared with the size of the whole output row); a component the
+	    // response does not have is no data, NaN, not a measured zero
+	    int dataSize = eleData.Size();
 	    for (int j=0; j<numDOF; j++) {
 	      int index = (*dof)(j);
 	      if (index >= 0 && index < dataSize)
 		(*data)(loc++) = eleData(index);
 	      else
-		(*data)(loc++) = 0.0;
+		(*data)(loc++) = std::numeric_limits<double>::quiet_NaN();
 	    }
 	  }
 	}

@@ -481,8 +481,8 @@ ElementRecorderRMS::record(int commitTag, double timeStamp)
 	      int index = (*dof)(j);
 	      if (index >= 0 && index < dataSize)
 		(*currentData)(loc++) = eleData(index);
-	      else
-		(*currentData)(loc++) = 0.0;
+	      else // no such component: no data, not a measured zero
+		(*currentData)(loc++) = std::numeric_limits<double>::quiet_NaN();
 	    }
 	  }
 	}
