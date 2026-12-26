@@ -1608,6 +1608,10 @@ ForceBeamColumn2d::update()
     opserr << "WARNING - ForceBeamColumn2d::update - failed to get compatible ";
     opserr << "element forces & deformations for element: ";
     opserr << this->getTag() << "(dW: << " << dW << ")\n";
+    double xiReport[maxNumSections];
+    beamIntegr->getSectionLocations(numSections, crdTransf->getInitialLength(), xiReport);
+    forceBeamColumnReportSectionBalance("forceBeamColumn", this->getTag(), sections, numSections,
+					SsKept, SsrSubdivide, xiReport);
     return -1;
   }
 
