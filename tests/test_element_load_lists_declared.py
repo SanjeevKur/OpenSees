@@ -77,17 +77,27 @@ def strip_comments(text):
     return "".join(out)
 
 
-def scan(list_name):
+@pytest.fixture(scope="module")
+def sources():
+    """The text of every source file with a word that the patterns look for."""
+    texts = {".cpp": [], ".h": []}
+    for suffix, files in texts.items():
+        for path in SRC.rglob("*" + suffix):
+            text = path.read_text(encoding="latin-1")
+            if "addLoad" in text or "canTakeLoad" in text:
+                files.append((path, strip_comments(text)))
+    return texts
+
+
+def scan(list_name, sources):
     addload_re, list_re, inline_re = PAIRS[list_name]
     addload, lists = {}, {}
-    for path in SRC.rglob("*.cpp"):
-        text = strip_comments(path.read_text(encoding="latin-1"))
+    for path, text in sources[".cpp"]:
         for m in addload_re.finditer(text):
             addload.setdefault(m.group(1), str(path.relative_to(SRC)))
         for m in list_re.finditer(text):
             lists.setdefault(m.group(1), str(path.relative_to(SRC)))
-    for path in SRC.rglob("*.h"):
-        text = strip_comments(path.read_text(encoding="latin-1"))
+    for path, text in sources[".h"]:
         for m in inline_re.finditer(text):
             lists.setdefault(m.group(1), str(path.relative_to(SRC)))
     return addload, lists
@@ -95,8 +105,8 @@ def scan(list_name):
 
 @pytest.mark.skipif(not SRC.is_dir(), reason="needs the source tree")
 @pytest.mark.parametrize("list_name", sorted(PAIRS))
-def test_every_addload_has_its_list(list_name):
-    addload, lists = scan(list_name)
+def test_every_addload_has_its_list(list_name, sources):
+    addload, lists = scan(list_name, sources)
     missing = sorted(f"{c} ({p})" for c, p in addload.items()
                      if c not in lists and c not in EXEMPT)
     assert not missing, f"addLoad without {list_name}:\n  " + "\n  ".join(missing)
@@ -104,8 +114,8 @@ def test_every_addload_has_its_list(list_name):
 
 @pytest.mark.skipif(not SRC.is_dir(), reason="needs the source tree")
 @pytest.mark.parametrize("list_name", sorted(PAIRS))
-def test_every_list_has_its_addload(list_name):
-    addload, lists = scan(list_name)
+def test_every_list_has_its_addload(list_name, sources):
+    addload, lists = scan(list_name, sources)
     orphan = sorted(f"{c} ({p})" for c, p in lists.items()
                     if c not in addload and c not in EXEMPT)
     assert not orphan, f"{list_name} without addLoad:\n  " + "\n  ".join(orphan)
