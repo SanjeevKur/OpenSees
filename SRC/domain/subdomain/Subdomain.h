@@ -87,6 +87,7 @@ class Subdomain: public Element, public Domain
     virtual bool hasElement(int tag);
 
     virtual int getNumNodes(void) const;    
+    virtual bool isPartOfModel(void) const {return true;}
     virtual int commit(void);
     virtual int revertToLastCommit(void);    
     virtual int revertToStart(void);        

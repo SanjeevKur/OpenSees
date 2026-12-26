@@ -141,7 +141,7 @@ HSConstraint::newStep(void)
 // old version with fext
     double dLambda = sqrt(
                       arcLength2/( (psi_u2/u_ref2*fabs(dUhat^dUhat) ) + psi_f2*(f_ext^f_ext)  ));
-    signLastDeltaLambdaStep = this->pathDirection(dUhat, deltaLambdaStep);
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, *phat);
     dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     deltaLambdaStep = dLambda;
     currentLambda += dLambda;

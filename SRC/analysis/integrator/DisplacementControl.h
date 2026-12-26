@@ -90,6 +90,7 @@ class DisplacementControl : public StaticIntegrator
 
 
    protected:
+      bool getPrescribedDOF(int &node, int &dof) const {node = theNode; dof = theDof; return true;}
 
       double dlambdadh; // deltaLambdaI1 for the first iteration J=1
       double Dlambdadh;// deltaLambdaIJ: for J>1

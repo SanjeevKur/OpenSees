@@ -808,6 +808,11 @@ int OpenSeesAppInit(Tcl_Interp *interp) {
 
   ops_TheActiveDomain = &theDomain;
 
+#ifdef _PARALLEL_INTERPRETERS
+  if (OPS_np > 1)
+    theDomain.setPartOfModel();
+#endif
+
   //
   // redo puts command so we can capture puts into std:cerr
   //

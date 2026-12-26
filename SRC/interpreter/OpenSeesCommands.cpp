@@ -187,6 +187,10 @@ OpenSeesCommands::OpenSeesCommands(DL_Interpreter* interp)
     cmds = this;
 
     theDomain = new Domain;
+#ifdef _PARALLEL_INTERPRETERS
+    if (np > 1)
+        theDomain->setPartOfModel();
+#endif
 
     reliability = new OpenSeesReliabilityCommands(theDomain);
 }

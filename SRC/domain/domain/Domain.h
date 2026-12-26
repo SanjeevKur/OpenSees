@@ -38,6 +38,8 @@
 
 #include <OPS_Stream.h>
 #include <Vector.h>
+#include <vector>
+#include <utility>
 
 class Element;
 class Node;
@@ -163,6 +165,7 @@ class Domain
 
     // methods to query the state of the domain
     virtual double  getCurrentTime(void) const;
+    double getCommittedTime(void) const { return committedTime; }
     virtual double  getDT(void) const;
     virtual int getCreep(void) const;
     virtual int     getCommitTag(void) const;    	
@@ -223,6 +226,25 @@ class Domain
     virtual void domainChange(void);    
     virtual void setDomainChangeStamp(int newStamp);
 
+    // The last committed step of a static analysis, so that an integrator made
+    // after it can go on along the path. It is the last thing that happened to
+    // the domain, or there is none: a step of another analysis, a change of the
+    // model or of its loads, a time that is set and a return to the start
+    // forget it.
+    struct StaticStep {
+      std::vector<double> disp;       // the increments, node by node in the order of getNodes()
+      bool followedPath;              // made by an integrator that chooses the sign of the load
+      int  node, dof;                 // the dof whose displacement was prescribed, or node = 0, dof = -1
+      double dTime;                   // the change of the load factor
+    };
+    void keepStaticStep(StaticStep &&step);
+    void forgetStaticStep(void);
+    const StaticStep *getStaticStep(void) const;       // 0 if there is none
+
+    // a process that holds only a part of the model cannot tell the direction
+    // of a step: it says that there was one, and keeps no more of it
+    void setPartOfModel(void);
+    virtual bool isPartOfModel(void) const;
 
     // methods for output
     virtual int  addRecorder(Recorder &theRecorder);    	
@@ -313,6 +335,10 @@ class Domain
     bool inclModalMatrix;
 
     int lastChannel;
+
+    StaticStep staticStep;            // see keepStaticStep()
+    bool hasStaticStep = false;
+    bool partOfModel = false;
 
     // Integer array: index[i] = tag of component i
     // Should put these in another class eventually -- MHS

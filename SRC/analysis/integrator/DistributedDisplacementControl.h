@@ -69,8 +69,9 @@ class DistributedDisplacementControl : public StaticIntegrator
 
     int setProcessID(int processTag);
     int setChannels(int numChannels, Channel **theChannels);
-    
+
   protected:
+    bool getPrescribedDOF(int &node, int &dof) const {node = theNode; dof = theDof; return true;}
     
   private:
     int processID;         // processID

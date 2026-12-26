@@ -62,22 +62,37 @@ class StaticIntegrator : public IncrementalIntegrator
     virtual int formNodUnbalance(DOF_Group *theDof);    
    virtual int formEleTangentSensitivity(FE_Element *theEle,int gradNumber); 
    
-   virtual int newStep(void) =0;    
+   virtual int newStep(void) =0;
+
+    // commits, and leaves the step to the domain for an integrator made later
+    virtual int commit(void);
 
   protected:
     // For the integrators that follow a path. The displacements go on through
     // a limit point of the load, the change of the load does not: the first
     // increment of a step is taken to the side on which the displacements
     // continue the last accepted step.
+    // An integrator without a step of its own goes on from the last static step
+    // of the domain: along it if an integrator of this kind made it, or if the
+    // tangent has a negative eigenvalue; otherwise the load increases.
     int commitPathStep(const Vector *deltaUstep);          // commit, and keep the step
-    int pathDirection(const Vector &deltaUhat, double deltaLambdaStep) const;  // +1 or -1
-    void forgetPathStep(void);        // the equations have changed, or the model is at its start
- 
+    int pathDirection(const Vector &deltaUhat, const Vector &phat);  // +1 or -1
+    void forgetPathStep(void);        // the equations have changed
+    bool hasPathStep(void) const;
+    int lastLoadDirection(void) const;  // of the last committed step: +1, -1, or 0 before the first
+
+    // the dof whose displacement the integrator prescribes, for those that do
+    virtual bool getPrescribedDOF(int &node, int &dof) const;
+    // whether the integrator chooses itself to which side the load goes
+    virtual bool followsPath(void) const;
+
   private:
+    int directionFromDomain(const Vector &deltaUhat, const Vector &phat);  // +1, -1, or 0: no step
     StaticIntegrator(const StaticIntegrator &);
     StaticIntegrator &operator=(const StaticIntegrator &);
 
     Vector *lastPathStep;             // displacements of the last accepted step, or 0
+    int loadDirection;                // sign of the load increment of the last committed step
 };
 
 #endif

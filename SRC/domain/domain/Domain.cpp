@@ -847,6 +847,8 @@ Domain::addLoadPattern(LoadPattern *load)
     while ((theSP_Constraint = theSP_Constraints()) != 0)
       numSPs++;
     
+    this->forgetStaticStep();
+
     // now we add the load pattern to the container for load patterns
     bool result = theLoadPatterns->addComponent(load);
     if (result == true) {
@@ -999,6 +1001,7 @@ Domain::addNodalLoad(NodalLoad *load, int pattern)
 
     load->setDomain(this);    // done in LoadPattern::addNodalLoad()
     //this->domainChange(); // a nodal load does not change the domain
+    this->forgetStaticStep(); // but the path
 
     return result;
 }    
@@ -1044,6 +1047,8 @@ Domain::clearAll(void) {
   LoadPattern *thePattern;
   while ((thePattern = thePatterns()) != 0)
     thePattern->clearAll();
+
+  this->forgetStaticStep();
 
   // clean out the containers
   theElements->clearAll();
@@ -1429,6 +1434,7 @@ Domain::removeLoadPattern(int tag)
     // and return the result of the cast            
     LoadPattern *result = (LoadPattern *)obj;
     // result->setDomain(0);
+    this->forgetStaticStep();
 
     //
     // now set the Domain pointer for all loads and SP constraints 
@@ -1478,6 +1484,7 @@ Domain::removeNodalLoad(int tag, int loadPattern)
   if (theLoadPattern == 0)
     return 0;
     
+  this->forgetStaticStep();
   return theLoadPattern->removeNodalLoad(tag);
 }    
 
@@ -1492,6 +1499,7 @@ Domain::removeElementalLoad(int tag, int loadPattern)
   if (theLoadPattern == 0)
     return 0;
     
+  this->forgetStaticStep();
   return theLoadPattern->removeElementalLoad(tag);
 }    
 
@@ -2004,6 +2012,38 @@ Domain::setCommittedTime(double newTime)
 {
     committedTime = newTime;
     dT = currentTime - committedTime;
+    this->forgetStaticStep();
+}
+
+void
+Domain::keepStaticStep(StaticStep &&step)
+{
+    staticStep = std::move(step);
+    hasStaticStep = true;
+}
+
+void
+Domain::forgetStaticStep(void)
+{
+    hasStaticStep = false;
+}
+
+const Domain::StaticStep *
+Domain::getStaticStep(void) const
+{
+    return hasStaticStep ? &staticStep : 0;
+}
+
+void
+Domain::setPartOfModel(void)
+{
+    partOfModel = true;
+}
+
+bool
+Domain::isPartOfModel(void) const
+{
+    return partOfModel;
 }
 
 void
@@ -2080,6 +2120,8 @@ Domain::setLoadConstant(void)
     LoadPatternIter &thePatterns = this->getLoadPatterns();
     while((thePattern = thePatterns()) != 0)
       thePattern->setLoadConstant();
+
+    this->forgetStaticStep();
 }
 
 
@@ -2092,6 +2134,8 @@ Domain::unsetLoadConstant(void)
     LoadPatternIter &thePatterns = this->getLoadPatterns();
     while((thePattern = thePatterns()) != 0)
       thePattern->unsetLoadConstant();
+
+    this->forgetStaticStep();
 }
 
 
@@ -2153,6 +2197,9 @@ Domain::record(bool fromAnalysis)
 int
 Domain::commit(void)
 {
+    // a static integrator gives the step it has made after this
+    this->forgetStaticStep();
+
     // 
     // first invoke commit on all nodes and elements in the domain
     //
@@ -2213,6 +2260,8 @@ Domain::revertToLastCommit(void)
 int
 Domain::revertToStart(void)
 {
+    this->forgetStaticStep();
+
     // 
     // first invoke revertToLastCommit  on all nodes and 
     // elements in the domain
@@ -2452,6 +2501,7 @@ void
 Domain::domainChange(void)
 {
     hasDomainChangedFlag = true;
+    this->forgetStaticStep();
 }
 
 
@@ -3377,6 +3427,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
   // set the commitTag in the domain to cTag & update the getTag if needed
   commitTag = cTag;
   this->hasDomainChanged();
+  this->forgetStaticStep();
 
   // first we get the data about the state of the domain for this commitTag
   ID domainData(17);

@@ -124,7 +124,9 @@ EQPath::newStep(void)
 	  sign=1;
    else
 	  sign=-1;
-    
+    if (du->Norm() == 0.0)
+	  sign=this->pathDirection(*uq0, *q);   // the first step: from the last of the domain
+
     du->Zero();
 
     double dLambda = sign*arclen/uq0->Norm();

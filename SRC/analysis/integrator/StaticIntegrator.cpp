@@ -47,6 +47,7 @@
 
 #include <Domain.h>
 #include <Node.h>
+#include <NodeIter.h>
 #include <FE_Element.h>
 #include <FE_EleIter.h>
 #include <DOF_Group.h>
@@ -55,7 +56,7 @@
 #include <LoadPatternIter.h>
 
 StaticIntegrator::StaticIntegrator(int clasTag)
- :IncrementalIntegrator(clasTag), lastPathStep(0)
+ :IncrementalIntegrator(clasTag), lastPathStep(0), loadDirection(0)
 {
 
     // for subclasses
@@ -67,9 +68,58 @@ StaticIntegrator::~StaticIntegrator()
 }
 
 int
+StaticIntegrator::commit(void)
+{
+  AnalysisModel *theModel = this->getAnalysisModel();
+  Domain *theDomain = (theModel != 0) ? theModel->getDomainPtr() : 0;
+  if (theDomain == 0)
+    return this->IncrementalIntegrator::commit();
+
+  // the increments of the nodes are zero again after the commit
+  Domain::StaticStep step;
+  step.followedPath = this->followsPath();
+  if (!this->getPrescribedDOF(step.node, step.dof)) {
+    step.node = 0;
+    step.dof = -1;
+  }
+  step.dTime = theDomain->getCurrentTime() - theDomain->getCommittedTime();
+
+  if (!theDomain->isPartOfModel()) {
+    step.disp.reserve(theDomain->getNumNodes());
+    Node *theNode;
+    NodeIter &theNodes = theDomain->getNodes();
+    while ((theNode = theNodes()) != 0) {
+      const Vector &incr = theNode->getIncrDisp();
+      for (int i=0; i<incr.Size(); i++)
+	step.disp.push_back(incr(i));
+    }
+  }
+
+  int result = this->IncrementalIntegrator::commit();
+  if (result >= 0 && step.dTime != 0.0) {
+    loadDirection = (step.dTime < 0.0) ? -1 : 1;
+    theDomain->keepStaticStep(std::move(step));
+  }
+
+  return result;
+}
+
+bool
+StaticIntegrator::getPrescribedDOF(int &node, int &dof) const
+{
+  return false;
+}
+
+bool
+StaticIntegrator::followsPath(void) const
+{
+  return false;
+}
+
+int
 StaticIntegrator::commitPathStep(const Vector *deltaUstep)
 {
-  int result = this->IncrementalIntegrator::commit();
+  int result = this->StaticIntegrator::commit();
   if (result < 0 || deltaUstep == 0)
     return result;
 
@@ -83,7 +133,7 @@ StaticIntegrator::commitPathStep(const Vector *deltaUstep)
 }
 
 int
-StaticIntegrator::pathDirection(const Vector &deltaUhat, double deltaLambdaStep) const
+StaticIntegrator::pathDirection(const Vector &deltaUhat, const Vector &phat)
 {
   if (lastPathStep != 0 && lastPathStep->Size() == deltaUhat.Size()) {
     double along = (*lastPathStep)^deltaUhat;
@@ -91,10 +141,105 @@ StaticIntegrator::pathDirection(const Vector &deltaUhat, double deltaLambdaStep)
       return 1;
     if (along < 0.0)
       return -1;
+  } else {
+    int direction = this->directionFromDomain(deltaUhat, phat);
+    if (direction != 0)
+      return direction;
   }
 
-  // no step to go on from: keep the direction of the load
-  return (deltaLambdaStep < 0.0) ? -1 : 1;
+  // no step to go on from: keep the direction of the load. It is that of the
+  // last committed step: a step that failed says nothing
+  return (loadDirection < 0) ? -1 : 1;
+}
+
+int
+StaticIntegrator::directionFromDomain(const Vector &deltaUhat, const Vector &phat)
+{
+  AnalysisModel *theModel = this->getAnalysisModel();
+  LinearSOE *theSOE = this->getLinearSOE();
+  Domain *theDomain = (theModel != 0) ? theModel->getDomainPtr() : 0;
+  if (theDomain == 0 || theSOE == 0)
+    return 0;
+
+  const Domain::StaticStep *last = theDomain->getStaticStep();
+  if (last == 0)
+    return 0;
+
+  if (theDomain->isPartOfModel()) {
+    opserr << "WARNING StaticIntegrator - in a parallel program a new integrator does not know the";
+    opserr << " direction of the last step: it starts by increasing the load\n";
+    return 0;
+  }
+
+  // the last step along deltaUhat, node by node: the equations of this
+  // analysis may have another order and other constraints than those of the last
+  double along = 0.0;
+  size_t start = 0;
+  Node *theNode;
+  NodeIter &theNodes = theDomain->getNodes();
+  while ((theNode = theNodes()) != 0) {
+    int numDOF = theNode->getNumberDOF();
+    if (start + numDOF > last->disp.size())
+      return 0;
+    DOF_Group *theGroup = theNode->getDOF_GroupPtr();
+    if (theGroup != 0) {
+      const ID &id = theGroup->getID();
+      Vector u(id.Size());
+      for (int i=0; i<id.Size(); i++)
+	if (id(i) >= 0)
+	  u(i) = deltaUhat(id(i));
+      const Matrix *T = theGroup->getT();
+      if (T != 0) {
+	Vector full(T->noRows());
+	full.addMatrixVector(0.0, *T, u, 1.0);
+	u = full;
+      }
+      for (int i=0; i<numDOF && i<u.Size(); i++)
+	along += last->disp[start+i]*u(i);
+    }
+    start += numDOF;
+  }
+
+  if (along == 0.0)
+    return 0;
+  if (along > 0.0)
+    return 1;                      // to go on is to increase the load
+  if (last->followedPath)
+    return -1;
+
+  // To go on is to decrease the load. That is the path beyond a limit point,
+  // where the tangent has a negative eigenvalue; where it has none the model was
+  // being unloaded, and the load increases as at the start of any analysis.
+  // With the prescribed displacement held the model was stable. Then the tangent
+  // K has a negative eigenvalue exactly where the entry of its inverse at this
+  // dof is negative, det K = det(K without the dof) / inv(K)(dof, dof), also
+  // where the loaded point moves back (a snap-back) and phat^deltaUhat > 0.
+  int equation = -1;
+  Node *held = (last->dof >= 0) ? theDomain->getNode(last->node) : 0;
+  if (held != 0 && held->getDOF_GroupPtr() != 0) {
+    const ID &id = held->getDOF_GroupPtr()->getID();
+    if (last->dof < id.Size())
+      equation = id(last->dof);
+  }
+
+  if (equation >= 0) {
+    Vector unit(deltaUhat.Size());
+    unit(equation) = 1.0;
+    theSOE->setB(unit);
+    if (theSOE->solve() < 0) {
+      opserr << "WARNING StaticIntegrator - failed in the solver for the direction of the last step:";
+      opserr << " the new integrator starts by increasing the load\n";
+      return 0;
+    }
+    return (theSOE->getX()(equation) < 0.0) ? -1 : 1;
+  }
+
+  if ((phat^deltaUhat) < 0.0)
+    return -1;
+
+  opserr << "WARNING StaticIntegrator - the last step decreased the load: the new integrator starts";
+  opserr << " by increasing it, as the stiffness along the load is positive\n";
+  return 1;
 }
 
 void
@@ -102,6 +247,18 @@ StaticIntegrator::forgetPathStep(void)
 {
   delete lastPathStep;
   lastPathStep = 0;
+}
+
+bool
+StaticIntegrator::hasPathStep(void) const
+{
+  return lastPathStep != 0;
+}
+
+int
+StaticIntegrator::lastLoadDirection(void) const
+{
+  return loadDirection;
 }
 
 int

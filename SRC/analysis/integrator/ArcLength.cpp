@@ -163,7 +163,7 @@ ArcLength::newStep(void)
     
     // determine delta lambda(1) == dlambda
     double dLambda = sqrt(arcLength2/((dUhat^dUhat)+alpha2));
-    signLastDeltaLambdaStep = this->pathDirection(dUhat, deltaLambdaStep);
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, *phat);
     dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     deltaLambdaStep = dLambda;
     dLAMBDA=dLambda;

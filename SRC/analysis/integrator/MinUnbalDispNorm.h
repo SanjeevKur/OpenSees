@@ -93,6 +93,8 @@ class MinUnbalDispNorm : public StaticIntegrator
       double dLambda;
      double calldLambda1dh;//Abbas
       int CallParam;
+      // a negative increment is told to decrease the load: it does not choose
+      bool followsPath(void) const {return dLambda1LastStep > 0.0;}
 
   private:
     double dLambda1LastStep;                  // dLambda1 at step (i-1)
