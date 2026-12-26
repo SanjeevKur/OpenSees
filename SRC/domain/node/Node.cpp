@@ -1455,12 +1455,14 @@ Node::setEigenvector(int mode, const Vector &eigenVector)
 const Matrix &
 Node::getEigenvectors(void)
 {
-  // check the eigen vectors have been set
+  // check the eigen vectors have been set: if not, an empty matrix (it used
+  // to end the program, with exit code 0, e.g. at the first step of a Node
+  // recorder whose response word was not recognised)
 	if (theEigenvectors == 0) {
-    opserr << "Node::getEigenvectors() - eigenvectors have not been set\n";
-	exit(0);
+    static Matrix noEigenvectors;
+    return noEigenvectors;
 	}
-  
+
   return *theEigenvectors;
 }
 

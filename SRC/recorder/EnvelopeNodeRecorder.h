@@ -51,6 +51,11 @@ class Node;
 class EnvelopeNodeRecorder: public Recorder
 {
   public:
+    // the response flag of a response word this recorder records, or -1
+    // (an unknown word; "eigen" without a mode and the sensitivities, which
+    // the envelope does not record)
+    static int responseFlag(const char *dataToStore);
+
     EnvelopeNodeRecorder();
     EnvelopeNodeRecorder(const ID &theDof, 
 			 const ID *theNodes, 

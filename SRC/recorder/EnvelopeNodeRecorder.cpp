@@ -279,6 +279,18 @@ OPS_EnvelopeNodeRecorder()
         }
     }
 
+    // refuse a response word the recorder does not record, before any file
+    // is made (an unknown word used to record zeros, or to end the program
+    // at the first step asking for eigenvectors that were not there)
+    if (EnvelopeNodeRecorder::responseFlag(responseID) < 0) {
+        opserr << "WARNING recorder EnvelopeNode: unknown response '" << (responseID != 0 ? responseID : "")
+               << "' (disp, vel, accel, incrDisp, incrDeltaDisp, unbalance, reaction, rayleighForces, "
+               << "dispNorm, eigenN)" << endln;
+        if (theTimeSeries != 0)
+            delete [] theTimeSeries;
+        return 0;
+    }
+
     if (binaryStorageSpecified && eMode != BINARY_STREAM) {
         opserr << "recorder EnvelopeNode: -float32/-float64 requires -binary" << endln;
         return 0;
@@ -314,6 +326,45 @@ OPS_EnvelopeNodeRecorder()
     return recorder;
 }
 
+
+int
+EnvelopeNodeRecorder::responseFlag(const char *dataToStore)
+{
+  if (dataToStore == 0 || (strcmp(dataToStore, "disp") == 0))
+    return 0;
+  if (strcmp(dataToStore, "vel") == 0)
+    return 1;
+  if (strcmp(dataToStore, "accel") == 0)
+    return 2;
+  if (strcmp(dataToStore, "incrDisp") == 0)
+    return 3;
+  if (strcmp(dataToStore, "incrDeltaDisp") == 0)
+    return 4;
+  if (strcmp(dataToStore, "unbalance") == 0)
+    return 5;
+  if ((strcmp(dataToStore, "unbalanceInclInertia") == 0) ||
+      (strcmp(dataToStore, "unbalanceIncInertia") == 0) ||
+      (strcmp(dataToStore, "unbalanceIncludingInertia") == 0))
+    return 6;
+  if (strcmp(dataToStore, "reaction") == 0)
+    return 7;
+  if ((strcmp(dataToStore, "reactionIncInertia") == 0) ||
+      (strcmp(dataToStore, "reactionInclInertia") == 0) ||
+      (strcmp(dataToStore, "reactionIncludingInertia") == 0))
+    return 8;
+  if ((strcmp(dataToStore, "rayleighForces") == 0) ||
+      (strcmp(dataToStore, "rayleighDampingForces") == 0))
+    return 9;
+  if (strcmp(dataToStore, "dispNorm") == 0)
+    return 10000;
+  if (strncmp(dataToStore, "eigen", 5) == 0) {
+    // one mode only: the envelope records no "all modes" output
+    int mode = atoi(&(dataToStore[5]));
+    return (mode > 0) ? 10 + mode : -1;
+  }
+  // the sensitivities are not recorded by the envelope recorder
+  return -1;
+}
 
 EnvelopeNodeRecorder::EnvelopeNodeRecorder()
 :Recorder(RECORDER_TAGS_EnvelopeNodeRecorder),
@@ -387,64 +438,13 @@ EnvelopeNodeRecorder::EnvelopeNodeRecorder(const ID &dofs,
   // set the data flag used as a switch to get the response in a record
   //
 
-  if (dataToStore == 0 || (strcmp(dataToStore, "disp") == 0)) {
-    dataFlag = 0;
-  } else if ((strcmp(dataToStore, "vel") == 0)) {
-    dataFlag = 1;
-  } else if ((strcmp(dataToStore, "accel") == 0)) {
-    dataFlag = 2;
-  } else if ((strcmp(dataToStore, "incrDisp") == 0)) {
-    dataFlag = 3;
-  } else if ((strcmp(dataToStore, "incrDeltaDisp") == 0)) {
-    dataFlag = 4;
-  } else if ((strcmp(dataToStore, "unbalance") == 0)) {
-    dataFlag = 5;
-  } else if ((strcmp(dataToStore, "unbalanceInclInertia") == 0) ||
-	     (strcmp(dataToStore, "unbalanceIncInertia") == 0) ||
-	     (strcmp(dataToStore, "unbalanceIncludingInertia") == 0))  {
-    dataFlag = 6;
-  } else if ((strcmp(dataToStore, "reaction") == 0)) {
-    dataFlag = 7;
-  } else if (((strcmp(dataToStore, "reactionIncInertia") == 0))
-	     || ((strcmp(dataToStore, "reactionInclInertia") == 0))
-	     || ((strcmp(dataToStore, "reactionIncludingInertia") == 0))) {
-    dataFlag = 8;
-  } else if (((strcmp(dataToStore, "rayleighForces") == 0))
-	     || ((strcmp(dataToStore, "rayleighDampingForces") == 0))) {
-    dataFlag = 9;
-
-  } else if ((strcmp(dataToStore, "dispNorm") == 0)) {
-    dataFlag = 10000;
-
-  } else if ((strncmp(dataToStore, "eigen",5) == 0)) {
-    int mode = atoi(&(dataToStore[5]));
-    if (mode > 0)
-      dataFlag = 10 + mode;
-    else
-      dataFlag = 10;
-  } else if ((strncmp(dataToStore, "sensitivity",11) == 0)) {
-    int grad = atoi(&(dataToStore[11]));
-    if (grad > 0)
-      dataFlag = 1000 + grad;
-    else
-      dataFlag = 10;
-  } else if ((strncmp(dataToStore, "velSensitivity",14) == 0)) {
-    int grad = atoi(&(dataToStore[14]));
-    if (grad > 0)
-      dataFlag = 2000 + grad;
-    else
-      dataFlag = 10;
-  } else if ((strncmp(dataToStore, "accSensitivity",14) == 0)) {
-    int grad = atoi(&(dataToStore[14]));
-    if (grad > 0)
-      dataFlag = 3000 + grad;
-    else
-      dataFlag = 10;
-
-  } else {
-    dataFlag = 10;
+  dataFlag = responseFlag(dataToStore);
+  if (dataFlag < 0) {
+    // the commands refuse such a word; a recorder made otherwise keeps the
+    // old fallback
     opserr << "EnvelopeNodeRecorder::NodeRecorder - dataToStore " << dataToStore;
-    opserr << "not recognized (disp, vel, accel, incrDisp, incrDeltaDisp)\n";
+    opserr << " not recognized (disp, vel, accel, incrDisp, incrDeltaDisp, ...)\n";
+    dataFlag = 10;
   }
 
   if (dataFlag == 7 || dataFlag == 8 || dataFlag == 9) {

@@ -1036,6 +1036,12 @@ DOF_Group::getDampingBetaForce(int mode, double beta)
   const Matrix & eigenVectors = myNode->getEigenvectors();
   int numDOF = eigenVectors.noRows();
 
+  // no eigenvector for this mode at this node (none computed): no force
+  if (mode < 0 || mode >= eigenVectors.noCols() || numDOF != mass.noRows()) {
+    unbalance->Zero();
+    return *unbalance;
+  }
+
   Vector eigenvector(numDOF);
 
   for (int i=0; i<numDOF; i++)
