@@ -46,6 +46,7 @@
 #include <ConstraintHandler.h>
 #include <ConvergenceTest.h>
 #include <TransientIntegrator.h>
+#include <StartAcceleration.h>
 #include <Domain.h>
 
 #include <FE_Element.h>
@@ -55,6 +56,10 @@
 #include <Matrix.h>
 #include <ID.h>
 #include <Graph.h>
+#include <Vector.h>
+#include <Node.h>
+#include <NodeIter.h>
+#include <vector>
 
 // Constructor
 //    sets theModel and theSysOFEqn to 0 and the Algorithm to the one supplied
@@ -281,7 +286,50 @@ DirectIntegrationAnalysis::analyzeSubLevel(int level, double dT) {
   return result;
 }
 
-int 
+int
+DirectIntegrationAnalysis::startAcceleration(void)
+{
+    Domain *the_Domain = this->getDomainPtr();
+
+    if (this->checkDomainChange() < 0) {
+	opserr << "DirectIntegrationAnalysis::startAcceleration() - domainChanged() failed\n";
+	domainStamp = 0;
+	return -1;
+    }
+
+    StartAcceleration theStart;
+    theStart.setLinks(*theAnalysisModel, *theSOE, theTest);
+    int result = theStart.compute();
+
+    std::vector<Vector> accels;
+    if (result == 0) {
+	NodeIter &theNodes = the_Domain->getNodes();
+	Node *nodePtr;
+	while ((nodePtr = theNodes()) != 0)
+	    accels.push_back(nodePtr->getTrialAccel());
+    }
+
+    // the accelerations are all that changes
+    if (the_Domain->revertToLastCommit() < 0 && result == 0)
+	result = -2;
+
+    if (result == 0) {
+	NodeIter &theNodes = the_Domain->getNodes();
+	Node *nodePtr;
+	for (size_t i=0; (nodePtr = theNodes()) != 0; i++) {
+	    nodePtr->setTrialAccel(accels[i]);
+	    nodePtr->commitState();
+	}
+    }
+
+    // the matrix in the system of equations is not the analysis' own any more,
+    // and the integrator has to read the nodes: the next step sets both up
+    domainStamp = 0;
+
+    return (result < 0) ? -1 : 0;
+}
+
+int
 DirectIntegrationAnalysis::eigen(int numMode, bool generalized, bool findSmallest)
 {
     if (theAnalysisModel == 0 || theEigenSOE == 0) {

@@ -431,6 +431,8 @@ int OPS_Analysis();
 int OPS_analyze();
 int OPS_eigenAnalysis();
 int OPS_resetModel();
+int OPS_startAcceleration();
+int OPS_capabilities();
 int OPS_initializeAnalysis();
 int OPS_printA();
 int OPS_printB();

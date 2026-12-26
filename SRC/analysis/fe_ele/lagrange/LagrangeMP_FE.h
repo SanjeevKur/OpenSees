@@ -64,6 +64,7 @@ class LagrangeMP_FE: public FE_Element
     virtual const Matrix &getTangent(Integrator *theIntegrator);    
     virtual const Vector &getResidual(Integrator *theIntegrator);    
     virtual const Vector &getTangForce(const Vector &x, double fact = 1.0);
+    const Vector *getAccelResidual(const Vector &x);
 
     virtual const Vector &getK_Force(const Vector &x, double fact = 1.0);
     virtual const Vector &getKi_Force(const Vector &x, double fact = 1.0);

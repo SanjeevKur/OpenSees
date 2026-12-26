@@ -524,9 +524,38 @@ FE_Element::addRIncInertiaToResidual(double fact)
     else {
 	opserr << "WARNING FE_Element::addRtoResidual() - no Element *given ";
 	opserr << "- subclasses must provide implementation\n";
-    }    	        
+    }
 }
 
+
+void
+FE_Element::addKtAccelToResidual(double fact)
+{
+    if (myEle == 0 || fact == 0.0 || !myEle->isActive() || myEle->isSubdomain())
+	return;
+
+    const Matrix &Kt = myEle->getTangentStiff();
+    Node **theNodes = myEle->getNodePtrs();
+    int numNodes = myEle->getNumExternalNodes();
+    int size = theResidual->Size();
+
+    int col = 0;
+    for (int n=0; n<numNodes; n++) {
+	const Vector &accel = theNodes[n]->getTrialAccel();
+	for (int i=0; i<accel.Size() && col<size; i++, col++) {
+	    double a = fact*accel(i);
+	    if (a != 0.0)
+		for (int row=0; row<size; row++)
+		    (*theResidual)(row) -= Kt(row,col)*a;
+	}
+    }
+}
+
+const Vector *
+FE_Element::getAccelResidual(const Vector &x)
+{
+    return 0;
+}
 
 const Vector &
 FE_Element::getTangForce(const Vector &disp, double fact)

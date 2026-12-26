@@ -248,6 +248,25 @@ PenaltyMP_FE::getResidual(Integrator *theNewIntegrator)
 
 
 
+const Vector *
+PenaltyMP_FE::getAccelResidual(const Vector &x)
+{
+    const ID &constrained = theMP->getConstrainedDOFs();
+    const ID &retained = theMP->getRetainedDOFs();
+    const Vector &accelC = theConstrainedNode->getTrialAccel();
+    const Vector &accelR = theRetainedNode->getTrialAccel();
+    int numC = constrained.Size();
+
+    Vector accel(numC + retained.Size());
+    for (int i=0; i<numC; i++)
+	accel(i) = accelC(constrained(i));
+    for (int i=0; i<retained.Size(); i++)
+	accel(numC+i) = accelR(retained(i));
+
+    resid->addMatrixVector(0.0, this->getTangent(0), accel, -1.0);
+    return resid;
+}
+
 const Vector &
 PenaltyMP_FE::getTangForce(const Vector &disp, double fact)
 {
