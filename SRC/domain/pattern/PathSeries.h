@@ -66,6 +66,7 @@ class PathSeries : public TimeSeries
     
     // method to get factor
     double getFactor(double pseudoTime);
+    double getFactorAt(double pseudoTime, double timeTolerance);
     double getDuration ();
     double getPeakFactor ();
     double getTimeIncr (double pseudoTime) {return pathTimeIncr;}

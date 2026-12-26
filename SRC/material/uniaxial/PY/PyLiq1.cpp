@@ -406,7 +406,7 @@ PyLiq1::revertToStart(void)
 double
 PyLiq1::getEffectiveStress(TimeSeries *theSeries)
 {
-	return theSeries->getFactor(theDomain->getCurrentTime());
+	return theSeries->getFactorAt(theDomain->getCurrentTime(), theDomain->getTimeRoundingBound());
 }
 double 
 

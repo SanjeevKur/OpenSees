@@ -369,7 +369,7 @@ QzLiq1::revertToStart(void)
 double
 QzLiq1::getEffectiveStress(TimeSeries *theSeries)
 {
-	return theSeries->getFactor(theDomain->getCurrentTime());
+	return theSeries->getFactorAt(theDomain->getCurrentTime(), theDomain->getTimeRoundingBound());
 }
 
 double 

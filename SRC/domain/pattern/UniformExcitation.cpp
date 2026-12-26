@@ -237,7 +237,7 @@ UniformExcitation::getLoadFactor(void)
     // This is probably not the best way to do this, but it works -- MHS
     Domain *theDomain = this->getDomain();
     double t = theDomain->getCurrentTime();
-    return fact*theMotion->getAccel(t);
+    return fact*theMotion->getAccelAt(t, theDomain->getTimeRoundingBound());
   }
   else
     return 0.0;

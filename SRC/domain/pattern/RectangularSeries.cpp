@@ -132,8 +132,17 @@ RectangularSeries::getCopy(void) {
 
 double
 RectangularSeries::getFactor(double pseudoTime)
-{	
-  if (pseudoTime >= tStart && pseudoTime <= tFinish)
+{
+  return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double
+RectangularSeries::getFactorAt(double pseudoTime, double timeTolerance)
+{
+  // the window is closed: a time at tStart or tFinish within the tolerance
+  // is in it
+  if (!isBefore(pseudoTime, tStart, timeTolerance) &&
+      !isAfter(pseudoTime, tFinish, timeTolerance))
     return cFactor;
   else
     return 0;

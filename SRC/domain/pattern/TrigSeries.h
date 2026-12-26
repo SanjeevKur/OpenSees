@@ -62,6 +62,7 @@ public:
 
     // method to get load factor
     double getFactor(double pseudoTime);
+    double getFactorAt(double pseudoTime, double timeTolerance);
     double getDuration () {return tFinish-tStart;}
     double getPeakFactor () {return cFactor;}
     double getTimeIncr (double pseudoTime) {return tFinish-tStart;}

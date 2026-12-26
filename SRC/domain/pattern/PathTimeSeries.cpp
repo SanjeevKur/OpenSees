@@ -346,9 +346,26 @@ PathTimeSeries::getTimeIncr (double pseudoTime)
 double
 PathTimeSeries::getFactor(double pseudoTime)
 {
+  return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double
+PathTimeSeries::getFactorAt(double pseudoTime, double timeTolerance)
+{
   // check for a quick return
   if (thePath == 0)
     return 0.0;
+
+  // a time within the tolerance of the first or the last point is at it
+  int last = time->Size() - 1;
+  if (last >= 0) {
+    double firstTime = (*time)(0);
+    double lastTime = (*time)(last);
+    if (pseudoTime < firstTime && !isBefore(pseudoTime, firstTime, timeTolerance))
+      pseudoTime = firstTime;
+    else if (pseudoTime > lastTime && !isAfter(pseudoTime, lastTime, timeTolerance))
+      pseudoTime = lastTime;
+  }
 
   // determine indexes into the data array whose boundary holds the time
   double time1 = (*time)(currentTimeLoc);

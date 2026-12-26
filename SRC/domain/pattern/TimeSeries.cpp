@@ -35,6 +35,7 @@
 // What: "@(#) TimeSeries.C, revA"
 
 #include <TimeSeries.h>
+#include <math.h>
 #include <TaggedObject.h>
 #include <MapOfTaggedObjects.h>
 
@@ -85,4 +86,28 @@ TimeSeries::TimeSeries(int classTag)
 TimeSeries::~TimeSeries()
 {
 
+}
+
+// the tolerance for comparing a time with a limit: the bound on the time's
+// rounding and one ulp of the limit; none when the time is exact
+static double
+timeLimitTolerance(double limit, double timeTolerance)
+{
+  if (timeTolerance <= 0.0)
+    return 0.0;
+  double a = fabs(limit);
+  return timeTolerance + (nextafter(a, HUGE_VAL) - a);
+}
+
+bool
+TimeSeries::isAfter(double pseudoTime, double limit, double timeTolerance)
+{
+  // pseudoTime - limit is exact when the two are close (Sterbenz)
+  return pseudoTime - limit > timeLimitTolerance(limit, timeTolerance);
+}
+
+bool
+TimeSeries::isBefore(double pseudoTime, double limit, double timeTolerance)
+{
+  return limit - pseudoTime > timeLimitTolerance(limit, timeTolerance);
 }

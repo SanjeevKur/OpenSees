@@ -44,7 +44,7 @@
 #include <stdlib.h>
 
 EarthquakePattern::EarthquakePattern(int tag, int _classTag)
-  :LoadPattern(tag, _classTag), theMotions(0), numMotions(0), uDotG(0), uDotDotG(0), currentTime(0.0), parameterID(0)
+  :LoadPattern(tag, _classTag), theMotions(0), numMotions(0), uDotG(0), uDotDotG(0), currentTime(0.0), currentTimeTolerance(0.0), parameterID(0)
 {
 
 }
@@ -76,11 +76,15 @@ EarthquakePattern::applyLoad(double time)
   if (numMotions == 0)
     return 0;
 
-  // check if setLoadConstant() has been called
-  if (isConstant != 0)
-    currentTime = time;
-
   Domain *theDomain = this->getDomain();
+
+  // check if setLoadConstant() has been called; the time is the domain's
+  // running sum, kept with the domain's bound on its rounding
+  if (isConstant != 0) {
+    currentTime = time;
+    currentTimeTolerance = (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0;
+  }
+
   if (theDomain == 0)
     return 0;
 
@@ -88,7 +92,7 @@ EarthquakePattern::applyLoad(double time)
   // set the vel and accel vector
   for (int i=0; i<numMotions; i++) {
     //    (*uDotG)(i) = theMotions[i]->getVel(currentTime);
-    (*uDotDotG)(i) = theMotions[i]->getAccel(currentTime);
+    (*uDotDotG)(i) = theMotions[i]->getAccelAt(currentTime, currentTimeTolerance);
   }
 
   NodeIter &theNodes = theDomain->getNodes();

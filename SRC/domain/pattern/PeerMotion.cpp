@@ -256,17 +256,34 @@ PeerMotion::getTimeIncr (double pseudoTime)
 double
 PeerMotion::getFactor(double pseudoTime)
 {
+  return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double
+PeerMotion::getFactorAt(double pseudoTime, double timeTolerance)
+{
   // check for a quick return
-  if (pseudoTime < 0.0 || thePath == 0)
+  if (thePath == 0 || isBefore(pseudoTime, 0.0, timeTolerance))
     return 0.0;
+
+  // a time before the start within the tolerance is at the start
+  if (pseudoTime < 0.0)
+    return (thePath->Size() > 0) ? cFactor*(*thePath)[0] : 0.0;
 
   // determine indexes into the data array whose boundary holds the time
   double incr = pseudoTime/dT; 
   int incr1 = floor(incr);
   int incr2 = incr1+1;
 
-  if (incr2 >= thePath->Size())
+  if (incr2 >= thePath->Size()) {
+    // the last point itself belongs to the record, and so does a time after
+    // it within the tolerance: only a time after it is outside
+    int size = thePath->Size();
+    if (size > 0 && (incr <= (double)(size-1) ||
+		     !isAfter(pseudoTime, (size-1)*dT, timeTolerance)))
+      return cFactor*(*thePath)[size-1];
     return 0.0;
+  }
 
   double value1 = (*thePath)[incr1];
   double value2 = (*thePath)[incr2];
