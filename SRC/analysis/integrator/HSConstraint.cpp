@@ -103,6 +103,12 @@ HSConstraint::~HSConstraint()
 }
 
 int
+HSConstraint::commit(void)
+{
+    return this->commitPathStep(deltaUstep);
+}
+
+int
 HSConstraint::newStep(void)
 {
     // get pointers to AnalysisModel and LinearSOE
@@ -116,13 +122,6 @@ HSConstraint::newStep(void)
 
     // get the current load factor
     currentLambda = theModel->getCurrentDomainTime();
-
-    if (deltaLambdaStep < 0)
-	signLastDeltaLambdaStep = -1;
-    else
-	signLastDeltaLambdaStep = +1;
-
-
 
     // determine dUhat
     this->formTangent();
@@ -142,8 +141,8 @@ HSConstraint::newStep(void)
 // old version with fext
     double dLambda = sqrt(
                       arcLength2/( (psi_u2/u_ref2*fabs(dUhat^dUhat) ) + psi_f2*(f_ext^f_ext)  ));
-    dLambda *= signLastDeltaLambdaStep; // base sign of load change
-                                        // on what was happening last step
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, deltaLambdaStep);
+    dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     deltaLambdaStep = dLambda;
     currentLambda += dLambda;
 
@@ -279,6 +278,7 @@ HSConstraint::domainChanged(void)
 	opserr << "No AnalysisModel or LinearSOE has been set\n";
 	return -1;
     }
+    this->forgetPathStep(); // the equations may have another order
     int size = theModel->getNumEqn(); // ask model in case N+1 space
 
     if (deltaUhat == 0 || deltaUhat->Size() != size) { // create new Vector

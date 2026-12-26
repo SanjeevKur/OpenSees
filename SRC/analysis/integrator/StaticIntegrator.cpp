@@ -55,14 +55,53 @@
 #include <LoadPatternIter.h>
 
 StaticIntegrator::StaticIntegrator(int clasTag)
- :IncrementalIntegrator(clasTag)
+ :IncrementalIntegrator(clasTag), lastPathStep(0)
 {
-   
+
     // for subclasses
 }
 
 StaticIntegrator::~StaticIntegrator()
 {
+  delete lastPathStep;
+}
+
+int
+StaticIntegrator::commitPathStep(const Vector *deltaUstep)
+{
+  int result = this->IncrementalIntegrator::commit();
+  if (result < 0 || deltaUstep == 0)
+    return result;
+
+  if (lastPathStep == 0 || lastPathStep->Size() != deltaUstep->Size()) {
+    delete lastPathStep;
+    lastPathStep = new Vector(*deltaUstep);
+  } else
+    *lastPathStep = *deltaUstep;
+
+  return result;
+}
+
+int
+StaticIntegrator::pathDirection(const Vector &deltaUhat, double deltaLambdaStep) const
+{
+  if (lastPathStep != 0 && lastPathStep->Size() == deltaUhat.Size()) {
+    double along = (*lastPathStep)^deltaUhat;
+    if (along > 0.0)
+      return 1;
+    if (along < 0.0)
+      return -1;
+  }
+
+  // no step to go on from: keep the direction of the load
+  return (deltaLambdaStep < 0.0) ? -1 : 1;
+}
+
+void
+StaticIntegrator::forgetPathStep(void)
+{
+  delete lastPathStep;
+  lastPathStep = 0;
 }
 
 int

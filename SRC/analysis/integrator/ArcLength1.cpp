@@ -99,6 +99,12 @@ ArcLength1::~ArcLength1()
 }
 
 int
+ArcLength1::commit(void)
+{
+    return this->commitPathStep(deltaUstep);
+}
+
+int
 ArcLength1::newStep(void)
 {
     // get pointers to AnalysisModel and LinearSOE
@@ -113,11 +119,6 @@ ArcLength1::newStep(void)
     // get the current load factor
     currentLambda = theModel->getCurrentDomainTime();
 
-    if (deltaLambdaStep < 0)
-	signLastDeltaLambdaStep = -1;
-    else
-	signLastDeltaLambdaStep = +1;
-
     // determine dUhat
     this->formTangent();
     theLinSOE->setB(*phat);
@@ -127,8 +128,8 @@ ArcLength1::newStep(void)
     
     // determine delta lambda(1) == dlambda
     double dLambda = sqrt(arcLength2/((dUhat^dUhat)+alpha2));
-    dLambda *= signLastDeltaLambdaStep; // base sign of load change
-                                        // on what was happening last step
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, deltaLambdaStep);
+    dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     deltaLambdaStep = dLambda;
     currentLambda += dLambda;
 
@@ -206,6 +207,7 @@ ArcLength1::domainChanged(void)
 	opserr << "No AnalysisModel or LinearSOE has been set\n";
 	return -1;
     }    
+    this->forgetPathStep(); // the equations may have another order
     int size = theModel->getNumEqn(); // ask model in case N+1 space
 
     if (deltaUhat == 0 || deltaUhat->Size() != size) { // create new Vector

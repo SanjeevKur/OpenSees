@@ -16,6 +16,14 @@ determinant; the other systems of equations answered 1.0, so that -det did
 nothing with them. The solvers now give its sign (ProfileSPD, BandGeneral,
 FullGeneral), and with a solver that does not, the step fails and says so.
 
+The direction of a step. ArcLength, ArcLength1, HSConstraint and
+MinUnbalDispNorm took the first load increment of a step with the sign of the
+last step's load change. A step that ends beyond the peak a little higher than
+it began has a positive one, where the stiffness is already negative: the next
+step went back, and the path ran down the way it had come, with every analyze
+returning 0 (ArcLength: 22 of 39 arc lengths). The step now goes to the side on
+which the displacements continue the last one, as EQPath does.
+
 The oracle is the closed form of a shallow arch (half of it, one free degree
 of freedom): P = EA (l0 - l)/l0 (h - v)/l, l = sqrt(b^2 + (h - v)^2).
 """
@@ -75,6 +83,36 @@ def test_hsconstraint_moves_by_the_arc_length(arc, n):
    for i, (load, v) in enumerate(path):
       assert v == pytest.approx((i + 1)*arc, abs=1e-8)
       assert load == pytest.approx(_load((i + 1)*arc), abs=1e-5)
+
+
+@pytest.mark.parametrize('spring', [None, 30.0, 8.0], ids=['one dof', 'two dofs', 'snap back'])
+@pytest.mark.parametrize('integrator', [('ArcLength', None, 0.0), ('ArcLength1', None, 0.0),
+                                        ('HSConstraint', None, 1.0, 0.0, 1.0)], ids=lambda i: i[0])
+def test_the_path_goes_on_beyond_the_limit_point_for_every_arc_length(integrator, spring):
+   """39 arc lengths from 0.008 to 0.16: when a step ends a little higher than
+   it began, but beyond the peak, the next one went back."""
+   for i in range(2, 41):
+      arc = 0.004*i
+      _arch((integrator[0], arc) + integrator[2:], spring=spring)
+      v = 0.0
+      for _ in range(int((1.2 if spring is None else 6.0)/arc)):
+         assert ops.analyze(1) == 0
+         last, v = v, -ops.nodeDisp(2, 2)
+         assert v > last, (arc, last, v)
+         assert ops.getTime() == pytest.approx(_load(v), abs=1e-5)
+         if v > 0.95:
+            break
+      assert v > 0.95, (arc, v)
+
+
+def test_minunbaldispnorm_goes_on_for_every_load_step():
+   for i in range(2, 41):
+      _arch(('MinUnbalDispNorm', 0.1*i))
+      v = 0.0
+      for _ in range(60):
+         assert ops.analyze(1) == 0
+         last, v = v, -ops.nodeDisp(2, 2)
+         assert v > last, (0.1*i, last, v)
 
 
 def test_hsconstraint_measures_u_in_u_ref():
