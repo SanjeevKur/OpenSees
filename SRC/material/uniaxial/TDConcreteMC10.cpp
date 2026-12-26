@@ -137,41 +137,9 @@ TDConcreteMC10::TDConcreteMC10(int tag, double _fc, double _ft, double _Ec, doub
   UniaxialMaterial(tag, MAT_TAG_TDConcreteMC10),
   fc(_fc), ft(_ft), Ec(_Ec), Ecm(_Ecm), beta(_beta), age(_age), epsba(_epsba), epsbb(_epsbb), epsda(_epsda), epsdb(_epsdb), phiba(_phiba), phibb(_phibb), phida(_phida), phidb(_phidb), tcast(_tcast), cem(_cem)
 {
-  ecminP = 0.0;
-  ecmaxP = 0.0; //ntosic
-  deptP = 0.0;
+  // the state of a new material (the same function as revertToStart)
+  this->setStartState();
 
-  eP = Ec; //Added by AMK
-  epsP = 0.0;
-  sigP = 0.0;
-  eps = 0.0;
-  sig = 0.0;
-	e = Ec; //Added by AMK
-	Et = Ec;
-	count = 0; //Added by AMK
-	epsInit = 0.0; //Added by AMK
-	sigInit = 0.0; //Added by AMK
-	eps_total = 0.0; //Added by AMK
-	epsP_total = 0.0; //Added by AMK
-	//ntosic: SPLIT INTO BASIC AND DRYING!
-	eps_m = 0.0; //Added by AMK
-	eps_crb = 0.0; //Added by ntosic
-	eps_crd = 0.0; //Added by ntosic
-	eps_shb = 0.0; //Added by ntosic
-	eps_shd = 0.0; //Added by ntosic
-	epsP_crb = 0.0; //Added by ntosic
-	epsP_crd = 0.0; //Added by ntosic
-	epsP_shb = 0.0; //Added by ntosic
-	epsP_shd = 0.0; //Added by ntosic
-	epsP_m = 0.0; //Added by AMK
-	
-	t_load = -1.0; //Added by AMK
-	crack_flag = 0;
-    iter = 0;
-    tCommitted = 0.0;
-	
-	
-	
 	//Change inputs into the proper sign convention: ntosic: changed
 		fc = -fabs(fc); 
 		epsba = -fabs(epsba);
@@ -631,26 +599,67 @@ TDConcreteMC10::revertToLastCommit(void)
 int 
 TDConcreteMC10::revertToStart(void)
 {
-  iter = 0;
-  tCommitted = 0.0;
-  ecminP = 0.0;
-  ecmaxP = 0.0; //ntosic
-  deptP = 0.0;
+  // the state of a new material, as the constructor sets it (revertToStart
+  // left the strains, flags, loading data and history of the analysis
+  // before, and counted the history from 1 with creep on)
+  this->setStartState();
+  return 0;
+}
 
-	eP = Ec;
+void
+TDConcreteMC10::setStartState(void)
+{
+  ecminP = 0.0;
+  ecmaxP = 0.0;
+  deptP = 0.0;
+  ecmin = 0.0;
+  ecmax = 0.0;
+  dept = 0.0;
+
+  eP = Ec;
   epsP = 0.0;
   sigP = 0.0;
   eps = 0.0;
   sig = 0.0;
-	e = Ec;
-  
-	if (ops_Creep==0) {
-		count = 0;
-	} else {
-		count = 1;
-	}
-	
-  return 0;
+  e = Ec;
+  Et = Ec;
+  count = 0;
+  epsInit = 0.0;
+  sigInit = 0.0;
+  eps_total = 0.0;
+  epsP_total = 0.0;
+  e_total = 0.0;
+  eP_total = 0.0;
+
+  eps_m = 0.0;
+  eps_crb = 0.0;
+  eps_crd = 0.0;
+  eps_shb = 0.0;
+  eps_shd = 0.0;
+  eps_T = 0.0;
+  epsP_crb = 0.0;
+  epsP_crd = 0.0;
+  epsP_shb = 0.0;
+  epsP_shd = 0.0;
+  epsP_m = 0.0;
+
+  t = 0.0;
+  t_load = -1.0;
+  phib_i = 0.0;
+  phid_i = 0.0;
+  crack_flag = 0;
+  crackP_flag = 0;
+  iter = 0;
+  tCommitted = 0.0;
+
+  // no history
+  PHIB_i.clear();
+  PHID_i.clear();
+  E_i.clear();
+  DSIG_i.clear();
+  dsig_i.clear();
+  TIME_i.clear();
+  DTIME_i.clear();
 }
 
 int 

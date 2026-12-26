@@ -137,36 +137,11 @@ TDConcreteEXP::TDConcreteEXP(int tag, double _fc, double _ft, double _Ec, double
   UniaxialMaterial(tag, MAT_TAG_TDConcreteEXP),
   fc(_fc), ft(_ft), Ec(_Ec), beta(_beta), age(_age), epsshu(_epsshu), epssha(_epssha), tcr(_tcr), epscru(_epscru), sigCr(_sigCr), epscra(_epscra), epscrd(_epscrd), tcast(_tcast)
 {
-  ecminP = 0.0;
-  ecmaxP = 0.0;
-  deptP = 0.0;
-
   sigCr = fabs(sigCr);
-  eP = Ec; //Added by AMK
-  epsP = 0.0;
-  sigP = 0.0;
-  eps = 0.0;
-  sig = 0.0;
-	e = Ec; //Added by AMK
-	Et = Ec;
-	count = 0; //Added by AMK
-	epsInit = 0.0; //Added by AMK
-	sigInit = 0.0; //Added by AMK
-	eps_total = 0.0; //Added by AMK
-	epsP_total = 0.0; //Added by AMK
-	
-	eps_m = 0.0; //Added by AMK
-	eps_cr = 0.0; //Added by AMK
-	eps_sh = 0.0;
-	epsP_cr = 0.0; //Added by AMK
-	epsP_sh = 0.0; 
-	epsP_m = 0.0; //Added by AMK
-	
-	t_load = -1.0; //Added by AMK
-	crack_flag = 0;
-    iter = 0;
-    tCommitted = 0.0;
-	
+
+  // the state of a new material (the same function as revertToStart)
+  this->setStartState();
+
 	//Change inputs into the proper sign convention:
 		fc = -fabs(fc); 
 		epsshu = -fabs(epsshu);
@@ -516,25 +491,60 @@ TDConcreteEXP::revertToLastCommit(void)
 int 
 TDConcreteEXP::revertToStart(void)
 {
-  iter = 0;
-  tCommitted = 0.0;
-  ecminP = 0.0;
-  deptP = 0.0;
+  // the state of a new material, as the constructor sets it (revertToStart
+  // left the strains, flags, loading data and history of the analysis
+  // before, and counted the history from 1 with creep on)
+  this->setStartState();
+  return 0;
+}
 
-	eP = Ec;
+void
+TDConcreteEXP::setStartState(void)
+{
+  ecminP = 0.0;
+  ecmaxP = 0.0;
+  deptP = 0.0;
+  ecmin = 0.0;
+  ecmax = 0.0;
+  dept = 0.0;
+
+  eP = Ec;
   epsP = 0.0;
   sigP = 0.0;
   eps = 0.0;
   sig = 0.0;
-	e = Ec;
-  
-	if (ops_Creep==0) {
-		count = 0;
-	} else {
-		count = 1;
-	}
-	
-  return 0;
+  e = Ec;
+  Et = Ec;
+  count = 0;
+  epsInit = 0.0;
+  sigInit = 0.0;
+  eps_total = 0.0;
+  epsP_total = 0.0;
+  e_total = 0.0;
+  eP_total = 0.0;
+
+  eps_m = 0.0;
+  eps_cr = 0.0;
+  eps_sh = 0.0;
+  eps_T = 0.0;
+  epsP_cr = 0.0;
+  epsP_sh = 0.0;
+  epsP_m = 0.0;
+
+  t = 0.0;
+  t_load = -1.0;
+  phi_i = 0.0;
+  crack_flag = 0;
+  crackP_flag = 0;
+  iter = 0;
+  tCommitted = 0.0;
+
+  // no history
+  PHI_i.clear();
+  DSIG_i.clear();
+  dsig_i.clear();
+  TIME_i.clear();
+  DTIME_i.clear();
 }
 
 int 

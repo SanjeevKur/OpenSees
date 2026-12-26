@@ -186,6 +186,7 @@ class TDConcreteNL : public UniaxialMaterial
     std::vector<double> TIME_i; //Time from the previous time step
     std::vector<double> DTIME_i;
     void growHistory(int n); // makes every history at least n long
+    void setStartState(void); // the state of a new material: the constructor and revertToStart
 };
 
 
