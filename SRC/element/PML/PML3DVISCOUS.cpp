@@ -339,6 +339,7 @@ void* OPS_PML3DVISCOUS()
 		opserr << "WARNING material not found\n";
 		opserr << "material tag: " << matTag;
 		opserr << "\nPML3DVISCOUS element: " << idata[0] << endln;
+		return 0;
 	}
 	// check if the material is "ElasticIsotropicMaterial"
 	if (strcmp(mat->getClassType(), "ElasticIsotropicMaterial") != 0) {
@@ -619,7 +620,7 @@ double  PML3DVISCOUS::eta = 0.;
 double  PML3DVISCOUS::keisi = 0.;
 double  PML3DVISCOUS::dt = 0.;
 int     PML3DVISCOUS::eleCount = 0;
-int     PML3DVISCOUS::ComputedEleTag = -1;
+const PML3DVISCOUS* PML3DVISCOUS::computedElement = 0;
 
 double PML3DVISCOUS::M[PML3DVISCOUS_NUM_DOF * PML3DVISCOUS_NUM_DOF] = {0};
 double PML3DVISCOUS::C[PML3DVISCOUS_NUM_DOF * PML3DVISCOUS_NUM_DOF] = {0};
@@ -814,7 +815,19 @@ PML3DVISCOUS::PML3DVISCOUS(int tag, int* nodeTags,
 // ======================================================================= 
 PML3DVISCOUS::~PML3DVISCOUS()
 {
+	// the next element may be made at the same address
+	if (computedElement == this)
+		computedElement = 0;
+}
 
+// =======================================================================
+// Rayleigh damping factors: they are part of the matrices
+// =======================================================================
+int PML3DVISCOUS::setRayleighDampingFactors(double alphaM, double betaK, double betaK0, double betaKc)
+{
+	if (computedElement == this)
+		computedElement = 0;
+	return this->Element::setRayleighDampingFactors(alphaM, betaK, betaK0, betaKc);
 }
 
 // =======================================================================
@@ -836,6 +849,8 @@ void  PML3DVISCOUS::setDomain(Domain* theDomain)
 		coords[i * 3 + 1] = loc(1);
 		coords[i * 3 + 2] = loc(2);
 	}
+	if (computedElement == this)
+		computedElement = 0;
 }
 // =======================================================================
 // Calculate the matricies
@@ -877,7 +892,7 @@ void PML3DVISCOUS::calculateMatrices()
 	props[15] = m_coeff;
 	
 	pml3d_(M, C, K, G, H, &NDOFEL, props, coords, &MCRD, &NNODE, &LFLAGS);
-	ComputedEleTag = this->getTag();
+	computedElement = this;
 }
 
 
@@ -911,7 +926,7 @@ int PML3DVISCOUS::update(void)
     c2 = dt * dt * 0.5;
     c3 = dt * dt * dt /6.0;
     c4 = dt * dt * dt * dt * (1.0/24.0 - keisi);
-    int c5 = dt * dt * dt * dt * keisi;
+    double c5 = dt * dt * dt * dt * keisi;
     for (int i = 0; i < PML3DVISCOUS_NUM_NODES; i++) {
         const Vector& uNode = nodePointers[i]->getDisp();
         const Vector& vNode = nodePointers[i]->getVel();
@@ -931,7 +946,7 @@ int PML3DVISCOUS::update(void)
 // =======================================================================
 const Matrix& PML3DVISCOUS::getTangentStiff()
 {
-	if (ComputedEleTag != this->getTag()) {
+	if (computedElement != this) {
 		this->calculateMatrices();
 	} 
 
@@ -958,7 +973,7 @@ const Matrix& PML3DVISCOUS::getInitialStiff()
 // =======================================================================
 const Matrix& PML3DVISCOUS::getMass()
 {
-	if (ComputedEleTag != this->getTag()) {
+	if (computedElement != this) {
 		this->calculateMatrices();
 	}
 	return mass;
@@ -969,7 +984,7 @@ const Matrix& PML3DVISCOUS::getMass()
 // =======================================================================
 const Matrix& PML3DVISCOUS::getDamp()
 {
-	if (ComputedEleTag != this->getTag()) {
+	if (computedElement != this) {
 		this->calculateMatrices();
 	}
 	return damping;
@@ -981,7 +996,7 @@ const Matrix& PML3DVISCOUS::getDamp()
 //get residual
 const Vector& PML3DVISCOUS::getResistingForce()
 {
-	if (ComputedEleTag != this->getTag()) {
+	if (computedElement != this) {
 		this->calculateMatrices();
 	}
 	int numNodalDOF = 9;
@@ -1010,7 +1025,7 @@ const Vector& PML3DVISCOUS::getResistingForce()
 const Vector&
 PML3DVISCOUS::getResistingForceIncInertia()
 {
-	if (ComputedEleTag != this->getTag()) {
+	if (computedElement != this) {
 		this->calculateMatrices();
 	}
     // R += K*u
@@ -1098,9 +1113,10 @@ int  PML3DVISCOUS::commitState()
 		opserr << "PML3DVISCOUS::commitState () - failed in base class";
 	}
 
-	// set ubart to ubar
+	// set ubart to ubar and ubarbart to ubarbar
 	for (int i = 0; i < PML3DVISCOUS_NUM_DOF; i++) {
 		ubart(i) = ubar(i);
+		ubarbart(i) = ubarbar(i);
 	}
 
 	updateflag = 0;

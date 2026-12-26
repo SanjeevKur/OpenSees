@@ -108,6 +108,7 @@ public:
 	const Matrix& getInitialStiff(); 							                     // get initial stiffness matrix
 	const Matrix& getMass(); 									                     // get mass matrix
 	const Matrix& getDamp(); 									                     // get damping matrix
+	int setRayleighDampingFactors(double alphaM, double betaK, double betaK0, double betaKc); // set the damping factors
 	void zeroLoad(); 											                     // set residual to 0
 	int addLoad(ElementalLoad* theLoad, double loadFactor); 		                 // add element loads
 	const Vector& getResistingForce(); 							                     // get residual
@@ -151,7 +152,7 @@ private:
 	int updateflag; 								// update flag
 	int update_dt;                                  // flag for updating dt
 	static int eleCount; 						    // element count
-	static int ComputedEleTag; 					    // computed element tag
+	static const PML3DVISCOUS* computedElement;     // the element whose matrices K, C, M, G, H hold
 	double coords[24];
 	// int innertag; 								// inner tag
 	// static int numberOfElements; 			    // number of elements
