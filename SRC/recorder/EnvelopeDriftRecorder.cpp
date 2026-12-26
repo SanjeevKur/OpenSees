@@ -211,7 +211,7 @@ void *OPS_EnvelopeDriftRecorder() {
 
 EnvelopeDriftRecorder::EnvelopeDriftRecorder()
   :Recorder(RECORDER_TAGS_EnvelopeDriftRecorder),
-   ndI(0), ndJ(0), dof(0), perpDirn(0), oneOverL(0), currentData(0),
+   ndI(0), ndJ(0), theNodes(0), dof(0), perpDirn(0), oneOverL(0), currentData(0),
    theDomain(0), theOutputHandler(0),
    initializationDone(false), numNodes(0), echoTimeFlag(false)
 {

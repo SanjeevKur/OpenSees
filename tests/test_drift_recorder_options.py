@@ -65,6 +65,31 @@ def test_drift_dt(tmp_path):
    assert [r[0] for r in _rows(f)] == pytest.approx([0.25, 0.75])
 
 
+def test_drift_dt_does_not_read_a_freed_recorder(tmp_path):
+   # The Drift recorder made for '-iNode'/'-jNode' lists did not set the time of
+   # its next row, so with -dT it compared the first time with whatever the
+   # memory held: often the time a freed recorder had reached, and then it
+   # wrote no row until the analysis passed that time (10 of 20 trials on one
+   # build; on another, test_drift_dt above wrote no file at all).
+   wrong = []
+   for trial in range(20):
+      # only the time this recorder reaches matters: steps of 100
+      _column(); ops.integrator('LoadControl', 100.0); ops.test('NormUnbalance', 1e-6, 10)
+      ops.recorder('Drift', '-file', str(tmp_path / 'a.out'), '-time', '-dT', 50.0,
+                   '-iNode', 1, '-jNode', 2, '-dof', 1, '-perpDirn', 2)
+      assert ops.analyze(9) == 0
+      ops.wipe()
+      _column()
+      f = tmp_path / ('b%d.out' % trial)
+      ops.recorder('Drift', '-file', str(f), '-time', '-dT', 0.5, '-iNode', 1, '-jNode', 2, '-dof', 1, '-perpDirn', 2)
+      assert ops.analyze(4) == 0
+      ops.wipe()
+      times = [r[0] for r in _rows(str(f))] if f.exists() else []
+      if times != pytest.approx([0.25, 0.75]):
+         wrong.append((trial, times))
+   assert not wrong, wrong
+
+
 def test_envelope_drift(tmp_path):
    _column()
    f = str(tmp_path / 'env.out')
