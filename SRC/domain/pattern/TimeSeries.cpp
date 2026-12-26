@@ -111,3 +111,10 @@ TimeSeries::isBefore(double pseudoTime, double limit, double timeTolerance)
 {
   return limit - pseudoTime > timeLimitTolerance(limit, timeTolerance);
 }
+
+double
+TimeSeries::roundingOfSum(double t)
+{
+  double a = fabs(t);
+  return 0.5*(nextafter(a, HUGE_VAL) - a);
+}

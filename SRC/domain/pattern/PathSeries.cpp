@@ -409,8 +409,11 @@ PathSeries::getDuration()
     opserr << "WARNING -- PathSeries::getDuration() on empty Vector" << endln;
 	return 0.0;
   }
-  return (thePath->Size()*pathTimeIncr);
-  //return (startTime + thePath->Size()*pathTimeIncr);
+  // from the first point to the last (it was one interval more, so an
+  // integration of the series sampled a point past its end)
+  if (thePath->Size() < 1)
+    return 0.0;
+  return ((thePath->Size()-1)*pathTimeIncr);
 }
 
 double
