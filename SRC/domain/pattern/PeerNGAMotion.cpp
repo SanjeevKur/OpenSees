@@ -311,8 +311,14 @@ PeerNGAMotion::getFactor(double pseudoTime)
   int incr1 = floor(incr);
   int incr2 = incr1+1;
 
-  if (incr2 >= thePath->Size())
+  if (incr2 >= thePath->Size()) {
+    // the last point itself belongs to the record: only a time after it is
+    // outside
+    int size = thePath->Size();
+    if (size > 0 && incr <= (double)(size-1))
+      return cFactor*(*thePath)[size-1];
     return 0.0;
+  }
 
   double value1 = (*thePath)[incr1];
   double value2 = (*thePath)[incr2];
