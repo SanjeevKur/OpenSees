@@ -109,6 +109,16 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
   // as ten steps of 0.1 give, took another whole step)
   while (sumShortOfTotal(currentTimeIncr, totalTimeIncr, incrBound)) {
 
+    // the analysis ends at the total, not past it: the last step is the
+    // time left; and no step is left shorter than dtMin: when what would
+    // remain after this step is shorter than dtMin, this step takes all of
+    // it (in two equal steps where one would be longer than dtMax)
+    double remaining = totalTimeIncr - currentTimeIncr;
+    if (currentDt >= remaining)
+      currentDt = remaining;
+    else if (remaining - currentDt < dtMin)
+      currentDt = (remaining <= dtMax) ? remaining : 0.5*remaining;
+
     // after a failure the next attempt must be shorter than the one that
     // failed; if it is not, the analysis stops with that failure (with Jd
     // larger than the iterations the test allows, a failed step was tried

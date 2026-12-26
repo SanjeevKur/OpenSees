@@ -73,6 +73,85 @@ def test_a_step_that_cannot_converge_ends_the_analysis(jd):
    assert 1 <= attempts <= 30, attempts
 
 
+GROWING = [
+   # dT, numSteps, dtMin, dtMax, Jd, material; the end before the change
+   (0.07, 13, 0.007, 0.25, 6, 'Elastic'),    # 1.03 for 0.91
+   (0.1, 7, 0.01, 0.4, 10, 'Elastic'),       # 0.9 for 0.7
+   (0.05, 20, 0.005, 0.3, 20, 'Elastic'),    # 1.25 for 1.0
+   (0.1, 10, 0.01, 0.27, 50, 'Elastic'),     # 1.18 for 1.0
+   (0.01, 10, 0.001, 0.01, 1, 'Elastic'),    # always at dtMin
+   (0.02, 25, 0.002, 0.05, 3, 'Steel01'),    # iteration counts that vary
+   (0.03, 17, 0.0011, 0.07, 2, 'Steel01'),
+]
+
+
+@pytest.mark.parametrize('dt,n,dtmin,dtmax,jd,material', GROWING)
+def test_growing_steps_end_at_the_total_and_none_is_shorter_than_dtmin(dt, n, dtmin, dtmax, jd, material, tmp_path):
+   # A change of behaviour: a step grown larger than the time left went past
+   # numSteps*dT (to 1.25 for a total of 1.0); the last step is now the time
+   # left, and when what would remain after a step is shorter than dtMin,
+   # that step takes all of it (in two equal steps where one would be longer
+   # than dtMax), so no step is shorter than dtMin.
+   out = tmp_path / 'steps.txt'
+   ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+   ops.node(1, 0.0); ops.node(2, 0.0); ops.fix(1, 1); ops.mass(2, 1.0)
+   if material == 'Elastic':
+      ops.uniaxialMaterial('Elastic', 1, 40.0)
+   else:
+      ops.uniaxialMaterial('Steel01', 1, 0.3, 40.0, 0.05)
+   ops.element('zeroLength', 1, 1, 2, '-mat', 1, '-dir', 1)
+   ops.timeSeries('Trig', 1, 0.0, 100.0, 0.7); ops.pattern('Plain', 1, 1); ops.load(2, 1.0)
+   ops.recorder('Node', '-file', str(out), '-precision', 17, '-time', '-node', 2, '-dof', 1, 'accel')
+   ops.constraints('Plain'); ops.numberer('Plain'); ops.system('FullGeneral')
+   ops.test('NormDispIncr', 1e-12, 20); ops.algorithm('Newton'); ops.integrator('Newmark', 0.5, 0.25)
+   ops.analysis('VariableTransient')
+   assert ops.analyze(n, dt, dtmin, dtmax, jd) == 0
+   t = ops.getTime()
+   a = ops.nodeAccel(2, 1)
+   ops.reactions()
+   spring = -ops.nodeReaction(1, 1)
+   ops.wipe()
+   assert t == pytest.approx(n * dt, rel=1e-12)
+   times = [0.0] + [float(line.split()[0]) for line in out.read_text().splitlines() if line.strip()]
+   steps = [b - a_ for a_, b in zip(times, times[1:])]
+   assert min(steps) >= dtmin * (1.0 - 1e-9), (min(steps), dtmin)
+   load = math.sin(2.0 * math.pi * t / 0.7)
+   assert a == pytest.approx(load - spring, abs=1e-6 * max(1.0, abs(load)))
+
+
+CHILD_LAST_STRETCH = r'''
+try:
+   import opensees as ops
+except ModuleNotFoundError:
+   import openseespy.opensees as ops
+ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+ops.node(1, 0.0); ops.node(2, 0.0); ops.fix(1, 1); ops.mass(2, 1.0)
+ops.uniaxialMaterial('Elastic', 1, 40.0)
+ops.element('zeroLength', 1, 1, 2, '-mat', 1, '-dir', 1)
+ops.timeSeries('Trig', 1, 0.0, 100.0, 0.7); ops.pattern('Plain', 1, 1); ops.load(2, 1.0)
+ops.constraints('Plain'); ops.numberer('Plain'); ops.system('FullGeneral')
+ops.test('NormDispIncr', 1e-12, 10); ops.algorithm('Newton'); ops.integrator('Newmark', 0.5, 0.25)
+ops.analysis('VariableTransient')
+assert ops.analyze(10, 0.001, 0.001, 0.002, 2) == 0
+ops.test('NormDispIncr', -1.0, 10)
+print('RESULT', ops.analyze(1, 0.0015, 0.001, 0.002, 2), flush=True)
+'''
+
+
+def test_a_failure_in_a_stretched_last_step_ends_the_analysis():
+   # 0.0015 left, dtMin 0.001: the step is stretched to all of it; when it
+   # fails, determineDt gives dtMin, and the remainder after dtMin (0.0005)
+   # would be shorter than dtMin, so the step was stretched to 0.0015 again,
+   # for ever. The rule that the next attempt must be shorter ends it.
+   import subprocess, sys
+   p = subprocess.run([sys.executable, '-c', CHILD_LAST_STRETCH], capture_output=True, text=True, timeout=60)
+   lines = [l for l in p.stdout.splitlines() if l.startswith('RESULT')]
+   assert lines, (p.returncode, p.stderr[-300:])
+   assert int(lines[0].split()[1]) < 0
+   attempts = p.stderr.count('ConvergenceTest object failed')
+   assert 1 <= attempts <= 30, attempts
+
+
 @pytest.mark.parametrize('dt,n', SHORT)
 def test_steps_at_dt_end_at_the_total(dt, n):
    _oscillator()
