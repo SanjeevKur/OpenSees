@@ -1075,7 +1075,9 @@ int OPS_SP()
 	return -1;
     }
     int ndf = theNode->getNumberDOF();
-    if(tags[1] > ndf || tags[1] < 0) {
+    // directions are counted from 1 (it was '< 0': direction 0 became DOF -1
+    // and the program ended)
+    if(tags[1] > ndf || tags[1] < 1) {
 	opserr<<"WARNING invalid dof\n";
 	return -1;
     }
