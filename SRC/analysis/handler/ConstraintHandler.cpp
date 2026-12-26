@@ -83,10 +83,10 @@ ConstraintHandler::applyLoad(void)
   return 0;
 }
 
-bool
-ConstraintHandler::imposesDisplacements(void) const
+int
+ConstraintHandler::updateElements(void)
 {
-  return false;
+  return 0;
 }
 
 
