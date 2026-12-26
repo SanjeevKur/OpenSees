@@ -1077,6 +1077,10 @@ Domain::clearAll(void) {
   theSPs->clearAll();
   thePCs->clearAll();
   theMPs->clearAll();
+  // the equation constraints too (they were kept: after wipe, a model with
+  // an equation constraint of the same tag could not be made, and a restore
+  // into a defined model failed)
+  theEQs->clearAll();
   theLoadPatterns->clearAll();
   theParameters->clearAll();
   numParameters = 0;
