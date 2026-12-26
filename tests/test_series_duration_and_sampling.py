@@ -16,7 +16,9 @@ except ModuleNotFoundError:
 # their own running sum, and read the series with getFactorAt. sdfResponse
 # compared the duration with an absolute time: a record starting at t = 10
 # gave no response at all. It now ends at start + duration, the last point
-# included, a given -tend excluded as before.
+# included, a given -tend excluded as before. Its time of the peak
+# acceleration was i*dt, one step late and without the start time; it is
+# now the time of the step's load.
 #
 # The checks: (1) a ground motion given by its acceleration only (5 values at
 # 0.1), its displacement integrated twice by the trapezoidal rule and
@@ -67,6 +69,35 @@ def test_an_integrated_ground_motion_ends_at_the_records_last_point():
    assert not wrong, wrong
 
 
+CHILD_FAR_END = r'''
+try:
+   import opensees as ops
+except ModuleNotFoundError:
+   import openseespy.opensees as ops
+ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+ops.node(1, 0.0); ops.node(2, 0.0); ops.mass(2, 1.0)
+ops.uniaxialMaterial('Elastic', 1, 1.0)
+ops.element('zeroLength', 1, 1, 2, '-mat', 1, '-dir', 1)
+ops.timeSeries('Trig', 1, 0.0, 1.0e10, 1.0)
+ops.pattern('MultipleSupport', 1)
+ops.groundMotion(1, 'Plain', '-accel', 1, '-dtInt', 0.01)
+ops.imposedMotion(1, 1, 1)
+ops.constraints('Transformation'); ops.numberer('Plain'); ops.system('FullGeneral')
+ops.test('NormUnbalance', 1e-10, 10); ops.algorithm('Linear'); ops.integrator('Newmark', 0.5, 0.25)
+ops.analysis('Transient')
+ops.analyze(1, 0.01)
+print('DONE', flush=True)
+'''
+
+
+def test_an_integration_too_long_for_a_vector_is_refused_at_once():
+   # a series ending at 1e10 s integrated every 0.01 s: 1e12 samples; the
+   # count was made by adding, 1e12 times, before anything was reported
+   import subprocess, sys
+   p = subprocess.run([sys.executable, '-c', CHILD_FAR_END], capture_output=True, text=True, timeout=60)
+   assert 'more samples than a Vector can hold' in p.stderr, p.stderr[-500:]
+
+
 def test_sdf_response_of_a_record_that_starts_later():
    acc = [3.0 * math.sin(2 * math.pi * k * 0.02 / 0.7) for k in range(200)]
    ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
@@ -79,3 +110,16 @@ def test_sdf_response_of_a_record_that_starts_later():
    for i in (0, 1, 3):   # umax, u at the end, amax
       assert at10[i] == pytest.approx(at0[i], rel=1e-9), (i, at0, at10)
    assert at10[4] == pytest.approx(at0[4] + 10.0, rel=1e-9)
+
+
+def test_sdf_response_time_of_the_peak_acceleration():
+   # tamax was i*dt, counted one step late and without the start time: a
+   # record whose only point that is not zero is at 0.3 s gave 0.4
+   ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+   ops.timeSeries('Path', 1, '-dt', 0.1, '-values', 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0)
+   ops.timeSeries('Path', 2, '-dt', 0.1, '-values', 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, '-startTime', 2.0)
+   r1 = ops.sdfResponse(1.0, 0.0, 1e-8, 1e6, 0.0, 1, 0.1)
+   r2 = ops.sdfResponse(1.0, 0.0, 1e-8, 1e6, 0.0, 2, 0.1)
+   ops.wipe()
+   assert r1[4] == pytest.approx(0.3, rel=1e-12)
+   assert r2[4] == pytest.approx(2.3, rel=1e-12)

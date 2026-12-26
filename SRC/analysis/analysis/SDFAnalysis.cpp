@@ -256,7 +256,7 @@ int OPS_sdfResponse()
 	}
 	if (fabs(a) > amax) {
 	    amax = fabs(a);
-	    tamax = i*dt;
+	    tamax = time;   // the time of this step's load (i*dt was one step late and knew no start time)
 	}
 
 	time += dt;
