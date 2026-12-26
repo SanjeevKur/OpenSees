@@ -2083,6 +2083,13 @@ Domain::setCommittedTime(double newTime)
 {
     committedTime = newTime;
     dT = currentTime - committedTime;
+
+    // the clock was set (loadConst -time, setTime): recorders with -dT start
+    // their interval again at the new time; they used to wait until the time
+    // they were last due, so after 'loadConst -time 0' nothing was recorded
+    for (int i=0; i<numRecorders; i++)
+      if (theRecorders[i] != 0)
+	theRecorders[i]->timeSet(newTime);
 }
 
 void
@@ -2325,6 +2332,11 @@ Domain::revertToStart(void)
     committedTime = 0;
     currentTime = 0;
     dT = 0.0;
+
+    // the clock is back at 0: recorders with -dT start their interval again
+    for (int i=0; i<numRecorders; i++)
+      if (theRecorders[i] != 0)
+	theRecorders[i]->timeSet(0.0);
     // apply load for the last committed time
     int result = this->applyLoad(currentTime);
 

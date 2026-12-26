@@ -54,6 +54,7 @@ class PatternRecorder: public Recorder
 
     ~PatternRecorder();
     int record(int commitTag, double timeStamp);
+    int timeSet(double newTime) {nextTimeStampToRecord = newTime; return 0;}
     int playback(int commitTag);
     int restart(void);    
     int flush(void);    

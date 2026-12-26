@@ -67,6 +67,7 @@ class NodeRecorder: public Recorder
     ~NodeRecorder();
 
     int record(int commitTag, double timeStamp);
+    int timeSet(double newTime) {nextTimeStampToRecord = newTime; return 0;}
     int flush();
 
     int domainChanged(void);

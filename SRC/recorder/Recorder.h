@@ -51,6 +51,10 @@ class Recorder: public MovableObject, public TaggedObject
     virtual int flush();
 
     virtual int restart(void);
+    // the domain's clock was set to newTime (loadConst -time, setTime,
+    // reset): a recorder that records every deltaT starts its interval
+    // again at newTime instead of waiting for the time it was last due
+    virtual int timeSet(double newTime);
     virtual int domainChanged(void);
 
     // called by the Domain when it removes a node or an element (still alive

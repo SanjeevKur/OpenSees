@@ -114,6 +114,7 @@ public:
     ~VTKHDF_Recorder();
 
     int record(int commitTag, double timeStamp) override;
+    int timeSet(double newTime) override {nextTimeStampToRecord = newTime; return 0;}
     int restart() override;
     int domainChanged() override;
     int setDomain(Domain &domain) override;
