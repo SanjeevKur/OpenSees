@@ -244,7 +244,7 @@ for {set i 2} {$i <= $n} {incr i} {node $i 0; mass $i 1.; element ownBar $i [exp
 timeSeries Constant 1; pattern Plain 1 1 {load 2 3.}
 constraints Plain; numberer Plain; system BandGeneral; test NormDispIncr 1e-12 20; algorithm Newton -initial
 integrator Newmark 0.5 0.25; analysis Transient
-puts "result [analyze 3 0.01] [nodeDisp 2 1] [nodeDisp $n 1]"
+puts "result [analyze 3 0.01] [nodeDisp 2 1] [nodeDisp 5 1]"
 """
 
 
@@ -262,10 +262,10 @@ def test_an_element_in_the_program(core, tmp_path):
    for name, script in (('dll', SCRIPT), ('own', own)):
       (tmp_path/(name + '.tcl')).write_text(script)
       run = subprocess.run([TCL_EXE, name + '.tcl'], cwd=tmp_path, capture_output=True, text=True, timeout=60)
-      line = re.search(r'result (\S+) (\S+) (\S+)', run.stdout + run.stderr)
+      line = re.search(r'result\s+(\S+)\s+(\S+)\s+(\S+)', run.stdout + run.stderr)
       assert run.returncode == 0 and line, (run.returncode, (run.stdout + run.stderr)[-600:])
       results.append([float(w) for w in line.groups()])
       if name == 'dll':
          told = {float(w) for w in re.findall(r'told (\S+)', run.stdout)}
          assert told and all(math.isclose(dt, 0.01, rel_tol=1e-9) for dt in told), told
-   assert results[0] == pytest.approx(results[1], rel=1e-10, abs=1e-14)
+   assert results[0] == pytest.approx(results[1], rel=1e-10, abs=0.0) and results[1][2] > 0.0
