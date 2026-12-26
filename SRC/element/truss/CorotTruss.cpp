@@ -693,15 +693,12 @@ CorotTruss::getDamp(void)
 {
     static Matrix kl(3,3);
 
-    Matrix a(3,1);
-    a(0,0) = (Lo+d21[0])/Ln;
-    a(1,0) = d21[1]/Ln;
-    a(2,0) = 0.0;
-
-    Matrix cb(1,1);
-    cb(0,0) = A*theMaterial->getDampTangent()/Lo;
-
-    kl.addMatrixTripleProduct(0.0, a, cb, 1.0);
+    // the derivative of the axial force with respect to the velocities, along
+    // the axis as it is now (d21 holds the length Lo too)
+    double c = A*theMaterial->getDampTangent()/(Lo*Ln*Ln);
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++)
+            kl(i,j) = c*d21[i]*d21[j];
 
     // Compute R'*kl*R
     static Matrix kg(3,3);
