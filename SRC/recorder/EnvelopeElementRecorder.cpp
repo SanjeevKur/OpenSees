@@ -381,6 +381,13 @@ EnvelopeElementRecorder::~EnvelopeElementRecorder()
 
   if (theHandler != 0 && currentData != 0) {
 
+    // with -closeOnWrite the envelope is already in the file: write it again
+    // in its place, not after it
+    if (closeOnWrite == true) {
+      theHandler->close(OVERWRITE);
+      theHandler->open();
+    }
+
     theHandler->tag("Data"); // Data
 
     for (int i=0; i<3; i++) {
@@ -567,6 +574,9 @@ EnvelopeElementRecorder::record(int commitTag, double timeStamp)
     if (closeOnWrite == true && writeIt == true) {
       if (theHandler != 0 && currentData != 0) {
 
+	// the three rows replace the ones written before (reopening appended,
+	// so each change of the envelope added a block)
+	theHandler->close(OVERWRITE);
 	theHandler->open(); // need to explicittly open
 	theHandler->tag("Data"); // Data
 	
