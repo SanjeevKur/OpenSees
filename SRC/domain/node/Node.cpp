@@ -1513,7 +1513,16 @@ Node::sendSelf(int cTag, Channel &theChannel)
       return res;
     }
 
-    res = theChannel.sendVector(dataTag, cTag, *Crd);
+    // the coordinates, and after them the Rayleigh mass factor alphaM (it was
+    // not sent: a restored node had no mass-proportional damping). They go
+    // together as the only Vector under dataTag, so that no record of another
+    // size and tag can be confused with it.
+    int numberCrd = Crd->Size();
+    Vector crdAndAlphaM(numberCrd + 1);
+    for (int i = 0; i < numberCrd; i++)
+      crdAndAlphaM(i) = (*Crd)(i);
+    crdAndAlphaM(numberCrd) = alphaM;
+    res = theChannel.sendVector(dataTag, cTag, crdAndAlphaM);
     if (res < 0) {
       opserr << " Node::sendSelf() - failed to send Vecor data\n";
       return res;
@@ -1607,10 +1616,15 @@ Node::recvSelf(int cTag, Channel &theChannel,
       return -1;
     }
 
-    if (theChannel.recvVector(dataTag, cTag, *Crd) < 0) {
+    // the coordinates and the Rayleigh mass factor (see sendSelf)
+    Vector crdAndAlphaM(numberCrd + 1);
+    if (theChannel.recvVector(dataTag, cTag, crdAndAlphaM) < 0) {
       opserr << "Node::recvSelf() - failed to receive the Coordinate vector\n";
       return -2;
     }
+    for (int i = 0; i < numberCrd; i++)
+      (*Crd)(i) = crdAndAlphaM(i);
+    alphaM = crdAndAlphaM(numberCrd);
 
     if (data(2) == 0) {
       // create the disp vectors if node is a total blank

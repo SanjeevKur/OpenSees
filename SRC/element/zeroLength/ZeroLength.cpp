@@ -1121,6 +1121,19 @@ ZeroLength::sendSelf(int commitTag, Channel &theChannel)
 	  return res;
 	}
 
+	// the Rayleigh factors (they were not sent: a restored element had no
+	// stiffness-proportional damping); the only Vector under dataTag
+	static Vector rayleighFactors(4);
+	rayleighFactors(0) = alphaM;
+	rayleighFactors(1) = betaK;
+	rayleighFactors(2) = betaK0;
+	rayleighFactors(3) = betaKc;
+	res += theChannel.sendVector(dataTag, commitTag, rayleighFactors);
+	if (res < 0) {
+	  opserr <<  "ZeroLength::sendSelf -- failed to send the Rayleigh factors\n";
+	  return res;
+	}
+
 	if (numMaterials1d < 1)
 	  return res;
 	else {
@@ -1190,9 +1203,21 @@ ZeroLength::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBr
   res += theChannel.recvMatrix(dataTag, commitTag, transformation);
   if (res < 0) {
     opserr << "ZeroLength::recvSelf -- failed to receive transformation Matrix\n";
-			    
+
     return res;
   }
+
+  // the Rayleigh factors (see sendSelf)
+  static Vector rayleighFactors(4);
+  res += theChannel.recvVector(dataTag, commitTag, rayleighFactors);
+  if (res < 0) {
+    opserr << "ZeroLength::recvSelf -- failed to receive the Rayleigh factors\n";
+    return res;
+  }
+  alphaM = rayleighFactors(0);
+  betaK = rayleighFactors(1);
+  betaK0 = rayleighFactors(2);
+  betaKc = rayleighFactors(3);
 
   this->setTag(idData(0));
   dimension = idData(1);
