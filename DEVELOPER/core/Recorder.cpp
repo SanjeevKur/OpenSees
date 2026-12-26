@@ -32,14 +32,40 @@
 // What: "@(#) Recorder.cpp, revA"
 
 #include <Recorder.h>
+#include <Domain.h>
 #include <OPS_Globals.h>
+#include <math.h>
 
 int Recorder::lastRecorderTag(0);
 
 Recorder::Recorder(int classTag)
-  :MovableObject(classTag), TaggedObject(lastRecorderTag)
+  :MovableObject(classTag), TaggedObject(lastRecorderTag), boundWhenSet(0.0)
 {
   lastRecorderTag++;
+}
+
+bool
+Recorder::isDue(double timeStamp, double deltaT, double relDeltaTTol,
+		double &nextTimeStampToRecord, const Domain *theDomain)
+{
+  if (deltaT == 0.0)
+    return true;
+
+  double bound = (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0;
+  if (bound < boundWhenSet)
+    boundWhenSet = 0.0; // the clock was set: the domain's bound started again
+
+  // the steps since the next time was set, and the rounding of that time itself.
+  // Not the whole run's bound: it grows for ever, and past a step it would record early
+  double next = fabs(nextTimeStampToRecord);
+  double rounding = bound - boundWhenSet + 0.5*(nextafter(next, HUGE_VAL) - next);
+
+  if (timeStamp - nextTimeStampToRecord < -(deltaT*relDeltaTTol + rounding))
+    return false;
+
+  nextTimeStampToRecord = timeStamp + deltaT;
+  boundWhenSet = bound;
+  return true;
 }
 
 Recorder::~Recorder() 

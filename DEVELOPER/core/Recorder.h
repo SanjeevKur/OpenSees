@@ -71,9 +71,16 @@ class Recorder: public MovableObject, public TaggedObject
 	virtual double getRecordedValue(int clmnId, int rowOffset, bool reset) { return 0; } //added by SAJalali
 
   protected:
-    
-  private:	
+    // whether a recorder that records every deltaT is due at timeStamp; if so
+    // the next time is set one deltaT on (always due where deltaT is 0). Due is
+    // within relDeltaTTol*deltaT, and within the rounding that the domain's time,
+    // a sum of steps, can have gathered since the next time was set
+    bool isDue(double timeStamp, double deltaT, double relDeltaTTol,
+	       double &nextTimeStampToRecord, const Domain *theDomain);
+
+  private:
     static int lastRecorderTag;
+    double boundWhenSet; // the bound on the time's rounding when the next time was set
 };
 
 
