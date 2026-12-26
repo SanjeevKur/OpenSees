@@ -187,6 +187,7 @@ class TDConcreteMC10NL : public UniaxialMaterial //ntosic: changed name
 	int crack_flag;
 	int crackP_flag;
     int iter; //Iteration number
+    double tCommitted; // the domain time of the last commit (TIME_i is float: it does not hold it)
     
     float PHIB_i[5000]; //ntosic: split into basic and drying creep
 	float PHID_i[5000]; //ntosic: split into basic and drying creep

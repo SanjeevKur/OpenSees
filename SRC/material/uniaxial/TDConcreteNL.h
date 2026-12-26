@@ -173,6 +173,7 @@ class TDConcreteNL : public UniaxialMaterial
 	int crack_flag;
 	int crackP_flag;
     int iter; //Iteration number
+    double tCommitted; // the domain time of the last commit (TIME_i is float: it does not hold it)
     
     float PHI_i[5000];
     float E_i[5000];

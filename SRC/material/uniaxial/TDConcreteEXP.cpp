@@ -164,6 +164,7 @@ TDConcreteEXP::TDConcreteEXP(int tag, double _fc, double _ft, double _Ec, double
 	t_load = -1.0; //Added by AMK
 	crack_flag = 0;
     iter = 0;
+    tCommitted = 0.0;
 	
 	//Change inputs into the proper sign convention:
 		fc = -fabs(fc); 
@@ -174,6 +175,8 @@ TDConcreteEXP::TDConcreteEXP(int tag, double _fc, double _ft, double _Ec, double
 TDConcreteEXP::TDConcreteEXP(void):
   UniaxialMaterial(0, MAT_TAG_TDConcreteEXP)
 {
+  iter = 0;
+  tCommitted = 0.0;
  
 }
 
@@ -296,7 +299,7 @@ TDConcreteEXP::setTrialStrain(double trialStrain, double strainRate)
     	// Calculate creep and mechanical strain, 
         // assuming stress remains constant in a time step:
     	if (ops_Creep == 1) {
-        	if (fabs(t-TIME_i[count]) <= 0.0001) { 
+        	if (t == tCommitted) { // the time has not moved: the creep and shrinkage of the last commit 
     //If t = t(i-1), use creep/shrinkage from last calculated time step
             	eps_cr = epsP_cr;
             	eps_sh = epsP_sh;
@@ -326,7 +329,7 @@ TDConcreteEXP::setTrialStrain(double trialStrain, double strainRate)
     // an evaluation at the committed time (the update after a revert or a
     // restore) is not an iteration of a new step: the creep and shrinkage of
     // the next step are computed at its first evaluation
-    if (fabs(t-TIME_i[count]) > 0.0001)
+    if (t != tCommitted)
       iter ++;
 	return 0;
 }
@@ -428,6 +431,7 @@ TDConcreteEXP::commitState(void)
   dsig_i[count]=sig-sigP;
   DSIG_i[count+1] = sig-sigP;
   TIME_i[count+1] = getCurrentTime();
+  tCommitted = getCurrentTime();
     
   eP = e;
   sigP = sig;
@@ -495,6 +499,8 @@ TDConcreteEXP::revertToLastCommit(void)
 int 
 TDConcreteEXP::revertToStart(void)
 {
+  iter = 0;
+  tCommitted = 0.0;
   ecminP = 0.0;
   deptP = 0.0;
 
