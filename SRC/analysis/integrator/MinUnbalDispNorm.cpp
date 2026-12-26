@@ -204,14 +204,20 @@ MinUnbalDispNorm::newStep(void)
                                         // on what was happening last step
     } else {
     
-      double det = theLinSOE->getDeterminant();
-      int signDeterminant = 1;
-      if (det < 0)
-	signDeterminant = -1;
-    
-      dLambda *= signDeterminant * signLastDeterminant;
-    
+      int signDeterminant = theLinSOE->getDeterminantSign();
+      if (signDeterminant == 0) {
+	opserr << "WARNING MinUnbalDispNorm::newStep() - -det needs the sign of the determinant, which this";
+	opserr << " system of equations does not give; use ProfileSPD, BandGeneral or FullGeneral\n";
+	return -1;
+      }
+
+      // the load turns where the determinant changes its sign, and keeps
+      // its direction until it changes again
+      if (signDeterminant != signLastDeterminant)
+	signLastDeltaLambdaStep = -signLastDeltaLambdaStep;
       signLastDeterminant = signDeterminant;
+
+      dLambda *= signLastDeltaLambdaStep;
     }
 
     /*
@@ -549,8 +555,10 @@ int
 MinUnbalDispNorm::sendSelf(int cTag,
 		    Channel &theChannel)
 {
-  Vector data(9);
-  data(8) = startDLambda1;
+  Vector data(11);
+  data(8) = signFirstStepMethod;
+  data(9) = signLastDeterminant;
+  data(10) = startDLambda1;
   data(0) = dLambda1LastStep;
   data(1) = specNumIncrStep;
   data(2) = numIncrLastStep;
@@ -575,7 +583,7 @@ int
 MinUnbalDispNorm::recvSelf(int cTag,
 		    Channel &theChannel, FEM_ObjectBroker &theBroker)
 {
-  Vector data(9);
+  Vector data(11);
   if (theChannel.recvVector(this->getDbTag(), cTag, data) < 0) {
       opserr << "MinUnbalDispNorm::sendSelf() - failed to send the data\n";
       return -1;
@@ -594,7 +602,9 @@ MinUnbalDispNorm::recvSelf(int cTag,
     signLastDeltaLambdaStep = -1;
   dLambda1min = data(6);
   dLambda1max = data(7);
-  startDLambda1 = data(8);
+  signFirstStepMethod = (int)data(8);
+  signLastDeterminant = data(9);
+  startDLambda1 = data(10);
 
   return 0;
 }

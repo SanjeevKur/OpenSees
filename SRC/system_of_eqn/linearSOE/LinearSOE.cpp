@@ -74,6 +74,15 @@ LinearSOE::formAp(const Vector &p, Vector &Ap)
   return 0;
 }
 
+int
+LinearSOE::getDeterminantSign(void)
+{
+  if (theSolver != 0)
+    return theSolver->getDeterminantSign();
+  else
+    return 0;
+}
+
 double
 LinearSOE::getDeterminant(void)
 {
