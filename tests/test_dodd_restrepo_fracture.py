@@ -11,6 +11,12 @@ It is broken now: no stress, and 1e-8 of the initial stiffness, as MinMax and
 Fatigue give; for good once that step is committed. A trial past the ultimate
 strain that is not committed leaves no trace.
 
+The Fortran routine wrote its line at every trial past the limit, also of steps
+that were given up. There is one line now, when the step is committed, with the
+side and the strain. The material breaks in compression too: the limits are
+natural strains, log(1 + 0.12) on both sides, which is -0.107 in compression, and
+they move with the plastic strain.
+
 revertToStart left the strains and stresses of the last two steps: after a
 reset the first branch was not elastic.
 """
@@ -70,6 +76,36 @@ def test_it_breaks_in_compression_too():
    assert ops.getStress() < -FY
    assert _to(-0.1, -0.13) == BROKEN
    assert _to(-0.13, 0.05) == BROKEN
+
+
+@pytest.mark.parametrize('side, first, limit', [(+1, 0.10, ESU), (-1, -0.10, 1.0/(1.0 + ESU) - 1.0)],
+                         ids=['tension', 'compression'])
+def test_the_limit_of_each_side(side, first, limit):
+   _new()
+   assert _to(0.0, first)[0]*side > FY
+   ops.setStrain(limit - side*1.0e-6)
+   assert ops.getStress()*side > FY
+   ops.setStrain(limit + side*1.0e-6)
+   assert (ops.getStress(), ops.getTangent()) == BROKEN
+
+
+def test_one_message_when_the_step_is_committed(capfd):
+   for path, word, limit in (((0.0, 0.1, 0.13, 0.05), 'tension', 0.12), ((0.0, -0.1, -0.11, 0.0), 'compression', -0.107143)):
+      _new()
+      _to(path[0], path[1])
+      for far in (path[2], 2.0*path[2], path[1]):
+         ops.setTrialStrain(far)           # not committed: nothing is said
+      capfd.readouterr()
+      ops.setTrialStrain(path[2]); ops.setTrialStrain(path[1])
+      said = capfd.readouterr()
+      assert said.out + said.err == ''
+      _to(path[1], path[2]); _to(path[2], path[3])
+      said = capfd.readouterr()
+      said = said.out + said.err
+      assert said.count('broke in') == 1
+      assert 'broke in ' + word in said
+      assert float(said.split('limit there was ')[1].split(':')[0]) == pytest.approx(limit, abs=1e-5)
+      assert abs(float(said.split('at the strain ')[1].split(',')[0])) > abs(limit)
 
 
 def test_a_trial_that_is_not_committed_leaves_no_trace():
