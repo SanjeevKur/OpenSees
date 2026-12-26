@@ -266,7 +266,7 @@ class Domain
       int  node, dof;                 // the dof whose displacement was prescribed, or node = 0, dof = -1
       double dTime;                   // the change of the load factor
     };
-    void keepStaticStep(StaticStep &&step);
+    void keepStaticStep(StaticStep &step);             // exchanged with the one before, for its space
     void forgetStaticStep(void);
     const StaticStep *getStaticStep(void) const;       // 0 if there is none
 

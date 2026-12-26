@@ -2139,9 +2139,9 @@ Domain::setCommittedTime(double newTime)
 }
 
 void
-Domain::keepStaticStep(StaticStep &&step)
+Domain::keepStaticStep(StaticStep &step)
 {
-    staticStep = std::move(step);
+    std::swap(staticStep, step);
     hasStaticStep = true;
 }
 

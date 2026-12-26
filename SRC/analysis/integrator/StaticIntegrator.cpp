@@ -84,8 +84,9 @@ StaticIntegrator::commit(void)
   }
   step.dTime = theDomain->getCurrentTime() - theDomain->getCommittedTime();
 
+  step.disp.swap(space);
+  step.disp.clear();
   if (!theDomain->isPartOfModel()) {
-    step.disp.reserve(theDomain->getNumNodes());
     Node *theNode;
     NodeIter &theNodes = theDomain->getNodes();
     while ((theNode = theNodes()) != 0) {
@@ -98,8 +99,9 @@ StaticIntegrator::commit(void)
   int result = this->IncrementalIntegrator::commit();
   if (result >= 0 && step.dTime != 0.0) {
     loadDirection = (step.dTime < 0.0) ? -1 : 1;
-    theDomain->keepStaticStep(std::move(step));
+    theDomain->keepStaticStep(step);
   }
+  space.swap(step.disp);
 
   return result;
 }
