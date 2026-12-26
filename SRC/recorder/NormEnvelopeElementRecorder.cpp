@@ -236,18 +236,30 @@ NormEnvelopeElementRecorder::record(int commitTag, double timeStamp)
     int sizeData = currentData->Size();
     if (echoTimeFlag == false) {
 
+      // minimum, maximum and maximum absolute value of each norm (only the
+      // minimum was kept)
       bool writeIt = false;
       if (first == true) {
 	for (int i=0; i<sizeData; i++) {
 	  (*data)(0,i) = (*currentData)(i);
+	  (*data)(1,i) = (*currentData)(i);
+	  (*data)(2,i) = fabs((*currentData)(i));
 	  first = false;
 	  writeIt = true;
-	} 
+	}
       } else {
 	for (int i=0; i<sizeData; i++) {
 	  double value = (*currentData)(i);
 	  if ((*data)(0,i) > value) {
 	    (*data)(0,i) = value;
+	    writeIt = true;
+	  }
+	  if ((*data)(1,i) < value) {
+	    (*data)(1,i) = value;
+	    writeIt = true;
+	  }
+	  if ((*data)(2,i) < fabs(value)) {
+	    (*data)(2,i) = fabs(value);
 	    writeIt = true;
 	  }
 	}
@@ -259,15 +271,29 @@ NormEnvelopeElementRecorder::record(int commitTag, double timeStamp)
 	for (int i=0; i<sizeData; i++) {
 	  (*data)(0,i*2) = timeStamp;
 	  (*data)(0,i*2+1) = (*currentData)(i);
+	  (*data)(1,i*2) = timeStamp;
+	  (*data)(1,i*2+1) = (*currentData)(i);
+	  (*data)(2,i*2) = timeStamp;
+	  (*data)(2,i*2+1) = fabs((*currentData)(i));
 	  first = false;
 	  writeIt = true;
-	} 
+	}
       } else {
 	for (int i=0; i<sizeData; i++) {
 	  double value = (*currentData)(i);
 	  if ((*data)(0,2*i+1) > value) {
 	    (*data)(0,i*2) = timeStamp;
 	    (*data)(0,i*2+1) = value;
+	    writeIt = true;
+	  }
+	  if ((*data)(1,2*i+1) < value) {
+	    (*data)(1,i*2) = timeStamp;
+	    (*data)(1,i*2+1) = value;
+	    writeIt = true;
+	  }
+	  if ((*data)(2,2*i+1) < fabs(value)) {
+	    (*data)(2,i*2) = timeStamp;
+	    (*data)(2,i*2+1) = fabs(value);
 	    writeIt = true;
 	  }
 	}
@@ -772,7 +798,9 @@ NormEnvelopeElementRecorder::initialize(void)
     numDbColumns *= 2;
   }
 
-  data = new Matrix(1, numDbColumns);
+  // three rows: minimum, maximum and maximum absolute value (one row was
+  // made, and the destructor read the other two from past its end)
+  data = new Matrix(3, numDbColumns);
   currentData = new Vector(numDbColumns);
   if (data == 0 || currentData == 0) {
     opserr << "NormEnvelopeElementRecorder::NormEnvelopeElementRecorder() - out of memory\n";
