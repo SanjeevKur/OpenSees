@@ -1660,6 +1660,10 @@ void
       opserr << "WARNING - ForceBeamColumn3dThermal::update - failed to get compatible ";
       opserr << "element forces & deformations for element: ";
       opserr << this->getTag() << "(dW: << " << dW << ", dW0: " << dW0 << ")\n";
+      double xiReport[maxNumSections];
+      beamIntegr->getSectionLocations(numSections, crdTransf->getInitialLength(), xiReport);
+      forceBeamColumnReportSectionBalance("forceBeamColumnThermal", this->getTag(), sections, numSections,
+					  SsKept, SsrSubdivide, xiReport);
 
       /*
       opserr << "Section Tangent Condition Numbers: ";
