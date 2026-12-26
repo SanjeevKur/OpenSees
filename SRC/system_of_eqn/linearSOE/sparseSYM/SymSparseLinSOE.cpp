@@ -413,61 +413,13 @@ int SymSparseLinSOE::addB(const Vector &in_v, const ID &in_id, double fact)
 	return -1;
     } 
 
-   // construct v and id based on non-negative id values.
-   int newPt = 0;
-   int *id = new (nothrow) int[idSize];
-   double *v = new (nothrow) double[idSize];
-
-   for (int ii = 0; ii < idSize; ii++) {
-       if (in_id(ii) >= 0 && in_id(ii) < size) {
-	   id[newPt] = in_id(ii);
-	   v[newPt] = in_v(ii);
-	   newPt++;
-       }
-   }
-
-   idSize = newPt;
-   if (idSize == 0)  {
-       delete [] id;
-       delete [] v;
-       return 0;
-   }
-    int *newID = new (nothrow) int[idSize];
-    if (newID == 0) {
-       opserr << "WARNING SymSparseLinSOE::SymSparseLinSOE :";
-       opserr << " ran out of memory for vectors (newID)";
-        return -1;
-    }
-
+    // B is kept in the order of the equation numbers, as setB(), getB() and X
+    // have it; the solver takes it into the order of the factorization
     for (int i=0; i<idSize; i++) {
-       newID[i] = id[i];
-	if (newID[i] >= 0)
-	    newID[i] = invp[newID[i]];
+	int pos = in_id(i);
+	if (pos < size && pos >= 0)
+	    B[pos] += in_v(i) * fact;  // assemble
     }
-
-    if (fact == 1.0) { // do not need to multiply if fact == 1.0
-	for (int i=0; i<idSize; i++) {
-	    int pos = newID[i];
-	    if (pos <size && pos >= 0)
-		B[pos] += v[i];
-	}
-    } else if (fact == -1.0) { // do not need to multiply if fact == -1.0
-	for (int i=0; i<idSize; i++) {
-	    int pos = newID[i];
-	    if (pos <size && pos >= 0)
-		B[pos] -= v[i];
-	}
-    } else {
-	for (int i=0; i<idSize; i++) {
-	    int pos = newID[i];
-	    if (pos <size && pos >= 0)
-		B[pos] += v[i] * fact;  // assemble
-	}
-    }	
-
-    delete [] newID;
-    delete [] v;
-    delete [] id;
 
     return 0;
 }
