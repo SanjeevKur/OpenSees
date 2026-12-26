@@ -61,6 +61,7 @@
 #define TDConcrete_h
 
 #include <UniaxialMaterial.h>
+#include <vector>
 #include <Domain.h> //Added by AMK
 
 class TDConcrete : public UniaxialMaterial
@@ -173,13 +174,18 @@ class TDConcrete : public UniaxialMaterial
 	int crack_flag;
 	int crackP_flag;
     int iter; //Iteration number
+    double tCommitted; // the domain time of the last commit
     
-    float PHI_i[5000];
-    float E_i[5000];
-    float DSIG_i[5000];
-    float dsig_i[5000];
-    float TIME_i[5000]; //Time from the previous time step
-    float DTIME_i[5000];
+    // the history the creep sum reads, one entry a committed step, in double
+    // and as long as the analysis (it was float and 5000 long, with nothing
+    // stopping a longer analysis from writing past the end)
+    std::vector<double> PHI_i;
+    std::vector<double> E_i;
+    std::vector<double> DSIG_i;
+    std::vector<double> dsig_i;
+    std::vector<double> TIME_i; //Time from the previous time step
+    std::vector<double> DTIME_i;
+    void growHistory(int n); // makes every history at least n long
 };
 
 
