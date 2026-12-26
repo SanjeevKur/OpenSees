@@ -5,9 +5,13 @@ set coreList "$currentDir/coreList";
 
 
 # procedure to go through the directories and clean out stuff
-proc copyIt {openSeesDir fileName coreDir} {
+# a line of coreList: the file, and the subdirectory of core it goes to if it is
+# included with one
+proc copyIt {openSeesDir fileName subDir coreDir} {
     set dirFile $openSeesDir
     set dirFile [file join $dirFile $fileName]
+    set coreDir [file join $coreDir $subDir]
+    file mkdir $coreDir
     file copy -force $dirFile $coreDir
 }
 
@@ -27,7 +31,7 @@ proc makeCore {openSeesDir coreList coreDir} {
 	    # Blank line --> do nothing
 	    continue
 	} else {
-	    copyIt $openSeesDir $line $coreDir
+	    copyIt $openSeesDir [lindex $line 0] [lindex $line 1] $coreDir
 	}
     }
 

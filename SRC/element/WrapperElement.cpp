@@ -45,7 +45,7 @@ ID WrapperElement::connectedNodes;
 WrapperElement::WrapperElement(const char *name, eleObject *ele)
   :Element(ele->tag,ELEMENT_TAGS_WrapperElement),
    funcName(0), theEle(ele),
-   theNodes(0), u(0), R(0), K(0), M(0), committedTime(0.), committedDt(0.)
+   theNodes(0), u(0), R(0), K(0), M(0), Ki(0), committedTime(0.), committedDt(0.)
 {
 
   funcName = new char[strlen(name)+1];
@@ -56,7 +56,7 @@ WrapperElement::WrapperElement(const char *name, eleObject *ele)
 WrapperElement::WrapperElement()
 :Element(0,ELEMENT_TAGS_WrapperElement), 
  funcName(0), theEle(0),
- theNodes(0), u(0), R(0), K(0), M(0), committedTime(0), committedDt(0)
+ theNodes(0), u(0), R(0), K(0), M(0), Ki(0), committedTime(0), committedDt(0)
 {
 
 }
@@ -74,6 +74,10 @@ WrapperElement::~WrapperElement()
     delete [] K;
   if (M != 0)
     delete [] M;
+  if (Ki != 0)
+    delete Ki;
+  if (theNodes != 0)
+    delete [] theNodes;
 }
 
 int
@@ -121,7 +125,12 @@ WrapperElement::setDomain(Domain *theDomain)
   
   int numNodes = theEle->nNode;
 
+  // the element may come into a domain more than once
+  if (theNodes != 0)
+    delete [] theNodes;
   theNodes = new Node *[numNodes];
+  for (int i=0; i<numNodes; i++)
+    theNodes[i] = 0;
   for (int i=0; i<numNodes; i++) {
     Node *theNode = theDomain->getNode(theEle->node[i]);
     if (theNode == 0) {
@@ -136,14 +145,14 @@ WrapperElement::setDomain(Domain *theDomain)
   // call the DomainComponent class method THIS IS VERY IMPORTANT
   this->DomainComponent::setDomain(theDomain);
   
-  u = new double [theEle->nDOF];
-  R = new double [theEle->nDOF];
-  K = new double [theEle->nDOF*theEle->nDOF];
-  M = new double [theEle->nDOF*theEle->nDOF];
-  if (u == 0 || R == 0 || K == 0 || M == 0) {
-      opserr << "WARNING WrapperElement::setDomain(Domain *theDomain) - out of memory\n";
-      return;
-  }    
+  // an element routine need not fill them all: one that forms no mass has none
+  if (u == 0) {
+      int numDOF = theEle->nDOF;
+      u = new double [numDOF]();
+      R = new double [numDOF]();
+      K = new double [numDOF*numDOF]();
+      M = new double [numDOF*numDOF]();
+  }
 }
 
 int
@@ -274,7 +283,7 @@ WrapperElement::update()
     // get the current load factor
     Domain *theDomain=this->getDomain();
     double time = theDomain->getCurrentTime();
-    double dt = committedTime - time;
+    double dt = time - committedTime;
 
     theModelState.time = time;
     theModelState.dt = dt;
