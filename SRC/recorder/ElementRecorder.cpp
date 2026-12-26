@@ -261,6 +261,13 @@ OPS_ElementRecorder()
                 dofs[numDOF++] = dof - 1;
             }
         }
+        else if (option != 0 && option[0] == '-') {
+            // an option this command does not know (e.g. '-eles' for '-ele')
+            // was taken as the response words. Response words never begin
+            // with '-'.
+            opserr << "WARNING recorder Element: unknown option " << option << endln;
+            return 0;
+        }
         else {
             // first unknown string then is assumed to start 
             // element response request
