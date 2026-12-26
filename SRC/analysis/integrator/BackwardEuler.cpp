@@ -111,25 +111,38 @@ int BackwardEuler::newStep(double deltaT)
         return -3;	
     }
 
-    // mark step as bootstrap or not
+    // response at t: the last committed response
+    (*Ut) = *U;
+    (*Utdot) = *Udot;
+    (*Utdotdot) = *Udotdot;
+
+    // a step that is refused changes nothing: no history, no step count, no dt
+    if (deltaT <= 0.0) {
+        opserr << "BackwardEuler::newStep() - error in variable\n";
+        opserr << "dT = " << deltaT << endln;
+        return -2;
+    }
+
+    // mark step as bootstrap or not: step counts the steps committed with
+    // this deltaT and the history Utm1 is moved on, both in commit(); a step
+    // that fails and is tried again starts from the same history. (Both were
+    // moved here, before the step was known to succeed, and a failure set
+    // the count to 0: the steps after a failure restarted with trapezoidal
+    // steps, over a history one step out of place.) dt and step are kept as
+    // they were, so that a revert gives them back: an attempt with another
+    // dt that failed left them changed.
+    if (stepAttempted == false) {
+        dtBefore = dt;
+        stepBefore = step;
+        stepAttempted = true;
+    }
     if ( deltaT != dt )
         step = 0;
-    else
-        step++;
 
     // get a pointer to the AnalysisModel
     AnalysisModel *theModel = this->getAnalysisModel();
 
-    // set response at t to be that at t+deltaT of previous step
     dt = deltaT;
-
-    // save storage quantites before updating
-    (*Utm1) = *Ut;
-    (*Utm1dot) = *Utdot;
-
-    (*Ut) = *U;        
-    (*Utdot) = *Udot;  
-    (*Utdotdot) = *Udotdot;
 
     // set the constants
     if (step < 2)  { // trapezoidal
@@ -182,6 +195,7 @@ int BackwardEuler::newStep(double deltaT)
         return -4;
     }
 
+    stepTaken = true;
     return 0;
 }
 
@@ -193,15 +207,44 @@ BackwardEuler::getVel()
 
 int BackwardEuler::revertToLastStep()
 {
-  // set response at t+deltaT to be that at t .. for next newStep
+  // set response at t+deltaT to be that at t .. for next newStep; the
+  // history and the step count are those of the committed steps and stay
   if (U != 0)  {
-    (*U) = *Ut;        
-    (*Udot) = *Utdot;  
+    (*U) = *Ut;
+    (*Udot) = *Utdot;
     (*Udotdot) = *Utdotdot;
-      
-      // this is crude, should be based on previous steps taken
-    step = 0;
   }
+  stepTaken = false;
+  if (stepAttempted) {
+    dt = dtBefore;
+    step = stepBefore;
+    stepAttempted = false;
+  }
+
+  return 0;
+}
+
+
+int BackwardEuler::commit(void)
+{
+  int res = this->TransientIntegrator::commit();
+  if (res < 0)
+    return res;
+
+  // the step from t to t+deltaT is accepted: the response at t becomes the
+  // one at t-deltaT for the next step. Only a commit that ends a step of
+  // this integrator does so: the analysis also commits without a step
+  // (DirectIntegrationAnalysis::initialize), and the history must not move
+  // then.
+  if (stepTaken) {
+    if (Utm1 != 0 && Ut != 0) {
+      (*Utm1) = *Ut;
+      (*Utm1dot) = *Utdot;
+    }
+    step++;
+    stepTaken = false;
+  }
+  stepAttempted = false;
 
   return 0;
 }
@@ -241,7 +284,13 @@ int BackwardEuler::domainChanged()
     LinearSOE *theLinSOE = this->getLinearSOE();
     const Vector &x = theLinSOE->getX();
     int size = x.Size();
-    
+
+    // the history Utm1 is made anew (zero) or numbered by the old equations:
+    // start again with the trapezoidal steps
+    step = 0;
+    stepTaken = false;
+    stepAttempted = false;
+
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {
         
