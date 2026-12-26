@@ -38,6 +38,7 @@
 #include <stdlib.h>
 #include <ID.h>
 #include <TimeSeries.h>
+#include <Domain.h>
 #include <NodalLoad.h>
 #include <ElementalLoad.h>
 #include <SP_Constraint.h>
@@ -409,7 +410,11 @@ LoadPattern::applyLoad(double pseudoTime)
 {
   // first determine the load factor
   if (theSeries != 0 && isConstant != 0) {
-    loadFactor = theSeries->getFactor(pseudoTime);
+    // the time is the domain's running sum: the series decides its window's
+    // limits within the domain's bound on that sum's rounding
+    Domain *theDomain = this->getDomain();
+    double timeTolerance = (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0;
+    loadFactor = theSeries->getFactorAt(pseudoTime, timeTolerance);
     loadFactor *= scaleFactor;
     lastPseudoTime = pseudoTime;
   }

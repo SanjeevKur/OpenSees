@@ -53,6 +53,23 @@ class TimeSeries : public TaggedObject, public MovableObject
 
     // pure virtual functions
     virtual double getFactor (double pseudoTime) = 0;
+
+    // the factor at pseudoTime, a time that may be off by up to
+    // timeTolerance from the time the analysis' steps add up to (the
+    // domain's bound on the rounding of its own time, see
+    // Domain::getTimeRoundingBound). A series with a window or an end uses
+    // it to decide, with isAfter and isBefore, whether the time is at the
+    // window's limit; each keeps its own rule for a time at the limit. The
+    // default ignores the tolerance.
+    virtual double getFactorAt(double pseudoTime, double timeTolerance) {
+      return this->getFactor(pseudoTime);
+    }
+
+    // the one meaning of "equal" for a time and a limit: within the
+    // tolerance plus one ulp of the limit (its own rounding); with a
+    // tolerance of 0 the plain comparison
+    static bool isAfter(double pseudoTime, double limit, double timeTolerance);
+    static bool isBefore(double pseudoTime, double limit, double timeTolerance);
     virtual double getDuration () = 0;
     virtual double getStartTime() { return 0.0; }
     virtual double getPeakFactor () = 0;

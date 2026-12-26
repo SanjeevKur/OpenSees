@@ -365,9 +365,19 @@ PathSeries::getCopy(void) {
 double
 PathSeries::getFactor(double pseudoTime)
 {
+  return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double
+PathSeries::getFactorAt(double pseudoTime, double timeTolerance)
+{
   // check for a quick return
-  if (pseudoTime < startTime || thePath == 0)
+  if (thePath == 0 || isBefore(pseudoTime, startTime, timeTolerance))
     return 0.0;
+
+  // a time before the start within the tolerance is at the start
+  if (pseudoTime < startTime)
+    return cFactor*(*thePath)[0];
 
   // determine indexes into the data array whose boundary holds the time
   double incr = (pseudoTime-startTime)/pathTimeIncr; 
@@ -377,8 +387,10 @@ PathSeries::getFactor(double pseudoTime)
 
   if (incr2 >= size) {
     // the last point itself belongs to the series (as for PathTimeSeries and
-    // the documented interpolation): only a time after it is outside
-    if (useLast == true || incr <= (double)(size-1))
+    // the documented interpolation), and so does a time after it within the
+    // tolerance: only a time after it is outside
+    if (useLast == true || incr <= (double)(size-1) ||
+	!isAfter(pseudoTime, startTime + (size-1)*pathTimeIncr, timeTolerance))
       return cFactor*(*thePath)[size-1];
     else
       return 0.0;

@@ -95,7 +95,8 @@ int           ops_Creep = 0;
 
 Domain::Domain()
 :theRecorders(0), numRecorders(0),
- currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
+ currentTime(0.0), committedTime(0.0), dT(0.0),
+ currentTimeBound(0.0), committedTimeBound(0.0), currentGeoTag(0),
  hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
  dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false),  nodeGraphBuiltFlag(false), theNodeGraph(0), 
@@ -153,7 +154,8 @@ Domain::Domain()
 Domain::Domain(int numNodes, int numElements, int numSPs, int numMPs, int numEQs,
 	       int numLoadPatterns)
 :theRecorders(0), numRecorders(0),
- currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
+ currentTime(0.0), committedTime(0.0), dT(0.0),
+ currentTimeBound(0.0), committedTimeBound(0.0), currentGeoTag(0),
  hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
  dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
@@ -212,7 +214,8 @@ Domain::Domain(TaggedObjectStorage &theNodesStorage,
 	       TaggedObjectStorage &theEQsStorage,
 	       TaggedObjectStorage &theLoadPatternsStorage)
 :theRecorders(0), numRecorders(0),
- currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
+ currentTime(0.0), committedTime(0.0), dT(0.0),
+ currentTimeBound(0.0), committedTimeBound(0.0), currentGeoTag(0),
  hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
  dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
@@ -279,7 +282,8 @@ Domain::Domain(TaggedObjectStorage &theNodesStorage,
 
 Domain::Domain(TaggedObjectStorage &theStorage)
 :theRecorders(0), numRecorders(0),
- currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
+ currentTime(0.0), committedTime(0.0), dT(0.0),
+ currentTimeBound(0.0), committedTimeBound(0.0), currentGeoTag(0),
  hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
  dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
@@ -1080,6 +1084,8 @@ Domain::clearAll(void) {
   currentTime = 0.0;
   committedTime = 0.0;
   dT = 0.0;
+  currentTimeBound = 0.0;
+  committedTimeBound = 0.0;
 
   this->setModalDampingFactors(0);
 
@@ -1722,6 +1728,20 @@ Domain::getCurrentTime(void) const
 }
 
 double
+Domain::getTimeRoundingBound(void) const
+{
+    return currentTimeBound;
+}
+
+// the largest rounding of an addition whose result is t: half an ulp of t
+static double
+halfUlpOf(double t)
+{
+    double a = fabs(t);
+    return 0.5*(nextafter(a, HUGE_VAL) - a);
+}
+
+double
 Domain::getDT(void) const
 {
     return dT;
@@ -1995,6 +2015,10 @@ Domain::setCommitTag(int newTag)
 void
 Domain::setCurrentTime(double newTime)
 {
+    // the integrators set a time they have added up: it carries one more
+    // rounding (adding where a time was in fact set does no harm)
+    if (newTime != currentTime)
+      currentTimeBound += halfUlpOf(newTime);
     currentTime = newTime;
     dT = currentTime - committedTime;
 }
@@ -2002,8 +2026,12 @@ Domain::setCurrentTime(double newTime)
 void
 Domain::setCommittedTime(double newTime)
 {
+    // only the user's commands (setTime, loadConst -time) set the committed
+    // time: the time is then exactly what was given
     committedTime = newTime;
     dT = currentTime - committedTime;
+    currentTimeBound = 0.0;
+    committedTimeBound = 0.0;
 }
 
 void
@@ -2023,6 +2051,8 @@ Domain::applyLoad(double timeStep)
 {
 
     // set the current pseudo time in the domai to be newTime
+    if (timeStep != currentTime)
+      currentTimeBound += halfUlpOf(timeStep);
     currentTime = timeStep;
     dT = currentTime - committedTime;
 
@@ -2170,6 +2200,7 @@ Domain::commit(void)
 
     // set the new committed time in the domain
     committedTime = currentTime;
+    committedTimeBound = currentTimeBound;
     dT = 0.0;
 
     // invoke record on all recorders
@@ -2202,6 +2233,7 @@ Domain::revertToLastCommit(void)
 
     // set the current time and load factor in the domain to last committed
     currentTime = committedTime;
+    currentTimeBound = committedTimeBound;
     dT = 0.0;
 
     // apply load for the last committed time
@@ -2240,6 +2272,8 @@ Domain::revertToStart(void)
     committedTime = 0;
     currentTime = 0;
     dT = 0.0;
+    currentTimeBound = 0.0;
+    committedTimeBound = 0.0;
     // apply load for the last committed time
     this->applyLoad(currentTime);
 
@@ -3006,9 +3040,10 @@ Domain::sendSelf(int cTag, Channel &theChannel)
     return -1;
   }    
 
-  // send the time information
-  Vector domainTime(1);
+  // send the time information: the time and the bound on its rounding
+  Vector domainTime(2);
   domainTime(0) = committedTime;
+  domainTime(1) = committedTimeBound;
 
   if (theChannel.sendVector(theDbTag, commitTag, domainTime) < 0) {
     opserr << "Domain::send - channel failed to send the time Vector\n";
@@ -3385,15 +3420,27 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
     return -1;
   }
 
-  // recv the time information
-  Vector domainTime(1);
+  // recv the time information: the time and the bound on its rounding
+  Vector domainTime(2);
   if (theChannel.recvVector(theDbTag, commitTag, domainTime) < 0) {
-    opserr << "Domain::send - channel failed to recv thetime Vector\n";
-    return -1;
-  }    
+    // a database written before the bound was saved holds the time alone:
+    // restore it with a bound of 0, as before, and say what that means
+    Vector onlyTime(1);
+    if (theChannel.isDatastore() == 0 ||
+	theChannel.recvVector(theDbTag, commitTag, onlyTime) < 0) {
+      opserr << "Domain::send - channel failed to recv thetime Vector\n";
+      return -1;
+    }
+    domainTime(0) = onlyTime(0);
+    domainTime(1) = 0.0;
+    opserr << "WARNING Domain::recvSelf - the database holds no bound on the rounding of the time;"
+	   << " the end of a time series may be missed in the restored analysis\n";
+  }
 
   currentTime = domainTime(0);
   committedTime = currentTime;
+  currentTimeBound = domainTime(1);
+  committedTimeBound = currentTimeBound;
 
   // 
   // now if the currentGeoTag does not agree with what's in the domain
@@ -3427,6 +3474,8 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 
     currentTime = domainTime(0);
     committedTime = currentTime;
+    currentTimeBound = domainTime(1);
+    committedTimeBound = currentTimeBound;
 
     // 
     // now we rebuild the nodes

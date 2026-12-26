@@ -163,6 +163,11 @@ class Domain
 
     // methods to query the state of the domain
     virtual double  getCurrentTime(void) const;
+    // a bound on how far the current time may be from the time the user's
+    // steps add up to: the time is a running sum, each addition rounds by at
+    // most half an ulp of the new time; 0 after setTime, loadConst -time,
+    // wipe and revertToStart (the time is then exactly what was set)
+    virtual double  getTimeRoundingBound(void) const;
     virtual double  getDT(void) const;
     virtual int getCreep(void) const;
     virtual int     getCommitTag(void) const;    	
@@ -266,6 +271,8 @@ class Domain
     double currentTime;               // current pseudo time
     double committedTime;             // the committed pseudo time
     double dT;                        // difference between committed and current time
+    double currentTimeBound;          // bound on the rounding in currentTime
+    double committedTimeBound;        // bound on the rounding in committedTime
     int	   currentGeoTag;             // an integer used to mark if domain has changed
     bool   hasDomainChangedFlag;      // a bool flag used to indicate if GeoTag needs to be ++
     int    theDbTag;                   // the Domains unique database tag == 0
