@@ -61,9 +61,10 @@ void* OPS_EQPath()
 	opserr << "WARNING want - integrator EQPath arcLength type\n";
 	return 0;
     }
-    // the ways of update() that change the load factor
-    if (arcLength <= 0.0 || type < 1 || type > 8) {
-	opserr << "WARNING integrator EQPath: arcLength must be positive and type one of 1 to 8\n";
+    // of the ways in update() 8 makes the whole step as short as it can be, which
+    // is no step in a model of one dof, and 9 does not change the load factor
+    if (arcLength <= 0.0 || type < 1 || type > 7) {
+	opserr << "WARNING integrator EQPath: arcLength must be positive and type one of 1 to 7\n";
 	return 0;
     }
     return new EQPath(arcLength, type);

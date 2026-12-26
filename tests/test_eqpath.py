@@ -37,7 +37,7 @@ def arch():
    ops.algorithm('Newton')
 
 
-@pytest.mark.parametrize('kind', range(1, 9))
+@pytest.mark.parametrize('kind', range(1, 8))
 def test_the_path_over_both_limit_points(kind):
    arch()
    ops.integrator('EQPath', 0.013, kind)
@@ -51,7 +51,7 @@ def test_the_path_over_both_limit_points(kind):
       last = v
 
 
-@pytest.mark.parametrize('kind', range(1, 9))
+@pytest.mark.parametrize('kind', range(1, 8))
 def test_it_goes_on_beyond_the_peak(kind):
    arch()
    ops.integrator('DisplacementControl', 2, 2, -0.01)
@@ -64,7 +64,7 @@ def test_it_goes_on_beyond_the_peak(kind):
    assert ops.getTime() == pytest.approx(load(v), abs=1e-5)
 
 
-@pytest.mark.parametrize('arguments', [(), (0.01,), (0.01, 0), (0.01, 9), (0.0, 1), (-0.01, 1), (0.01, 1, 1)])
+@pytest.mark.parametrize('arguments', [(), (0.01,), (0.01, 0), (0.01, 8), (0.01, 9),(0.0, 1), (-0.01, 1), (0.01, 1, 1)])
 def test_wrong_arguments_are_refused(arguments):
    arch()
    with pytest.raises(Exception):
