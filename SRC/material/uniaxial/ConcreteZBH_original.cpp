@@ -715,7 +715,7 @@ double x     = eps/ecc;
 double Esecc = fcc/ecc;
 double r     = Ec/(Ec-Esecc);
 fc    = fcc*x*r/(r-1+pow(x,r));
-el    = (Ec*eps-fc)/(2*beta*fc);
+el    = (fc != 0.0) ? (Ec*eps-fc)/(2*beta*fc) : 0.0; // back at no strain: its limit, not 0/0
 double el0   = 0;
 double el1   = 0;
 
