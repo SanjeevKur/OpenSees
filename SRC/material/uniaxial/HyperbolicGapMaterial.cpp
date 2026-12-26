@@ -133,6 +133,12 @@ HyperbolicGapMaterial::~HyperbolicGapMaterial()
 int 
 HyperbolicGapMaterial::setTrialStrain(double strain, double strainRate)
 {
+    // start from the committed state: a trial that was tried and abandoned
+    // (a Newton iteration) must leave no trace in TstrainMin and the onset
+    // points, and a trial at the committed strain must give the committed
+    // stress and tangent
+    this->revertToLastCommit();
+
     // set the trial strain
     Tstrain = strain;
 
@@ -236,6 +242,12 @@ HyperbolicGapMaterial::revertToLastCommit(void)
     Tstrain = Cstrain;
     Tstress = Cstress;
     TstrainMin = CstrainMin;
+    // the committed tangent: on the envelope its slope, off it the unloading
+    // and reloading slope Kur, or zero where the gap is open (zero stress)
+    if (Cstrain <= CstrainMin)
+        Ttangent = negEnvTangent(Cstrain);
+    else
+        Ttangent = (Cstress < 0.0) ? Kur : 0.0;
 
     return 0;
 }
@@ -269,7 +281,7 @@ HyperbolicGapMaterial::getCopy(void)
     theCopy->Cstrain = Cstrain;
     theCopy->Ttangent = Ttangent;
     theCopy->TstrainMin = TstrainMin;
-    theCopy->CstrainMin = TstrainMin;
+    theCopy->CstrainMin = CstrainMin;
 
     return theCopy;
 }
