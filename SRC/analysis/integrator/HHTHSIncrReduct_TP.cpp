@@ -413,6 +413,13 @@ int HHTHSIncrReduct_TP::domainChanged()
         }
     }
     
+    // the response at t is taken at commit: take it from the nodes here, and
+    // apply the load at the present time, which the unbalance below holds
+    (*Ut) = *U;
+    (*Utdot) = *Udot;
+    (*Utdotdot) = *Udotdot;
+    theModel->applyLoadDomain(theModel->getCurrentDomainTime());
+
     // now get unbalance at last commit and store it
     // warning: this will use committed stiffness prop. damping
     // from current step instead of previous step
