@@ -79,24 +79,63 @@ def test_a_refused_step_changes_nothing(name, args, algorithm):
    assert max(abs(a - b) for a, b in zip(h, ref)) <= 1e-12 * peak
 
 
-# The original requirement for the six hybrid-simulation integrators that do
-# not meet it yet: under Linear (their intended use, a fixed number of
-# iterations), with the original arguments and limit. Expected to fail
-# (strict): the mark reports when the fault is gone. Measured on this change:
-# 3.8e-5 to 5.8e-3 of the peak.
-HS_LINEAR_OPEN = [
+# Six hybrid-simulation integrators, with their original arguments and the
+# original limit.
+HS_SIX = [
    ('NewmarkHSFixedNumIter', (0.5, 0.25)), ('HHTHSFixedNumIter', (0.9,)),
    ('CollocationHSIncrLimit', (1.4, 0.1)), ('CollocationHSIncrReduct', (1.4, 0.5)),
    ('CollocationHSFixedNumIter', (1.4,)), ('HHTHSFixedNumIter_TP', (0.9,)),
 ]
 
 
+def _run_fixed_iterations(name, args, refuse):
+   # their intended use, as in OpenFresco's examples: Newton with a fixed
+   # number of iterations (test FixedNumIter)
+   ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+   ops.node(0, 0.0); ops.node(1, 1.0); ops.node(2, 2.0); ops.fix(0, 1)
+   ops.mass(1, 2.0); ops.mass(2, 1.0)
+   ops.uniaxialMaterial('Elastic', 1, 200.0)
+   ops.element('zeroLength', 1, 0, 1, '-mat', 1, '-dir', 1)
+   ops.element('zeroLength', 2, 1, 2, '-mat', 1, '-dir', 1)
+   ops.rayleigh(0.3, 0.0, 0.0, 0.0)
+   ops.timeSeries('Trig', 1, 0.0, 50.0, 0.9, '-factor', 1.0)
+   ops.pattern('Plain', 1, 1); ops.load(1, 3.0); ops.load(2, 2.0)
+   ops.constraints('Plain'); ops.numberer('Plain'); ops.system('FullGeneral')
+   ops.test('FixedNumIter', 5); ops.algorithm('Newton'); ops.integrator(name, *args)
+   ops.analysis('Transient')
+   h = []
+   for i in range(300):
+      if refuse and i in (60, 61, 130, 200):
+         assert ops.analyze(1, 0.0) != 0
+      assert ops.analyze(1, 0.01) == 0
+      h.append(ops.nodeDisp(2, 1))
+   ops.wipe()
+   return h
+
+
+HS_INTENDED = [pytest.param(*c, marks=pytest.mark.xfail(strict=True, reason=(
+   'with a reduction below 1 the refused step still changes the following ones (4.8e-5 of the '
+   'peak measured); cause not yet traced'))) if c[0] == 'CollocationHSIncrReduct' else c for c in HS_SIX]
+
+
+@pytest.mark.parametrize('name, args', HS_INTENDED, ids=[c[0] for c in HS_SIX])
+def test_a_refused_step_changes_nothing_hs_fixed_iterations(name, args):
+   ref = _run_fixed_iterations(name, args, False)
+   h = _run_fixed_iterations(name, args, True)
+   peak = max(abs(v) for v in ref)
+   assert max(abs(a - b) for a, b in zip(h, ref)) <= 1e-12 * peak
+
+
+# The same six under Linear. Linear is not their intended use (OpenFresco's
+# examples use Newton with test FixedNumIter), but a refused step should
+# change nothing under any algorithm. Expected to fail (strict): the mark
+# reports when the fault is gone. Measured: 3.8e-5 to 5.8e-3 of the peak.
 @pytest.mark.xfail(strict=True, reason=(
    'HS commit() sets the nodes to a response the elements were not evaluated at (no domain '
    'update, so that a test specimen is not commanded again); Domain::revertToLastCommit(), which '
    'the analysis calls after the refused step, evaluates the elements there, so the next step '
    'starts from another element state'))
-@pytest.mark.parametrize('name, args', HS_LINEAR_OPEN, ids=[c[0] for c in HS_LINEAR_OPEN])
+@pytest.mark.parametrize('name, args', HS_SIX, ids=[c[0] for c in HS_SIX])
 def test_a_refused_step_changes_nothing_hs_under_linear(name, args):
    ref = _run(name, args, False, 'Linear')
    h = _run(name, args, True, 'Linear')
