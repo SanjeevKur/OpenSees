@@ -2240,6 +2240,11 @@ Domain::revertToStart(void)
     committedTime = 0;
     currentTime = 0;
     dT = 0.0;
+
+    // the analyses restart their integrators from the nodes at their next
+    // step, so that a start set after this (setNodeDisp, setNodeVel) is taken
+    startStamp++;
+
     // apply load for the last committed time
     this->applyLoad(currentTime);
 
@@ -2445,6 +2450,13 @@ void
 Domain::setDomainChangeStamp(int newStamp)
 {
     currentGeoTag = newStamp;
+}
+
+
+int
+Domain::getStartStamp(void) const
+{
+    return startStamp;
 }
 
 

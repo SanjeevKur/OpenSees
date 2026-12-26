@@ -849,23 +849,6 @@ PFEMIntegrator::populateU()
 }
 
 // AddingSensitivity:BEGIN //////////////////////////////
-int PFEMIntegrator::revertToStart()
-{
-    if (Ut != 0) 
-        Ut->Zero();
-    if (Utdot != 0) 
-        Utdot->Zero();
-    if (Utdotdot != 0) 
-        Utdotdot->Zero();
-    if (U != 0) 
-        U->Zero();
-    if (Udot != 0) 
-        Udot->Zero();
-    if (Udotdot != 0) 
-        Udotdot->Zero();
-    
-    return 0;
-}
 
 int 
 PFEMIntegrator::formSensitivityRHS(int passedGradNumber)

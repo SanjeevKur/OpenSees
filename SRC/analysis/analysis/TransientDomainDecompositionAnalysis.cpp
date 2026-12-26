@@ -168,6 +168,11 @@ TransientDomainDecompositionAnalysis::analyze(double dT)
   // occur in a commit() in a domaindecomp with load balancing
   // this must now be inside the loop
 
+  // a return of the domain to its start (reset) leaves the model as it is:
+  // only the integrator starts again, from what the nodes hold now
+  bool restarted = this->domainRestarted();
+  int previousStamp = domainStamp;
+
   //opserr << "TransientDomainDecomp - hasDomainChanged\n";
   int stamp = the_Domain->hasDomainChanged();
 
@@ -188,6 +193,13 @@ TransientDomainDecompositionAnalysis::analyze(double dT)
     the_Domain->revertToLastCommit();
     
     return -2;
+  }
+
+  if (restarted && stamp == previousStamp) {
+    if (theIntegrator->domainChanged() < 0) {
+      opserr << "TransientDomainDecompositionAnalysis::analyze() - the integrator failed to start again from the nodes\n";
+      return -1;
+    }
   }
 
   // opserr << "TransientDomainDecomp - integrator newStep\n";

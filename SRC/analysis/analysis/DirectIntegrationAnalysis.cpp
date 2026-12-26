@@ -200,16 +200,12 @@ DirectIntegrationAnalysis::analyzeStep(double dT)
     return -2;
   }
   
-  // check if domain has undergone change
-  int stamp = the_Domain->hasDomainChanged();
-  if (stamp != domainStamp) {
-    domainStamp = stamp;	
-    if (this->domainChanged() < 0) {
-      opserr << "DirectIntegrationAnalysis::analyze() - domainChanged() failed\n";
-      return -1;
-    }	
+  // check if domain has undergone change, or was taken back to its start
+  if (this->checkDomainChange() != 0) {
+    opserr << "DirectIntegrationAnalysis::analyze() - domainChanged() failed\n";
+    return -1;
   }
-  
+
   if (theIntegrator->newStep(dT) < 0) {
     opserr << "DirectIntegrationAnalysis::analyze() - the Integrator failed";
     opserr << " at time " << the_Domain->getCurrentTime() << endln;
@@ -574,14 +570,24 @@ DirectIntegrationAnalysis::checkDomainChange(void)
 {
   Domain *the_Domain = this->getDomainPtr();
 
+  // a return of the domain to its start (reset) leaves the model as it is:
+  // only the integrator starts again, from what the nodes hold now
+  bool restarted = this->domainRestarted();
+
   // check if domain has undergone change
   int stamp = the_Domain->hasDomainChanged();
   if (stamp != domainStamp) {
-    domainStamp = stamp;	
+    domainStamp = stamp;
     if (this->domainChanged() < 0) {
-      opserr << "DirectIntegrationAnalysis::initialize() - domainChanged() failed\n";
+      opserr << "DirectIntegrationAnalysis::checkDomainChange() - domainChanged() failed\n";
       return -1;
-    }	
+    }
+  }
+  else if (restarted) {
+    if (theIntegrator->domainChanged() < 0) {
+      opserr << "DirectIntegrationAnalysis::checkDomainChange() - the integrator failed to start again from the nodes\n";
+      return -1;
+    }
   }
 
   return 0;

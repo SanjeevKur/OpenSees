@@ -163,6 +163,11 @@ StaticDomainDecompositionAnalysis::analyze(double dT)
 
    //opserr << " StaticDomainDecompositionAnalysis::analyze() - 1\n";
 
+  // a return of the domain to its start (reset) leaves the model as it is:
+  // only the integrator starts again, from what the nodes hold now
+  bool restarted = this->domainRestarted();
+  int previousStamp = domainStamp;
+
   // check for change in Domain since last step. As a change can
   // occur in a commit() in a domaindecomp with load balancing
   // this must now be inside the loop
@@ -186,6 +191,13 @@ StaticDomainDecompositionAnalysis::analyze(double dT)
     the_Domain->revertToLastCommit();
     
     return -2;
+  }
+
+  if (restarted && stamp == previousStamp) {
+    if (theIntegrator->domainChanged() < 0) {
+      opserr << "StaticDomainDecompositionAnalysis::analyze() - the integrator failed to start again from the nodes\n";
+      return -1;
+    }
   }
 
   //  opserr << " StaticDomainDecompositionAnalysis::analyze() - 2\n";

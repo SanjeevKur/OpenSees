@@ -223,6 +223,11 @@ class Domain
     virtual void domainChange(void);    
     virtual void setDomainChangeStamp(int newStamp);
 
+    // a count of the returns to the start (revertToStart): an analysis whose
+    // count is behind restarts its integrator from the nodes at its next step
+    // (the model itself has not changed)
+    int getStartStamp(void) const;
+
 
     // methods for output
     virtual int  addRecorder(Recorder &theRecorder);    	
@@ -268,6 +273,7 @@ class Domain
     double dT;                        // difference between committed and current time
     int	   currentGeoTag;             // an integer used to mark if domain has changed
     bool   hasDomainChangedFlag;      // a bool flag used to indicate if GeoTag needs to be ++
+    int    startStamp = 0;            // the returns to the start (revertToStart)
     int    theDbTag;                   // the Domains unique database tag == 0
     int    lastGeoSendTag;            // the value of currentGeoTag when sendSelf was last invoked
     int dbEle, dbNod, dbSPs, dbPCs, dbMPs, dbEQs, dbLPs, dbParam; // database tags for storing info

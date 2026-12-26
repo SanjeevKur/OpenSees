@@ -73,7 +73,6 @@ public:
     void Print(OPS_Stream &s, int flag = 0);
 
     // AddingSensitivity:BEGIN //////////////////////////////////
-    int revertToStart();
     int formSensitivityRHS(int gradNum);
     int formIndependentSensitivityRHS();
     int formIndependentSensitivityLHS(int statusFlag = CURRENT_TANGENT);

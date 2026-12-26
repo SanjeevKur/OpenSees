@@ -218,8 +218,9 @@ IncrementalIntegrator::revertToLastStep(void)
 int
 IncrementalIntegrator::revertToStart()
 {
-  opserr << "ERROR: revertToStart() method not yet implemented " << endln
-	 << " for the chosen type of integrator. " << endln;
+  // nothing to do here: after Domain::revertToStart() the analysis starts
+  // the integrator again from the nodes before its next step (its
+  // domainChanged()), so that a start set after the reset is taken too
   
   return 0;
 }    

@@ -145,6 +145,11 @@ StaticAnalysis::analyze(int numSteps, bool flush)
 	// occur in a commit() in a domaindecomp with load balancing
 	// this must now be inside the loop
 
+	// a return of the domain to its start (reset) leaves the model as it
+	// is: only the integrator starts again, from what the nodes hold now
+	bool restarted = this->domainRestarted();
+	int previousStamp = domainStamp;
+
 	int stamp = the_Domain->hasDomainChanged();
 
 	
@@ -158,6 +163,15 @@ StaticAnalysis::analyze(int numSteps, bool flush)
 		opserr << " at step " << i << " of " << numSteps << endln;
 		return -1;
 	    }	
+	}
+
+	if (restarted && stamp == previousStamp) {
+	    result = theIntegrator->domainChanged();
+	    if (result < 0) {
+		opserr << "StaticAnalysis::analyze() - the integrator failed to start again from the nodes";
+		opserr << " at step " << i << " of " << numSteps << endln;
+		return -1;
+	    }
 	}
 
 	result = theIntegrator->newStep();
