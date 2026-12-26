@@ -43,6 +43,7 @@
 #include <Domain.h>
 
 #include <string.h>
+#include <math.h>
 
 #include <TaggedObject.h>
 #include <MapOfTaggedObjects.h>
@@ -586,22 +587,60 @@ SectionForceDeformation::getSectionFlexibility ()
   }
 
   const Matrix &k = this->getSectionTangent();
-  
-  switch(order) {
-  case 1:
-    if (k(0,0) != 0.0)
-      (*fDefault)(0,0) = 1.0/k(0,0);
-    break;
-  default:
-    int ok = k.Invert(*fDefault);
-    if (ok < 0) {
-      opserr << "SectionForceDeformation::getSectionFlexibility -- failed to invert section stiffness matrix, error code = "
-	     << ok << ", section tag = " << this->getTag() << endln;
-    }
-    break;
+
+  // A failed inversion used to return whatever was left in fDefault: the
+  // partly factored (here zero) stiffness for order > 1, the previous value
+  // for order 1. A zero flexibility makes a force-based element take the
+  // section as rigid, so it accepted forces the section could not carry.
+  if (flexibilityFromTangent(k, *fDefault) < 0) {
+    Matrix kSingular(k);   // copied first: a section may return the initial
+                           // tangent in the same storage as the tangent
+    const Matrix &k0 = this->getInitialTangent();
+    regularizedFlexibility(kSingular, k0, *fDefault);
   }
 
   return *fDefault;
+}
+
+int
+SectionForceDeformation::flexibilityFromTangent(const Matrix &k, Matrix &f)
+{
+  // the inversion used so far, unchanged when it succeeds
+  if (k.noRows() == 1) {
+    if (k(0,0) == 0.0)
+      return -1;
+    f(0,0) = 1.0/k(0,0);
+    return 0;
+  }
+  return (k.Invert(f) < 0) ? -1 : 0;
+}
+
+void
+SectionForceDeformation::regularizedFlexibility(const Matrix &k, const Matrix &k0, Matrix &f)
+{
+  int order = k.noRows();
+
+  // add a small multiple of the initial tangent's diagonal
+  double dmax = 0.0;
+  for (int i = 0; i < order; i++)
+    if (fabs(k0(i,i)) > dmax)
+      dmax = fabs(k0(i,i));
+  if (dmax == 0.0)
+    dmax = 1.0;
+
+  Matrix kr(k);
+  for (int i = 0; i < order; i++) {
+    double d = fabs(k0(i,i));
+    kr(i,i) += 1.0e-10*(d > 0.0 ? d : dmax);
+  }
+
+  if (flexibilityFromTangent(kr, f) < 0) {
+    f.Zero();
+    for (int i = 0; i < order; i++) {
+      double d = fabs(k0(i,i));
+      f(i,i) = 1.0/(1.0e-10*(d > 0.0 ? d : dmax));
+    }
+  }
 }
 
 const Matrix&
