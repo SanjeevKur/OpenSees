@@ -1353,7 +1353,7 @@ TransformationDOF_Group::addM_ForceSensitivity(const Vector &Udotdot, double fac
     Vector unmod(Trans->noRows());
     //unmod = (*Trans) * (*modUnbalance);
     unmod.addMatrixVector(0.0, *Trans, *modUnbalance, 1.0);
-    this->DOF_Group::addM_ForceSensitivity(unmod, fact);
+    this->addLocalM_ForceSensitivity(unmod, fact);
 }
 
 void
@@ -1376,7 +1376,7 @@ TransformationDOF_Group::addD_Force(const Vector &Udot, double fact)
     Vector unmod(Trans->noRows());
     //unmod = (*Trans) * (*modUnbalance);
     unmod.addMatrixVector(0.0, *Trans, *modUnbalance, 1.0);
-    this->DOF_Group::addD_Force(unmod, fact);
+    this->addLocalD_Force(unmod, fact);
 }
 
 void
@@ -1399,7 +1399,7 @@ TransformationDOF_Group::addD_ForceSensitivity(const Vector &Udot, double fact)
     Vector unmod(Trans->noRows());
     //unmod = (*Trans) * (*modUnbalance);
     unmod.addMatrixVector(0.0, *Trans, *modUnbalance, 1.0);
-    this->DOF_Group::addD_ForceSensitivity(unmod, fact);
+    this->addLocalD_ForceSensitivity(unmod, fact);
 }
 
 // AddingSensitivity:END //////////////////////////////////////////
