@@ -51,13 +51,13 @@ void *OPS_GeneralizedAlpha(void)
 
   int argc = OPS_GetNumRemainingInputArgs();
   if (argc != 2 && argc != 4) {
-    opserr << "WARNING - incorrect number of args want GeneralizedAlpha $alphaM $alphaF <$gamma $beta>\n";
+    opserr << "WARNING - incorrect number of args want GeneralizedAlpha $alphaM $alphaF <$beta $gamma>\n";
     return 0;
   }
 
   double dData[4];
   if (OPS_GetDouble(&argc, dData) != 0) {
-    opserr << "WARNING - invalid args want GeneralizedAlpha $alphaM $alphaF <$gamma $beta>\n";
+    opserr << "WARNING - invalid args want GeneralizedAlpha $alphaM $alphaF <$beta $gamma>\n";
     return 0;
   }
   
