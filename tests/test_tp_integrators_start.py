@@ -9,7 +9,8 @@ step), and it formed Put before any load had been applied, so a load that is
 not zero at the start was missing from it (1 to 2 % of the peak). It now takes
 the response at t from the nodes too, and applies the load at the present time
 before it forms Put. (HHTExplicit_TP took the response at t in newStep and was
-right for a start velocity.)
+right for a start velocity.) A load that cannot be applied there fails the
+set-up of the analysis, and the next analyze makes the set-up again.
 
 The oracle is the scheme written out here for one mass,
    aI M a1 + (1 - aI) M a0 + aF (C v1 + K u1 - p1) + (1 - aF) (C v0 + K u0 - p0) = 0,
@@ -18,6 +19,9 @@ balance was right before the change too: it checks the oracle.
 """
 
 import math
+import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -105,3 +109,49 @@ def test_a_start_velocity_gives_the_exact_free_motion(integrator):
    # their kinds without _TP are within 1.5e-3 here; a velocity lost for one
    # step is 6.7e-3
    assert _off(_run(integrator, 'Linear', NORM, (v0, 0.0, 0.0), dt, n), exact) <= 2e-3
+
+
+ALL = ([(i, 'Newton', test) for i, _, test in SCHEMES]
+       + [(i, 'Linear', NORM) for i in (('AlphaOS_TP', 0.9), ('AlphaOSGeneralized_TP', 0.9), ('HHTExplicit_TP', 0.9),
+                                        ('HHTGeneralizedExplicit_TP', 0.9, 0.5))])
+
+
+def _refused_then(integrator, algorithm, test, refusals):
+   """A load whose node was removed cannot be applied: the start is refused
+   until its pattern is removed too."""
+   start = STARTS['both']
+   ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+   ops.node(1, 0.0); ops.node(2, 0.0); ops.fix(1, 1); ops.mass(2, M)
+   ops.uniaxialMaterial('Elastic', 1, K, C); ops.element('zeroLength', 1, 1, 2, '-mat', 1, '-dir', 1)
+   ops.timeSeries('Constant', 1); ops.pattern('Plain', 1, 1); ops.load(2, start[1])
+   ops.setNodeVel(2, 1, start[0], '-commit')
+   ops.constraints('Plain'); ops.numberer('Plain'); ops.system('FullGeneral')
+   ops.test(*test); ops.algorithm(algorithm); ops.integrator(*integrator); ops.analysis('Transient')
+   if refusals:
+      ops.node(9, 0.0); ops.pattern('Plain', 2, 1); ops.load(9, 1.0); ops.remove('node', 9)
+      for _ in range(refusals):
+         assert ops.analyze(1, 0.02) != 0
+      ops.remove('loadPattern', 2)
+   out = []
+   for _ in range(20):
+      assert ops.analyze(1, 0.02) == 0
+      out.append(ops.nodeDisp(2, 1))
+   ops.wipe()
+   return out
+
+
+@pytest.mark.parametrize('integrator,algorithm,test', ALL, ids=[' '.join(str(a) for a in s[0]) for s in ALL])
+def test_a_start_refused_by_a_load_is_made_again(integrator, algorithm, test):
+   assert _refused_then(integrator, algorithm, test, 2) == _refused_then(integrator, algorithm, test, 0)
+
+
+def test_a_load_that_cannot_be_applied_fails_the_set_up():
+   # in a process of its own, so that its messages can be read
+   script = ("import sys; sys.path.insert(0, %r)\n"
+             "import test_tp_integrators_start as t\n"
+             "try: t._refused_then(('HHT_TP', 0.8), 'Newton', t.NORM, 2)\n"
+             "finally: print('END', flush=True)\n") % str(pathlib.Path(__file__).resolve().parent)
+   run = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True)
+   out = run.stdout + run.stderr
+   assert run.returncode == 0 and 'END' in out, out
+   assert out.count('Integrator::domainChanged() failed') == 2, out

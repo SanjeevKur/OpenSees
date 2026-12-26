@@ -444,7 +444,10 @@ int AlphaOSGeneralized_TP::domainChanged()
     (*Ut) = *U;
     (*Utdot) = *Udot;
     (*Utdotdot) = *Udotdot;
-    theModel->applyLoadDomain(theModel->getCurrentDomainTime());
+    if (theModel->applyLoadDomain(theModel->getCurrentDomainTime()) < 0)  {
+        opserr << "WARNING AlphaOSGeneralized_TP::domainChanged() - failed to apply the load at the start\n";
+        return -1;
+    }
 
     // now get unbalance at last commit and store it
     // warning: this will use committed stiffness prop. damping

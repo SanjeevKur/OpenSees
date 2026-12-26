@@ -486,8 +486,9 @@ StaticAnalysis::setAlgorithm(EquiSolnAlgo &theNewAlgorithm)
     
     // invoke domainChanged() either indirectly or directly
     //    domainStamp = 0;
-    if (domainStamp != 0)
-      theAlgorithm->domainChanged();
+    // (if it fails, the next analyze sets everything up again and says so)
+    if (domainStamp != 0 && theAlgorithm->domainChanged() < 0)
+      domainStamp = 0;
 
     return 0;
 }
