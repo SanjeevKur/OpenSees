@@ -252,6 +252,12 @@ Broyden::solveCurrentStep(void)
         return -3;
       }
 
+      // start the inner test here too, on the unbalance this tangent was
+      // formed for (in the first cycle the step's own): started after the
+      // first solve, its reference was the residual left by that solve,
+      // nearly zero when it had almost converged
+      localTest->start();
+
       //solve
       if (theSOE->solve() < 0) {
 	  opserr << "WARNING Broyden::solveCurrentStep() -";
@@ -300,11 +306,8 @@ Broyden::solveCurrentStep(void)
       if ( residNew == 0 ) 
 	residNew = new Vector(systemSize) ;
  
-      if ( du == 0 ) 
+      if ( du == 0 )
 	du = new Vector(systemSize) ;
-
-
-      localTest->start() ;
 
       int nBroyden = 1 ;
       do {
