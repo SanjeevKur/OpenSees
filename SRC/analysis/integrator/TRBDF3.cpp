@@ -94,30 +94,31 @@ int TRBDF3::newStep(double deltaT)
         return -3;	
     }
 
-    // mark step as Trapezoidal (=0), Backward Euler (=1), or Houbolt (=2)
-    if (deltaT != dt || step == 2) {
-        step = 0;
-    } else if (step == 0) {
-        step = 1;
-    } else {
-        step = 2;
+    // response at t: the last committed response
+    (*Ut) = *U;
+    (*Utdot) = *Udot;
+    (*Utdotdot) = *Udotdot;
+
+    // a step that is refused changes nothing: no history, no stage, no dt
+    if (deltaT <= 0.0) {
+        opserr << "TRBDF3::newStep() - error in variable\n";
+        opserr << "dT = " << deltaT << endln;
+        return -2;
     }
+
+    // step is the stage of this step, Trapezoidal (=0), Backward Euler (=1)
+    // or Houbolt (=2); the stages follow each other and the history Utm1,
+    // Utm2 is moved on in commit(), so a step that fails and is tried again
+    // is the same stage from the same history. (Both were moved here, before
+    // the step was known to succeed; a failure then restarted the cycle.) A
+    // new deltaT starts the cycle.
+    if (deltaT != dt)
+        step = 0;
 
     // get a pointer to the AnalysisModel
     AnalysisModel *theModel = this->getAnalysisModel();
 
-    // set response at t to be that at t+deltaT of previous step
     dt = deltaT;
-
-    (*Utm2) = *Utm1;
-    (*Utm2dot) = *Utm1dot;
-
-    (*Utm1) = *Ut;
-    (*Utm1dot) = *Utdot;
-
-    (*Ut) = *U;        
-    (*Utdot) = *Udot;  
-    (*Utdotdot) = *Udotdot;
 
     // set the constants
     const double c1Last = c1, c2Last = c2, c3Last = c3;
@@ -176,19 +177,45 @@ int TRBDF3::newStep(double deltaT)
         return -4;
     }
 
+    stepTaken = true;
     return 0;
 }
 
 
 int TRBDF3::revertToLastStep()
 {
-    // set response at t+deltaT to be that at t .. for next newStep
+    // set response at t+deltaT to be that at t .. for next newStep; the
+    // history and the stage are those of the committed steps and stay
     if (U != 0)  {
-        (*U) = *Ut;        
-        (*Udot) = *Utdot;  
-        (*Udotdot) = *Utdotdot;  
-        // this is crude but restarts the cycle of steps
-        step = 2;
+        (*U) = *Ut;
+        (*Udot) = *Utdot;
+        (*Udotdot) = *Utdotdot;
+    }
+    stepTaken = false;
+
+    return 0;
+}
+
+
+int TRBDF3::commit(void)
+{
+    int res = this->TransientIntegrator::commit();
+    if (res < 0)
+        return res;
+
+    // the step is accepted: the history moves on by one step, and the next
+    // stage of the cycle comes next. Only a commit that ends a step of this
+    // integrator does so: the analysis also commits without a step
+    // (DirectIntegrationAnalysis::initialize), and nothing must move then.
+    if (stepTaken) {
+        if (Utm2 != 0 && Utm1 != 0 && Ut != 0) {
+            (*Utm2) = *Utm1;
+            (*Utm2dot) = *Utm1dot;
+            (*Utm1) = *Ut;
+            (*Utm1dot) = *Utdot;
+        }
+        step = (step + 1) % 3;
+        stepTaken = false;
     }
 
     return 0;
@@ -236,6 +263,11 @@ int TRBDF3::domainChanged()
     LinearSOE *theLinSOE = this->getLinearSOE();
     const Vector &x = theLinSOE->getX();
     int size = x.Size();
+
+    // the history Utm1, Utm2 is made anew (zero) or numbered by the old
+    // equations: start the cycle again
+    step = 0;
+    stepTaken = false;
     
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {

@@ -90,25 +90,31 @@ int TRBDF2::newStep(double deltaT)
     return -3;	
   }
 
-  // mark step as Trapezoidal (=0) or Backward Euler (=1)
+  // response at t: the last committed response
+  (*Ut) = *U;
+  (*Utdot) = *Udot;
+  (*Utdotdot) = *Udotdot;
 
-  if (deltaT != dt || step == 1) {
+  // a step that is refused changes nothing: no history, no stage, no dt
+  if (deltaT <= 0.0) {
+    opserr << "TRBDF2::newStep() - error in variable\n";
+    opserr << "dT = " << deltaT << endln;
+    return -2;
+  }
+
+  // step is the stage of this step, Trapezoidal (=0) or Backward Euler (=1);
+  // the stages alternate and the history Utm1 is moved on in commit(), so a
+  // step that fails and is tried again is the same stage from the same
+  // history. (Both were moved here, before the step was known to succeed; a
+  // failure then made the next step a trapezoidal one.) A new deltaT starts
+  // with the trapezoidal stage.
+  if (deltaT != dt)
     step = 0;
-  } else
-    step = 1;
 
   // get a pointer to the AnalysisModel
   AnalysisModel *theModel = this->getAnalysisModel();
 
-  // set response at t to be that at t+deltaT of previous step
   dt = deltaT;
-
-  (*Utm1) = *Ut;
-  (*Utm1dot) = *Utdot;
-
-  (*Ut) = *U;        
-  (*Utdot) = *Udot;  
-  (*Utdotdot) = *Udotdot;
 
   // set the constants
   const double c1Last = c1, c2Last = c2, c3Last = c3;
@@ -156,19 +162,44 @@ int TRBDF2::newStep(double deltaT)
     opserr << "TRBDF2::newStep() - failed to update the domain\n";
     return -4;
   }
-  
+
+  stepTaken = true;
   return 0;
 }
 
 
 int TRBDF2::revertToLastStep()
 {
-  // set response at t+deltaT to be that at t .. for next newStep
+  // set response at t+deltaT to be that at t .. for next newStep; the
+  // history and the stage are those of the committed steps and stay
   if (U != 0)  {
-    (*U) = *Ut;        
-    (*Udot) = *Utdot;  
-    (*Udotdot) = *Utdotdot;  
-    step = 1;
+    (*U) = *Ut;
+    (*Udot) = *Utdot;
+    (*Udotdot) = *Utdotdot;
+  }
+  stepTaken = false;
+
+  return 0;
+}
+
+
+int TRBDF2::commit(void)
+{
+  int res = this->TransientIntegrator::commit();
+  if (res < 0)
+    return res;
+
+  // the step is accepted: the response at its start becomes the one at
+  // t-deltaT, and the other stage comes next. Only a commit that ends a step
+  // of this integrator does so: the analysis also commits without a step
+  // (DirectIntegrationAnalysis::initialize), and nothing must move then.
+  if (stepTaken) {
+    if (Utm1 != 0 && Ut != 0) {
+      (*Utm1) = *Ut;
+      (*Utm1dot) = *Utdot;
+    }
+    step = (step == 0) ? 1 : 0;
+    stepTaken = false;
   }
 
   return 0;
@@ -217,6 +248,11 @@ int TRBDF2::domainChanged()
     LinearSOE *theLinSOE = this->getLinearSOE();
     const Vector &x = theLinSOE->getX();
     int size = x.Size();
+
+    // the history Utm1 is made anew (zero) or numbered by the old equations:
+    // start again with the trapezoidal stage
+    step = 0;
+    stepTaken = false;
     
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {
