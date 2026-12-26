@@ -65,9 +65,19 @@ class StaticIntegrator : public IncrementalIntegrator
    virtual int newStep(void) =0;    
 
   protected:
-
+    // For the integrators that follow a path. The displacements go on through
+    // a limit point of the load, the change of the load does not: the first
+    // increment of a step is taken to the side on which the displacements
+    // continue the last accepted step.
+    int commitPathStep(const Vector *deltaUstep);          // commit, and keep the step
+    int pathDirection(const Vector &deltaUhat, double deltaLambdaStep) const;  // +1 or -1
+    void forgetPathStep(void);        // the equations have changed, or the model is at its start
  
   private:
+    StaticIntegrator(const StaticIntegrator &);
+    StaticIntegrator &operator=(const StaticIntegrator &);
+
+    Vector *lastPathStep;             // displacements of the last accepted step, or 0
 };
 
 #endif

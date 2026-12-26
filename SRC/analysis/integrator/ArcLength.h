@@ -60,6 +60,7 @@ class ArcLength : public StaticIntegrator
     int newStep(void);    
     int update(const Vector &deltaU);
     int domainChanged(void);
+    int commit(void);
     int revertToStart(void);
     
     int sendSelf(int commitTag, Channel &theChannel);

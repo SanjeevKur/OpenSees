@@ -156,6 +156,12 @@ MinUnbalDispNorm::~MinUnbalDispNorm()
 }
 
 int
+MinUnbalDispNorm::commit(void)
+{
+    return this->commitPathStep(deltaUstep);
+}
+
+int
 MinUnbalDispNorm::newStep(void)
 {
 //opserr<<"   New Step................................"<<endln;    // get pointers to AnalysisModel and LinearSOE
@@ -198,13 +204,8 @@ MinUnbalDispNorm::newStep(void)
 
 
     if (signFirstStepMethod == SIGN_LAST_STEP) {
-      if (deltaLambdaStep < 0)
-	signLastDeltaLambdaStep = -1;
-      else
-	signLastDeltaLambdaStep = +1;
-      
-      dLambda *= signLastDeltaLambdaStep; // base sign of load change
-                                        // on what was happening last step
+      signLastDeltaLambdaStep = this->pathDirection(dUhat, deltaLambdaStep);
+      dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     } else {
     
       int signDeterminant = theLinSOE->getDeterminantSign();
@@ -379,6 +380,7 @@ MinUnbalDispNorm::domainChanged(void)
 	opserr << "No AnalysisModel or LinearSOE has been set\n";
 	return -1;
     }    
+    this->forgetPathStep(); // the equations may have another order
     int size = theModel->getNumEqn(); // ask model in case N+1 space
 
     if (deltaUhat == 0 || deltaUhat->Size() != size) { // create new Vector
@@ -554,6 +556,7 @@ int
 MinUnbalDispNorm::revertToStart(void)
 {
   // the first step is as long as it was given, and loads
+  this->forgetPathStep();
   dLambda1LastStep = startDLambda1;
   numIncrLastStep = specNumIncrStep;
   deltaLambdaStep = 0.0;
