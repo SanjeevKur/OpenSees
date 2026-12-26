@@ -938,8 +938,24 @@ Truss::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
   static Vector data(17);
   res = theChannel.recvVector(dataTag, commitTag, data);
   if (res < 0) {
-    opserr <<"WARNING Truss::recvSelf() - failed to receive Vector\n";
-    return -1;
+    // a database written before the Rayleigh factors were saved holds the
+    // first 13 values alone: read them, with no Rayleigh factors, as before
+    static Vector oldData(13);
+    if (theChannel.isDatastore() == 0 ||
+	theChannel.recvVector(dataTag, commitTag, oldData) < 0) {
+      opserr <<"WARNING Truss::recvSelf() - failed to receive Vector\n";
+      return -1;
+    }
+    for (int i = 0; i < 13; i++)
+      data(i) = oldData(i);
+    for (int i = 13; i < 17; i++)
+      data(i) = 0.0;
+    static bool warned = false;
+    if (warned == false) {
+      opserr << "WARNING Truss::recvSelf() - the database holds no Rayleigh factors of the trusses;"
+	     << " they are 0 in the restored model (set them again with the rayleigh command)\n";
+      warned = true;
+    }
   }
 
   this->setTag((int)data(0));
