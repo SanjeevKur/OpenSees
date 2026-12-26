@@ -127,6 +127,8 @@ class TriSurfaceLoad : public Element
     static double GsPts[1][1];
 
 	double mLoadFactor;       // factor from load pattern
+
+    Vector inertiaLoad;       // load of a ground motion on the element's mass
 };
 
 #endif
