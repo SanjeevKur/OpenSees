@@ -99,6 +99,13 @@ class StaticIntegrator : public IncrementalIntegrator
     static EquationTerms getTerms(DOF_Group &theGroup, int dof);
     static double sumTerms(const EquationTerms &terms, const Vector &x);
 
+    // Adds the derivative of the nodal loads with respect to a parameter to the
+    // right-hand side: of the loads as they act now, with the load factors of
+    // their patterns, or of the reference loads. Returns the number of loads
+    // that depend on the parameter.
+    static int addLoadSensitivity(Domain &theDomain, LinearSOE &theSOE,
+				  int gradNumber, bool withLoadFactor);
+
   private:
     int directionFromDomain(const Vector &deltaUhat, const Vector &phat);  // +1, -1, or 0: no step
     StaticIntegrator(const StaticIntegrator &);
