@@ -80,6 +80,7 @@ public:
     int step;       // keep track of previous points performed
     int optn;       // type of BE scheme to use
     double dt;      // last dt, if not same as previous we do trapezoidal step
+    bool stepTaken = false; // newStep succeeded and no commit or revert since
     
     double c1, c2, c3;                  // some constants we need to keep
     Vector *Utm1, *Utm1dot;             // response quantities at time t-1

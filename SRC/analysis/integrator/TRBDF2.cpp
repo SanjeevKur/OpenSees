@@ -156,7 +156,8 @@ int TRBDF2::newStep(double deltaT)
     opserr << "TRBDF2::newStep() - failed to update the domain\n";
     return -4;
   }
-  
+
+  stepTaken = true;
   return 0;
 }
 
@@ -170,6 +171,7 @@ int TRBDF2::revertToLastStep()
     (*Udot) = *Utdot;
     (*Udotdot) = *Utdotdot;
   }
+  stepTaken = false;
 
   return 0;
 }
@@ -182,12 +184,17 @@ int TRBDF2::commit(void)
     return res;
 
   // the step is accepted: the response at its start becomes the one at
-  // t-deltaT, and the other stage comes next
-  if (Utm1 != 0 && Ut != 0) {
-    (*Utm1) = *Ut;
-    (*Utm1dot) = *Utdot;
+  // t-deltaT, and the other stage comes next. Only a commit that ends a step
+  // of this integrator does so: the analysis also commits without a step
+  // (DirectIntegrationAnalysis::initialize), and nothing must move then.
+  if (stepTaken) {
+    if (Utm1 != 0 && Ut != 0) {
+      (*Utm1) = *Ut;
+      (*Utm1dot) = *Utdot;
+    }
+    step = (step == 0) ? 1 : 0;
+    stepTaken = false;
   }
-  step = (step == 0) ? 1 : 0;
 
   return 0;
 }
@@ -239,6 +246,7 @@ int TRBDF2::domainChanged()
     // the history Utm1 is made anew (zero) or numbered by the old equations:
     // start again with the trapezoidal stage
     step = 0;
+    stepTaken = false;
     
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {

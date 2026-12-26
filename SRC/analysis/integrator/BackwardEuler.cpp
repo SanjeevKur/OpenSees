@@ -188,6 +188,7 @@ int BackwardEuler::newStep(double deltaT)
         return -4;
     }
 
+    stepTaken = true;
     return 0;
 }
 
@@ -206,6 +207,7 @@ int BackwardEuler::revertToLastStep()
     (*Udot) = *Utdot;
     (*Udotdot) = *Utdotdot;
   }
+  stepTaken = false;
 
   return 0;
 }
@@ -218,12 +220,18 @@ int BackwardEuler::commit(void)
     return res;
 
   // the step from t to t+deltaT is accepted: the response at t becomes the
-  // one at t-deltaT for the next step
-  if (Utm1 != 0 && Ut != 0) {
-    (*Utm1) = *Ut;
-    (*Utm1dot) = *Utdot;
+  // one at t-deltaT for the next step. Only a commit that ends a step of
+  // this integrator does so: the analysis also commits without a step
+  // (DirectIntegrationAnalysis::initialize), and the history must not move
+  // then.
+  if (stepTaken) {
+    if (Utm1 != 0 && Ut != 0) {
+      (*Utm1) = *Ut;
+      (*Utm1dot) = *Utdot;
+    }
+    step++;
+    stepTaken = false;
   }
-  step++;
 
   return 0;
 }
@@ -267,6 +275,7 @@ int BackwardEuler::domainChanged()
     // the history Utm1 is made anew (zero) or numbered by the old equations:
     // start again with the trapezoidal steps
     step = 0;
+    stepTaken = false;
 
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {

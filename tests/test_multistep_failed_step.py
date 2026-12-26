@@ -50,6 +50,10 @@ def _run(name, args, interrupt, material):
             ops.test('NormUnbalance', 1e-9, 30)
          elif interrupt == 'zero':
             assert ops.analyze(1, 0.0) != 0
+         elif interrupt == 'initialize':
+            # the analysis commits without a step of the integrator: the
+            # history and the stage must not move
+            ops.initialize()
       assert ops.analyze(1, 0.01) == 0
       h.append(ops.nodeDisp(2, 1))
    ops.wipe()
@@ -57,7 +61,7 @@ def _run(name, args, interrupt, material):
 
 
 @pytest.mark.parametrize('material', ['Elastic', 'Steel01'])
-@pytest.mark.parametrize('interrupt', ['failed', 'zero'])
+@pytest.mark.parametrize('interrupt', ['failed', 'zero', 'initialize'])
 @pytest.mark.parametrize('name, args', INTEGRATORS, ids=[c[0] for c in INTEGRATORS])
 def test_an_interrupted_step_changes_nothing(name, args, interrupt, material):
    ref = _run(name, args, None, material)

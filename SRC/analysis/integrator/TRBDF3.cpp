@@ -171,6 +171,7 @@ int TRBDF3::newStep(double deltaT)
         return -4;
     }
 
+    stepTaken = true;
     return 0;
 }
 
@@ -184,6 +185,7 @@ int TRBDF3::revertToLastStep()
         (*Udot) = *Utdot;
         (*Udotdot) = *Utdotdot;
     }
+    stepTaken = false;
 
     return 0;
 }
@@ -196,14 +198,19 @@ int TRBDF3::commit(void)
         return res;
 
     // the step is accepted: the history moves on by one step, and the next
-    // stage of the cycle comes next
-    if (Utm2 != 0 && Utm1 != 0 && Ut != 0) {
-        (*Utm2) = *Utm1;
-        (*Utm2dot) = *Utm1dot;
-        (*Utm1) = *Ut;
-        (*Utm1dot) = *Utdot;
+    // stage of the cycle comes next. Only a commit that ends a step of this
+    // integrator does so: the analysis also commits without a step
+    // (DirectIntegrationAnalysis::initialize), and nothing must move then.
+    if (stepTaken) {
+        if (Utm2 != 0 && Utm1 != 0 && Ut != 0) {
+            (*Utm2) = *Utm1;
+            (*Utm2dot) = *Utm1dot;
+            (*Utm1) = *Ut;
+            (*Utm1dot) = *Utdot;
+        }
+        step = (step + 1) % 3;
+        stepTaken = false;
     }
-    step = (step + 1) % 3;
 
     return 0;
 }
@@ -254,6 +261,7 @@ int TRBDF3::domainChanged()
     // the history Utm1, Utm2 is made anew (zero) or numbered by the old
     // equations: start the cycle again
     step = 0;
+    stepTaken = false;
     
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {

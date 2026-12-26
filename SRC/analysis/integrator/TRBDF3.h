@@ -83,6 +83,7 @@ public:
  private:
     int step;      // a flag indicating whether trap or euler step
     double dt;     // last dt, if not same as previous we do trapezoidal step
+    bool stepTaken = false; // newStep succeeded and no commit or revert since
     
     double c1, c2, c3;                  // some constants we need to keep
     Vector *Utm2, *Utm2dot;             // response quantities at time t-2
