@@ -120,13 +120,13 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
       currentDt = (remaining <= dtMax) ? remaining : 0.5*remaining;
 
     // after a failure the next attempt must be shorter than the one that
-    // failed; if it is not, the analysis stops with that failure (with Jd
-    // larger than the iterations the test allows, a failed step was tried
-    // again as long or longer, for ever)
+    // failed; where the time left cannot be divided into steps of at least
+    // dtMin it is not, and the analysis stops with that failure
     if (failedDt > 0.0 && !(currentDt < failedDt)) {
       opserr << "VariableTimeStepDirectIntegrationAnalysis::analyze() - ";
       opserr << " failed at time " << theDom->getCurrentTime();
-      opserr << ": the step that failed (" << failedDt << ") is not followed by a shorter one\n";
+      opserr << ": the step that failed (" << failedDt << ") cannot be made shorter, as the time left";
+      opserr << " after it would be shorter than dtMin\n";
       return failure;
     }
 
@@ -216,6 +216,12 @@ VariableTimeStepDirectIntegrationAnalysis::analyze(int numSteps, double dT, doub
 
     // now we determine a new delta T for next loop
     currentDt = this->determineDt(currentDt, dtMin, dtMax, Jd, theTest);
+
+    // the number of iterations of a step that failed does not say how long the
+    // next may be (a solver that fails at once asks for one Jd times as long):
+    // it is at most half as long, but not shorter than dtMin
+    if (failedDt > 0.0 && currentDt > 0.5*failedDt)
+      currentDt = (0.5*failedDt > dtMin) ? 0.5*failedDt : dtMin;
   }
 
   if (theDom != 0 && flush) {
