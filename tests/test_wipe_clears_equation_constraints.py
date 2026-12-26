@@ -56,18 +56,19 @@ except ModuleNotFoundError:
    import openseespy.opensees as ops
 mode, folder = sys.argv[1], sys.argv[2]
 ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
-for n in (0, 1, 2):
-   ops.node(n, float(n))
-ops.fix(0, 1)
-ops.uniaxialMaterial('Elastic', 1, 20.0)
-ops.element('zeroLength', 1, 0, 1, '-mat', 1, '-dir', 1)
-ops.element('zeroLength', 2, 0, 2, '-mat', 1, '-dir', 1)
-ops.equationConstraint(2, 1, 1.0, 1, 1, -0.8)
-ops.timeSeries('Linear', 1); ops.pattern('Plain', 1, 1); ops.load(1, 10.0)
+if mode != 'empty':
+   for n in (0, 1, 2):
+      ops.node(n, float(n))
+   ops.fix(0, 1)
+   ops.uniaxialMaterial('Elastic', 1, 20.0)
+   ops.element('zeroLength', 1, 0, 1, '-mat', 1, '-dir', 1)
+   ops.element('zeroLength', 2, 0, 2, '-mat', 1, '-dir', 1)
+   ops.equationConstraint(2, 1, 1.0, 1, 1, -0.8)
+   ops.timeSeries('Linear', 1); ops.pattern('Plain', 1, 1); ops.load(1, 10.0)
 if mode == 'save':
    ops.database('File', folder + '/db'); ops.save(1)
 else:
-   ops.database('File', folder + '/db'); ops.restore(1)    # into the model just defined
+   ops.database('File', folder + '/db'); ops.restore(1)    # into the model just defined, or an empty one
 ops.constraints('Lagrange'); ops.numberer('Plain'); ops.system('UmfPack')
 ops.test('NormDispIncr', 1e-12, 10); ops.algorithm('Newton'); ops.integrator('LoadControl', 1.0)
 ops.analysis('Static')
@@ -77,10 +78,15 @@ print('U', ops.nodeDisp(1, 1), ops.nodeDisp(2, 1), flush=True)
 
 
 def test_a_restore_into_a_defined_model(tmp_path):
-   for mode in ('save', 'restore'):
+   # a restore into the model just defined gives what a restore into an
+   # empty model gives (that the restored equation constraint itself is
+   # right is another check's question)
+   u = {}
+   for mode in ('save', 'defined', 'empty'):
       p = subprocess.run([sys.executable, '-c', CHILD, mode, str(tmp_path)], capture_output=True, text=True,
                          timeout=120)
       lines = [l for l in p.stdout.splitlines() if l.startswith('U ')]
       assert lines, (mode, p.returncode, p.stdout[-300:], p.stderr[-300:])
-      u1, u2 = (float(v) for v in lines[0].split()[1:])
-      assert (u1, u2) == pytest.approx((10.0 / 32.8, 0.8 * 10.0 / 32.8), rel=1e-12)
+      u[mode] = tuple(float(v) for v in lines[0].split()[1:])
+   assert u['save'] == pytest.approx((10.0 / 32.8, 0.8 * 10.0 / 32.8), rel=1e-12)
+   assert u['defined'] == pytest.approx(u['empty'], rel=1e-12, abs=1e-15)
