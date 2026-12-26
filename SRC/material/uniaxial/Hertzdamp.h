@@ -96,6 +96,7 @@ class Hertzdamp : public UniaxialMaterial
 
 	// other variables
 	double xi; // impact damping coefficient (depends on material properties and impact velocity)
+	double commitXi; // committed impact damping coefficient
 	int printFlag; // print flag for impact event
 	
 };
