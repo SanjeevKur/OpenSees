@@ -107,9 +107,10 @@ private:
 	double sigtMax;
 	double epscRe;
 	double epstRe;
-	int FlagT0;
-	int FlagC0;
+	int FlagT0, CFlagT0; // failed in tension: trial, converged
+	int FlagC0, CFlagC0; // failed in compression: trial, converged
 	double RRR, AAA, EsecDesce, Xcrk;
+	void setEnvelopes(void); // what follows from the input alone
 	/*** CONVERGED History Variables ***/
 	double Cepstul;  
 	double CsigtMax; 
