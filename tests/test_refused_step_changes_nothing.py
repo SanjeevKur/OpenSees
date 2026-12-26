@@ -79,6 +79,31 @@ def test_a_refused_step_changes_nothing(name, args, algorithm):
    assert max(abs(a - b) for a, b in zip(h, ref)) <= 1e-12 * peak
 
 
+# The original requirement for the six hybrid-simulation integrators that do
+# not meet it yet: under Linear (their intended use, a fixed number of
+# iterations), with the original arguments and limit. Expected to fail
+# (strict): the mark reports when the fault is gone. Measured on this change:
+# 3.8e-5 to 5.8e-3 of the peak.
+HS_LINEAR_OPEN = [
+   ('NewmarkHSFixedNumIter', (0.5, 0.25)), ('HHTHSFixedNumIter', (0.9,)),
+   ('CollocationHSIncrLimit', (1.4, 0.1)), ('CollocationHSIncrReduct', (1.4, 0.5)),
+   ('CollocationHSFixedNumIter', (1.4,)), ('HHTHSFixedNumIter_TP', (0.9,)),
+]
+
+
+@pytest.mark.xfail(strict=True, reason=(
+   'HS commit() sets the nodes to a response the elements were not evaluated at (no domain '
+   'update, so that a test specimen is not commanded again); Domain::revertToLastCommit(), which '
+   'the analysis calls after the refused step, evaluates the elements there, so the next step '
+   'starts from another element state'))
+@pytest.mark.parametrize('name, args', HS_LINEAR_OPEN, ids=[c[0] for c in HS_LINEAR_OPEN])
+def test_a_refused_step_changes_nothing_hs_under_linear(name, args):
+   ref = _run(name, args, False, 'Linear')
+   h = _run(name, args, True, 'Linear')
+   peak = max(abs(v) for v in ref)
+   assert max(abs(a - b) for a, b in zip(h, ref)) <= 1e-12 * peak
+
+
 def test_hhths_fixed_num_iter_tp_does_not_go_back():
    # with the Linear algorithm (its intended use: a fixed number of
    # iterations) the history moved back after a refused step put it 81 % of
