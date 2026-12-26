@@ -162,26 +162,9 @@ BarSlipMaterial::BarSlipMaterial(int tag,
 				 double f, double fs, double es, double fsu,
 				 double eh, double dbar, double ljoint, int n, double w, double d, 
 				 int bsf, int typ):
-  UniaxialMaterial(tag, MAT_TAG_BarSlip),
-  bsflag(bsf), unit(0), type(typ), damage(1), width(w), depth(d),
-  envlpPosStress(6), envlpPosStrain(6), envlpNegStress(6), envlpNegStrain(6),
-  fc(f), fy(fs), Es(es), fu(fsu), Eh(eh), db(dbar), nbars(n), ld(ljoint), 
-  eP(4,2), eN(4,2), envlpPosDamgdStress(6), envlpNegDamgdStress(6), state3Stress(4), 
-  state3Strain(4), state4Stress(4), state4Strain(4)
+  // Damage1, and the unit is told by the size of fc: as getCopy() makes it
+  BarSlipMaterial(tag, f, fs, es, fsu, eh, dbar, ljoint, n, w, d, bsf, typ, 1, 0)
 {
-  rDispP = 0.25; rForceP = 0.25; uForceP = 0.0;
-  rDispN = 0.25; rForceN = 0.25; uForceN = 0.0;
-  gammaK1 = 0.3; gammaK2 = 0.0; gammaK3 = 0.1; gammaK4 = 0.0; gammaKLimit = 0.4;
-  gammaD1 = 0.6; gammaD2 = 0.0; gammaD3 = 0.2; gammaD4 = 0.0; gammaDLimit = 0.25;
-  gammaF1 = 0.7; gammaF2 = 0.3; gammaF3 = 0.5; gammaF4 = 0.1; gammaFLimit = 0.0;
-  gammaE = 10.0; 
-
-  if (fc < 0.0)
-    fc = -fc;
-
-	getBondStrength();
-	getBarSlipEnvelope();
-	createMaterial();
 }
 
 BarSlipMaterial::BarSlipMaterial(int tag,
