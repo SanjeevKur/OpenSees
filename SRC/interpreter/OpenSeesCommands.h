@@ -539,6 +539,7 @@ void* OPS_ArcLength();
 void* OPS_ArcLength1();
 void* OPS_HSConstraint();
 void* OPS_MinUnbalDispNorm();
+void* OPS_EQPath();
 void* OPS_TRBDF2();
 void* OPS_TRBDF3();
 void* OPS_Houbolt();
