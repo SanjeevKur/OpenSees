@@ -145,6 +145,11 @@
    double cYpTanM[2]; // tangential modulus at major reversals (1=tens, 2=comp)
    double cPowerM[2]; // Major reversal Power
 
+   // committed values of what the Fortran routine writes besides the arrays
+   double cFy, cFpsu, cFs, cYpTan, cYTan;
+
+   void restoreCommitted(void); // the trial history from the committed one
+
    int myTag;
 };
 
