@@ -1550,6 +1550,13 @@ int OPS_System()
     	return -1;
     }
 
+    // the type's own parser failed: an error, and the system defined before
+    // stays (it was replaced by none, and the analysis used the default)
+    if (theSOE == 0) {
+    	opserr<<"WARNING could not create system "<<type<<"\n";
+    	return -1;
+    }
+
     // set soe
     if (cmds != 0) {
 	cmds->setSOE(theSOE);
@@ -1595,6 +1602,13 @@ int OPS_Numberer()
     	return -1;
     }
 
+    // the type's own parser failed: an error, and the numberer defined before
+    // stays
+    if (theNumberer == 0) {
+    	opserr<<"WARNING could not create numberer "<<type<<"\n";
+    	return -1;
+    }
+
     // set numberer
     if (cmds != 0) {
 	cmds->setNumberer(theNumberer);
@@ -1634,6 +1648,13 @@ int OPS_ConstraintHandler()
 
     } else {
     	opserr<<"WARNING unknown ConstraintHandler type "<<type<<"\n";
+    	return -1;
+    }
+
+    // the type's own parser failed: an error, and the handler defined before
+    // stays
+    if (theHandler == 0) {
+    	opserr<<"WARNING could not create ConstraintHandler "<<type<<"\n";
     	return -1;
     }
 
