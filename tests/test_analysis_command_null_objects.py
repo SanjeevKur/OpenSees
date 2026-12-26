@@ -52,6 +52,47 @@ CASES = [
 ]
 
 
+SPRINGS = r'''
+import sys
+try:
+   import opensees as ops
+except ModuleNotFoundError:
+   import openseespy.opensees as ops
+ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
+for i in (1, 2, 3):
+   ops.node(i, float(i))
+ops.fix(1, 1)
+ops.uniaxialMaterial('Elastic', 1, 100.0)
+ops.element('truss', 1, 1, 2, 1.0, 1); ops.element('truss', 2, 2, 3, 1.0, 1)
+ops.timeSeries('Linear', 1); ops.pattern('Plain', 1, 1); ops.sp(3, 1, 0.5); ops.load(2, 3.0)
+ops.constraints('Lagrange'); ops.numberer('Plain'); ops.system('FullGeneral')
+ops.test('NormUnbalance', 1e-8, 10); ops.algorithm('Newton'); ops.integrator('LoadControl', 1.0)
+try:
+   ops.constraints('Penalty')      # its factors missing
+   print('RESULT accepted', flush=True)
+except Exception:
+   print('RESULT raised', flush=True)
+ops.analysis('Static')
+print('ANALYZE', ops.analyze(1), flush=True)
+print('U', ops.nodeDisp(2, 1), ops.nodeDisp(3, 1), flush=True)
+'''
+
+
+def test_a_failed_constraints_command_keeps_the_imposed_displacement():
+   # two springs k = 100, node 3 moved 0.5, a load of 3 at node 2: by hand
+   # u2 = (3 + 100 x 0.5) / 200 = 0.265, u3 = 0.5. Before the change the
+   # failed command left no handler, the analysis took the Plain default,
+   # returned 0 and gave u2 = 0.015, u3 = 0: the imposed displacement was
+   # lost with a success code.
+   p = subprocess.run([sys.executable, '-c', SPRINGS], capture_output=True, text=True, timeout=120)
+   out = {l.split()[0]: l.split()[1:] for l in p.stdout.splitlines() if l.split()}
+   assert out.get('RESULT') == ['raised'], (p.stdout[-300:], p.stderr[-300:])
+   assert out['ANALYZE'] == ['0']
+   u2, u3 = (float(v) for v in out['U'])
+   assert u2 == pytest.approx(0.265, rel=1e-10)
+   assert u3 == pytest.approx(0.5, rel=1e-10)
+
+
 @pytest.mark.parametrize('case', CASES, ids=[' '.join(c) for c in CASES])
 def test_a_failed_command_is_an_error_and_keeps_the_object_before(case):
    p = subprocess.run([sys.executable, '-c', CHILD] + list(case), capture_output=True, text=True, timeout=120)
