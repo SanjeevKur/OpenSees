@@ -154,7 +154,8 @@ int Houbolt::newStep(double deltaT)
     opserr << "Houbolt::newStep() - failed to update the domain\n";
     return -4;
   }
-  
+
+  stepTaken = true;
   return 0;
 }
 
@@ -170,6 +171,7 @@ int Houbolt::revertToLastStep()
     (*Udot) = *Utdot;
     (*Udotdot) = *Utdotdot;
   }
+  stepTaken = false;
 
   return 0;
 }
@@ -182,12 +184,18 @@ int Houbolt::commit(void)
     return res;
 
   // the step from t to t+deltaT is accepted: the response at t becomes the
-  // one at t-deltaT for the next step, and so on
-  if (Utm2 != 0 && Utm1 != 0 && Ut != 0) {
-    (*Utm2) = *Utm1;
-    (*Utm1) = *Ut;
+  // one at t-deltaT for the next step, and so on. Only a commit that ends a
+  // step of this integrator does so: the analysis also commits without a
+  // step (DirectIntegrationAnalysis::initialize), and the history must not
+  // move then.
+  if (stepTaken) {
+    if (Utm2 != 0 && Utm1 != 0 && Ut != 0) {
+      (*Utm2) = *Utm1;
+      (*Utm1) = *Ut;
+    }
+    step++;
+    stepTaken = false;
   }
-  step++;
 
   return 0;
 }
@@ -238,6 +246,7 @@ int Houbolt::domainChanged()
     // the history Utm1, Utm2 is made anew (zero) or numbered by the old
     // equations: start again with the trapezoidal steps
     step = 0;
+    stepTaken = false;
 
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {
