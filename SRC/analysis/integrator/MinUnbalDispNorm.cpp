@@ -171,7 +171,10 @@ MinUnbalDispNorm::newStep(void)
 
 //opserr<<" NewStep=      "<<*phat<<endln;
     // determine dUhat
-    this->formTangent();
+    if (this->formTangent() < 0) {
+      opserr << "MinUnbalDispNorm::newStep(void) - failed to form the tangent\n";
+      return -1;
+    }
     theLinSOE->setB(*phat);
     if (theLinSOE->solve() < 0) {
       opserr << "MinUnbalanceDispNorm::newStep(void) - failed in solver\n";
@@ -308,7 +311,10 @@ MinUnbalDispNorm::update(const Vector &dU)
 
     // determine dUhat    
     theLinSOE->setB(*phat);
-    theLinSOE->solve();
+    if (theLinSOE->solve() < 0) {
+      opserr << "MinUnbalDispNorm::update(void) - failed in solver\n";
+      return -1;
+    }
     (*deltaUhat) = theLinSOE->getX();    
 
     // determine delta lambda(i)
@@ -510,7 +516,8 @@ MinUnbalDispNorm::domainChanged(void)
     currentLambda = theModel->getCurrentDomainTime();
     currentLambda += 1.0;
     int loadResult = theModel->applyLoadDomain(currentLambda);
-    this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
+    if (this->formUnbalance() < 0) // NOTE: this assumes unbalance at last was 0
+      loadResult = -1;
     (*phat) = theLinSOE->getB();
     currentLambda -= 1.0;
     theModel->setCurrentDomainTime(currentLambda);

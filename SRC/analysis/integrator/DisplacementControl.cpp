@@ -223,7 +223,10 @@ DisplacementControl::newStep(void)
    currentLambda = theModel->getCurrentDomainTime();
 
    // determine dUhat
-   this->formTangent(tangFlag);
+   if (this->formTangent(tangFlag) < 0) {
+      opserr << "DisplacementControl::newStep(void) - failed to form the tangent\n";
+      return -1;
+   }
    theLinSOE->setB(*phat);
    if (theLinSOE->solve() < 0) {
       opserr << "DisplacementControl::newStep(void) - failed in solver\n";
@@ -319,7 +322,10 @@ int DisplacementControl::update(const Vector &dU)
 
    // determine dUhat    
    theLinSOE->setB(*phat);
-   theLinSOE->solve();
+   if (theLinSOE->solve() < 0) {
+      opserr << "DisplacementControl::update(void) - failed in solver\n";
+      return -1;
+   }
    (*deltaUhat) = theLinSOE->getX();    
 
    double dUahat = (*deltaUhat)(theDofID);
@@ -519,7 +525,8 @@ DisplacementControl::domainChanged(void)
    currentLambda = theModel->getCurrentDomainTime();
    currentLambda += 1.0;
    int loadResult = theModel->applyLoadDomain(currentLambda);
-   this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
+   if (this->formUnbalance() < 0) // NOTE: this assumes unbalance at last was 0
+      loadResult = -1;
    (*phat) = theLinSOE->getB();
 
    currentLambda -= 1.0;

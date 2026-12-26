@@ -95,7 +95,10 @@ EQPath::newStep(void)
 
 
     // determine dUhat
-    this->formTangent();
+    if (this->formTangent() < 0) {
+      opserr << "EQPath::newStep(void) - failed to form the tangent\n";
+      return -1;
+    }
     theLinSOE->setB(*q);
     if (theLinSOE->solve() < 0) {
       opserr << "EQPath::newStep(void) - failed in solver\n";
@@ -173,7 +176,10 @@ EQPath::update(const Vector &dU)
     (*ur) = dU;
 
     theLinSOE->setB(*q);
-    theLinSOE->solve();
+    if (theLinSOE->solve() < 0) {
+      opserr << "EQPath::update(void) - failed in solver\n";
+      return -1;
+    }
     (*uq) = theLinSOE->getX();    
 
     // determine delta lambda(i)
@@ -463,7 +469,8 @@ EQPath::domainChanged(void)
     double currentLambda = theModel->getCurrentDomainTime();
     currentLambda += 1.0;
     int loadResult = theModel->applyLoadDomain(currentLambda);
-    this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
+    if (this->formUnbalance() < 0) // NOTE: this assumes unbalance at last was 0
+      loadResult = -1;
     (*q) = theLinSOE->getB();
     currentLambda -= 1.0;
     theModel->setCurrentDomainTime(currentLambda);

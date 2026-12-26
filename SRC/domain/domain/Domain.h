@@ -202,6 +202,9 @@ class Domain
     virtual  int  revertToStart(void);    
     virtual  int  update(void);
     virtual  int  update(double newTime, double dT);
+    // updates one element with this domain, its time step and the element the
+    // active ones, which material laws read; every update goes through it
+    int  updateElement(Element *theElement);
     virtual  int  updateParameter(int tag, int value);
     virtual  int  updateParameter(int tag, double value);    
     

@@ -233,7 +233,9 @@ PartitionedDomain::addElement(Element *elePtr)
   bool result = elements->addComponent(elePtr);
   if (result == true) {
     elePtr->setDomain(this);
-    elePtr->update();
+    if (this->updateElement(elePtr) < 0)
+      opserr << "WARNING PartitionedDomain::addElement - element " << eleTag << " (" << elePtr->getClassType()
+	     << ") failed in its first update\n";
     this->domainChange();
   }
 

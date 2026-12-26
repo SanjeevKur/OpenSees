@@ -1105,11 +1105,11 @@ int
 FE_Element::updateElement(void)
 {
   if (myEle != 0 && myEle->isActive()) {
-    return myEle->update();
-    opserr << "FE_Element::update()"; myEle->Print(opserr, 0);
+    // through the domain, which makes itself and the element the active ones
+    Domain *theDomain = myEle->getDomain();
+    return (theDomain != 0) ? theDomain->updateElement(myEle) : myEle->update();
   }
 
-  
   return 0;
 }
 

@@ -471,12 +471,11 @@ Domain::addElement(Element *element)
   bool result = theElements->addComponent(element);
   if (result == true) {
     element->setDomain(this);
-    // updated as Domain::update() does it, with this domain the active one:
-    // a material that reads the time reads it from there (a restore that
-    // builds the model again adds its elements here)
-    ops_Dt = dT;
-    ops_TheActiveDomain = this;
-    element->update();
+    // the element stays in the model if this fails: its first analysis step
+    // updates it again and reports it, here the time step may still be 0
+    if (this->updateElement(element) < 0)
+      opserr << "WARNING Domain::addElement - element " << eleTag << " (" << element->getClassType()
+	     << ") failed in its first update\n";
     // finally check the ele has correct number of dof
 #ifdef _G3DEBUG
     if (numDOF != element->getNumDOF()) { 
@@ -2261,20 +2260,14 @@ Domain::revertToStart(void)
 int
 Domain::update(void)
 {
-  // set the global constants
-  ops_Dt = dT;
-  ops_TheActiveDomain = this;
-
   int ok = 0;
 
   // invoke update on all the ele's
   ElementIter &theEles = this->getElements();
   Element *theEle;
 
-  while ((theEle = theEles()) != 0) {
-    ops_TheActiveElement = theEle;
-    ok += theEle->update();
-  }
+  while ((theEle = theEles()) != 0)
+    ok += this->updateElement(theEle);
 
   if (ok != 0)
     opserr << "Domain::update - domain failed in update\n";
@@ -2284,12 +2277,25 @@ Domain::update(void)
 
 
 int
+Domain::updateElement(Element *theElement)
+{
+  // the material laws read the time step, the time (creep, shrinkage) and the
+  // size of the element (fracture energy) from these
+  ops_Dt = dT;
+  ops_TheActiveDomain = this;
+  ops_TheActiveElement = theElement;
+
+  return theElement->update();
+}
+
+
+int
 Domain::update(double newTime, double dT)
 {
   int result = this->applyLoad(newTime);
-  this->update();
 
-  return result;
+  int ok = this->update();
+  return (result < 0) ? result : ok;
 }
 
 
@@ -3523,7 +3529,13 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 	if (this->addElement(theEle) == false) {
 	  opserr << "Domain::recv - could not add Ele with tag " << theEle->getTag() << " into domain!\n";
 	  return -3;
-	}			
+	}
+
+	// addElement() only warns, a restore must not go on
+	if (this->updateElement(theEle) < 0) {
+	  opserr << "Domain::recv - element with tag " << theEle->getTag() <<  " cannot take its restored state\n";
+	  return -8;
+	}
 
 	loc+=2;
       }
@@ -3793,13 +3805,6 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
       }
     }
 
-    // the elements are updated below as Domain::update() does it, with this
-    // domain the active one: a material that reads the time (creep,
-    // shrinkage) reads it from there, and before any update of the program
-    // it would read a time of 0 and take the update for a new step
-    ops_Dt = dT;
-    ops_TheActiveDomain = this;
-
     Element *theEle;
     ElementIter &theElements = this->getElements();
     while ((theEle = theElements()) != 0) {
@@ -3807,8 +3812,10 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 	opserr << "Domain::recv - element with tag " << theEle->getTag() <<  " failed in recvSelf\n";
 	return -8;
       }
-      ops_TheActiveElement = theEle;
-      theEle->update();
+      if (this->updateElement(theEle) < 0) {
+	opserr << "Domain::recv - element with tag " << theEle->getTag() <<  " cannot take its restored state\n";
+	return -8;
+      }
     }
 
     SP_Constraint *theSP;
