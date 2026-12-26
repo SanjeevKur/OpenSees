@@ -188,6 +188,13 @@ ViscoelasticGap::getTangent(void)
   return trialTangent;
 }
 
+// retrieve trial tangent damping: d(stress)/d(strain rate)
+double
+ViscoelasticGap::getDampTangent(void)
+{
+  return (trialStrain >= gap) ? 0.0 : C;
+}
+
 // retrieve initial tangent stiffness
 double 
 ViscoelasticGap::getInitialTangent(void)

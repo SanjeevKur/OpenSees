@@ -173,7 +173,7 @@ Hertzdamp::setTrialStrain(double strain, double strainRate)
 		
 		// same impact event as previous state
 		trialStress = -(Kh + xi*(-trialStrainRate)) * pow(-(trialStrain-gap),n); // contact force
-		trialTangent = -n * (Kh + xi*(-trialStrainRate)) * pow(-(trialStrain-gap),n-1.0); // contact stiffness
+		trialTangent = n * (Kh + xi*(-trialStrainRate)) * pow(-(trialStrain-gap),n-1.0); // contact stiffness: d(stress)/d(strain)
 	}
     return 0;
 }
@@ -204,6 +204,21 @@ double
 Hertzdamp::getTangent(void)
 {
   return trialTangent;
+}
+
+// retrieve trial tangent damping: d(stress)/d(strain rate)
+double
+Hertzdamp::getDampTangent(void)
+{
+  if (trialStrain >= gap)
+    return 0.0;
+
+  // where contact begins the coefficient is taken from the trial's own
+  // velocity, and the force does not depend on it
+  if (commitTangent == 0.0 && trialStrainRate < 0.0)
+    return 0.0;
+
+  return xi * pow(-(trialStrain-gap),n);
 }
 
 // retrieve initial tangent stiffness
