@@ -293,11 +293,17 @@ GroundMotion::getAccelAt(double time, double timeTolerance)
 double 
 GroundMotion::getAccelSensitivity(double time)
 {
-  if (time < 0.0)
+  return this->getAccelSensitivityAt(time, 0.0);
+}
+
+double
+GroundMotion::getAccelSensitivityAt(double time, double timeTolerance)
+{
+  if (TimeSeries::isBefore(time, 0.0, timeTolerance))
     return 0.0;
-  
+
   if (theAccelSeries != 0)
-    return fact*(theAccelSeries->getFactorSensitivity(time));
+    return fact*(theAccelSeries->getFactorSensitivityAt(time, timeTolerance));
   else
     return 0.0;
 }     

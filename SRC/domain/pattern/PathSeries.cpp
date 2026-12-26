@@ -564,13 +564,23 @@ PathSeries::Print(OPS_Stream &s, int flag)
 double
 PathSeries::getFactorSensitivity(double pseudoTime)
 {
+  return this->getFactorSensitivityAt(pseudoTime, 0.0);
+}
+
+double
+PathSeries::getFactorSensitivityAt(double pseudoTime, double timeTolerance)
+{
   // check for a quick return
-  if (pseudoTime < startTime || thePath == 0)
+  if (thePath == 0 || isBefore(pseudoTime, startTime, timeTolerance))
     return 0.0;
 
   if (parameterID != 1)
     return 0.0;
-  
+
+  // a time before the start within the tolerance is at the start
+  if (pseudoTime < startTime)
+    return (*thePath)[0];
+
   // determine indexes into the data array whose boundary holds the time
   double incr = (pseudoTime-startTime)/pathTimeIncr; 
   long long incr1 = floor(incr);
@@ -578,8 +588,10 @@ PathSeries::getFactorSensitivity(double pseudoTime)
   int size = thePath->Size();
 
   if (incr2 >= size) {
-    // the last point itself belongs to the series, as in getFactor
-    if (useLast == true || incr <= (double)(size-1))
+    // the last point itself belongs to the series, and a time after it
+    // within the tolerance, as in getFactorAt
+    if (useLast == true || incr <= (double)(size-1) ||
+	!isAfter(pseudoTime, startTime + (size-1)*pathTimeIncr, timeTolerance))
       return (*thePath)[size-1];
     else
       return 0.0;
