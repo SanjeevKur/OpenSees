@@ -207,7 +207,7 @@ void *OPS_EnvelopeDriftRecorder() {
 
 EnvelopeDriftRecorder::EnvelopeDriftRecorder()
   :Recorder(RECORDER_TAGS_EnvelopeDriftRecorder),
-   ndI(0), ndJ(0), dof(0), perpDirn(0), oneOverL(0), currentData(0),
+   ndI(0), ndJ(0), dof(0), perpDirn(0), oneOverL(0), currentData(0), data(0),
    theDomain(0), theOutputHandler(0),
    initializationDone(false), numNodes(0), echoTimeFlag(false)
 {
@@ -223,7 +223,7 @@ EnvelopeDriftRecorder::EnvelopeDriftRecorder(int ni,
 					     OPS_Stream &theCurrentDataOutputHandler,
 					     bool timeFlag)
   :Recorder(RECORDER_TAGS_EnvelopeDriftRecorder),
-   ndI(0), ndJ(0), theNodes(0), dof(df), perpDirn(dirn), oneOverL(0), currentData(0),
+   ndI(0), ndJ(0), theNodes(0), dof(df), perpDirn(dirn), oneOverL(0), currentData(0), data(0),
    theDomain(&theDom), theOutputHandler(&theCurrentDataOutputHandler),
    initializationDone(false), numNodes(0), echoTimeFlag(timeFlag)
 {
@@ -245,7 +245,7 @@ EnvelopeDriftRecorder::EnvelopeDriftRecorder(const ID &nI,
 					     OPS_Stream &theDataOutputHandler,
 					     bool timeFlag)
   :Recorder(RECORDER_TAGS_EnvelopeDriftRecorder),
-   ndI(0), ndJ(0), theNodes(0), dof(df), perpDirn(dirn), oneOverL(0), currentData(0),
+   ndI(0), ndJ(0), theNodes(0), dof(df), perpDirn(dirn), oneOverL(0), currentData(0), data(0),
    theDomain(&theDom), theOutputHandler(&theDataOutputHandler),
    initializationDone(false), numNodes(0), echoTimeFlag(timeFlag)
 {
@@ -284,10 +284,13 @@ EnvelopeDriftRecorder::~EnvelopeDriftRecorder()
   
   if (currentData != 0)
     delete currentData;
-  
+
+  if (data != 0)
+    delete data;
+
   if (theNodes != 0)
     delete [] theNodes;
-  
+
   if (theOutputHandler != 0)
     delete theOutputHandler;
 }
@@ -411,7 +414,9 @@ EnvelopeDriftRecorder::record(int commitTag, double timeStamp)
 int
 EnvelopeDriftRecorder::restart(void)
 {
-  data->Zero();
+  // data is made at the first record: a reset before it has nothing to clear
+  if (data != 0)
+    data->Zero();
   first = true;
   return 0;
 }
@@ -626,8 +631,13 @@ EnvelopeDriftRecorder::initialize(void)
   // allocate memory
   //
 
+  if (currentData != 0)
+    delete currentData;
+  if (data != 0)
+    delete data;
+
   if (echoTimeFlag == true) {
-    currentData = new Vector(numNodes*2); // additional data allocated for time  
+    currentData = new Vector(numNodes*2); // additional data allocated for time
     data = new Matrix(3, numNodes*2);
   } else {
     currentData = new Vector(numNodes); // data(0) allocated for time  
@@ -706,7 +716,7 @@ EnvelopeDriftRecorder::initialize(void)
 double EnvelopeDriftRecorder::getRecordedValue(int clmnId, int rowOffset, bool reset)
 {
 	double res = 0;
-	if (!initializationDone)
+	if (!initializationDone || data == 0)
 		return res;
 	if (clmnId >= data->noCols())
 		return res;

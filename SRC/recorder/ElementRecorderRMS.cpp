@@ -513,7 +513,9 @@ ElementRecorderRMS::record(int commitTag, double timeStamp)
 int
 ElementRecorderRMS::restart(void)
 {
-  runningTotal->Zero();
+  // the totals are made at the first record: a reset before it has nothing to clear
+  if (runningTotal != 0)
+    runningTotal->Zero();
   if (columnCount != 0)
     columnCount->Zero();
   count = 0;

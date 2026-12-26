@@ -826,7 +826,9 @@ EnvelopeNodeRecorder::record(int commitTag, double timeStamp)
 int
 EnvelopeNodeRecorder::restart(void)
 {
-  data->Zero();
+  // data is made at the first record: a reset before it has nothing to clear
+  if (data != 0)
+    data->Zero();
   first = true;
   return 0;
 }

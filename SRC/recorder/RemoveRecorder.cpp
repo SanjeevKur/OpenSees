@@ -853,9 +853,12 @@ RemoveRecorder::playback(int commitTag)
 int
 RemoveRecorder::restart(void)
 {
+  // no file was asked for (-file not given): nothing to reopen
+  if (fileName == 0)
+    return 0;
   theFile.close();
   theFile.open(fileName, ios::out);
-  if (!(&theFile)) {
+  if (!theFile) {
     opserr << "WARNING - RemoveRecorder::restart() - could not open file ";
     opserr << fileName << endln;
   }    
