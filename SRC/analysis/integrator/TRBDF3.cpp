@@ -111,7 +111,14 @@ int TRBDF3::newStep(double deltaT)
     // Utm2 is moved on in commit(), so a step that fails and is tried again
     // is the same stage from the same history. (Both were moved here, before
     // the step was known to succeed; a failure then restarted the cycle.) A
-    // new deltaT starts the cycle.
+    // new deltaT starts the cycle. dt and step are kept as they were, so
+    // that a revert gives them back: an attempt with another dt that failed
+    // left them changed.
+    if (stepAttempted == false) {
+        dtBefore = dt;
+        stepBefore = step;
+        stepAttempted = true;
+    }
     if (deltaT != dt)
         step = 0;
 
@@ -192,6 +199,11 @@ int TRBDF3::revertToLastStep()
         (*Udotdot) = *Utdotdot;
     }
     stepTaken = false;
+    if (stepAttempted) {
+        dt = dtBefore;
+        step = stepBefore;
+        stepAttempted = false;
+    }
 
     return 0;
 }
@@ -217,6 +229,7 @@ int TRBDF3::commit(void)
         step = (step + 1) % 3;
         stepTaken = false;
     }
+    stepAttempted = false;
 
     return 0;
 }
@@ -268,6 +281,7 @@ int TRBDF3::domainChanged()
     // equations: start the cycle again
     step = 0;
     stepTaken = false;
+    stepAttempted = false;
     
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {

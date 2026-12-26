@@ -128,7 +128,14 @@ int BackwardEuler::newStep(double deltaT)
     // that fails and is tried again starts from the same history. (Both were
     // moved here, before the step was known to succeed, and a failure set
     // the count to 0: the steps after a failure restarted with trapezoidal
-    // steps, over a history one step out of place.)
+    // steps, over a history one step out of place.) dt and step are kept as
+    // they were, so that a revert gives them back: an attempt with another
+    // dt that failed left them changed.
+    if (stepAttempted == false) {
+        dtBefore = dt;
+        stepBefore = step;
+        stepAttempted = true;
+    }
     if ( deltaT != dt )
         step = 0;
 
@@ -214,6 +221,11 @@ int BackwardEuler::revertToLastStep()
     (*Udotdot) = *Utdotdot;
   }
   stepTaken = false;
+  if (stepAttempted) {
+    dt = dtBefore;
+    step = stepBefore;
+    stepAttempted = false;
+  }
 
   return 0;
 }
@@ -238,6 +250,7 @@ int BackwardEuler::commit(void)
     step++;
     stepTaken = false;
   }
+  stepAttempted = false;
 
   return 0;
 }
@@ -282,6 +295,7 @@ int BackwardEuler::domainChanged()
     // start again with the trapezoidal steps
     step = 0;
     stepTaken = false;
+    stepAttempted = false;
 
     // create the new Vector objects
     if (Ut == 0 || Ut->Size() != size)  {

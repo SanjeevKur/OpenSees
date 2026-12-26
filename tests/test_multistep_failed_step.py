@@ -25,7 +25,7 @@ except ModuleNotFoundError:
 INTEGRATORS = [('BackwardEuler', ()), ('TRBDF2', ()), ('TRBDF3', ())]
 
 
-def _run(name, args, interrupt, material):
+def _run(name, args, interrupt, material, halved=False):
    ops.wipe(); ops.model('basic', '-ndm', 1, '-ndf', 1)
    ops.node(0, 0.0); ops.node(1, 1.0); ops.node(2, 2.0); ops.fix(0, 1)
    ops.mass(1, 2.0); ops.mass(2, 1.0)
@@ -54,6 +54,12 @@ def _run(name, args, interrupt, material):
             # the analysis commits without a step of the integrator: the
             # history and the stage must not move
             ops.initialize()
+         if halved:
+            # two steps of half the size (after the interruption, or alone)
+            for _ in range(2):
+               assert ops.analyze(1, 0.005) == 0
+            h.append(ops.nodeDisp(2, 1))
+            continue
       assert ops.analyze(1, 0.01) == 0
       h.append(ops.nodeDisp(2, 1))
    ops.wipe()
@@ -66,6 +72,20 @@ def _run(name, args, interrupt, material):
 def test_an_interrupted_step_changes_nothing(name, args, interrupt, material):
    ref = _run(name, args, None, material)
    h = _run(name, args, interrupt, material)
+   peak = max(abs(v) for v in ref)
+   assert max(abs(a - b) for a, b in zip(h, ref)) <= 1e-12 * peak
+
+
+@pytest.mark.parametrize('material', ['Elastic', 'Steel01'])
+@pytest.mark.parametrize('name, args', INTEGRATORS, ids=[c[0] for c in INTEGRATORS])
+def test_a_failed_attempt_with_another_dt_changes_nothing(name, args, material):
+   # a step of 0.01 fails, and two steps of 0.005 are taken instead; at step
+   # 61 the steps before were of 0.005 too, so the failed attempt was one of
+   # another dt: it set dt and the step count or stage, and the revert did
+   # not give them back (BackwardEuler 4.5e-5, TRBDF3 3.3e-4 of the peak off
+   # from step 61 on; TRBDF2 was exact)
+   ref = _run(name, args, None, material, halved=True)
+   h = _run(name, args, 'failed', material, halved=True)
    peak = max(abs(v) for v in ref)
    assert max(abs(a - b) for a, b in zip(h, ref)) <= 1e-12 * peak
 
