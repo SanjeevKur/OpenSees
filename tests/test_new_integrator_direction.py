@@ -243,6 +243,10 @@ def test_a_kept_negative_increment_unloads_after_a_reset():
    assert ops.getTime() < 0.0
 
 
+def test_a_script_can_ask_for_it():
+   assert 'newIntegratorGoesOnAlongPath' in ops.capabilities()
+
+
 def test_a_new_analysis_goes_on_too():
    _arch(30.0)
    _to(0.5)

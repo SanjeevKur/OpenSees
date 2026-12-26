@@ -13,7 +13,8 @@
 
 static const char *const OPS_CAPABILITIES[] = {
     "startAcceleration",           // the command of this name
-    "resetRestartsIntegrator"      // after reset the integrator starts again from the nodes
+    "resetRestartsIntegrator",     // after reset the integrator starts again from the nodes
+    "newIntegratorGoesOnAlongPath" // a new path-following integrator goes on beyond a limit point
 };
 
 static const int OPS_NUM_CAPABILITIES = sizeof(OPS_CAPABILITIES)/sizeof(OPS_CAPABILITIES[0]);
