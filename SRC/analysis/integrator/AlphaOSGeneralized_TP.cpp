@@ -251,7 +251,7 @@ int AlphaOSGeneralized_TP::formUnbalance()
     // do modal damping
     const Vector *modalValues = theModel->getModalDampingFactors();
     if (modalValues != 0)  {
-        this->addModalDampingForce(modalValues);
+        this->addModalDampingForce(modalValues, alphaD);
     }
     
     if (this->formElementResidual() < 0)  {
@@ -454,7 +454,7 @@ int AlphaOSGeneralized_TP::domainChanged()
     // from current step instead of previous step
     alphaM = (1.0 - alphaI);
     alphaD = alphaR = alphaKU = alphaP = (1.0 - alphaF);
-    if (this->TransientIntegrator::formUnbalance() < 0)  {
+    if (this->formUnbalanceToKeep(alphaD) < 0)  {
         opserr << "WARNING AlphaOSGeneralized_TP::domainChanged() - failed to form the unbalance\n";
         return -1;
     }
@@ -533,10 +533,14 @@ int AlphaOSGeneralized_TP::commit(void)
     // get unbalance Put for next step
     alphaM = (1.0 - alphaI);
     alphaD = alphaR = alphaKU = alphaP = (1.0 - alphaF);
-    if (this->TransientIntegrator::formUnbalance() < 0)  {
+    // with the nodes at the predictor, where the elements are: some elements take
+    // their force from the nodes, and K*(U-Upt) is added to it for all of them
+    theModel->setDisp(*Upt);
+    if (this->formUnbalanceToKeep(alphaD) < 0)  {
         opserr << "WARNING AlphaOSGeneralized_TP::commit() - failed to form the unbalance\n";
         return -1;
     }
+    theModel->setDisp(*U);
     
     // update the displacements in the elements
     if (updElemDisp == true && theModel->updateDomain() < 0)  {
@@ -635,7 +639,7 @@ int AlphaOSGeneralized_TP::formElementResidual(void)
             return -1;
         }
         // only for the unbalance kept for the next step: U is the solution then
-        if (alphaKU > 0.0)  {
+        if (alphaKU > 0.0 && elePtr->getElement() != 0)  {
             if (statusFlag == CURRENT_TANGENT)  {
                 if (theSOE->addB(elePtr->getK_Force(*U-*Upt), elePtr->getID(), -alphaKU) < 0)  {
                     opserr << "WARNING AlphaOSGeneralized_TP::formElementResidual() -";

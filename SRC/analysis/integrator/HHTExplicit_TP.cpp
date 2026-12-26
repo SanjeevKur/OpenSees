@@ -230,7 +230,7 @@ int HHTExplicit_TP::formUnbalance()
     // do modal damping
     const Vector *modalValues = theModel->getModalDampingFactors();
     if (modalValues != 0)  {
-        this->addModalDampingForce(modalValues);
+        this->addModalDampingForce(modalValues, alphaD);
     }
     
     if (this->formElementResidual() < 0)  {
@@ -420,7 +420,7 @@ int HHTExplicit_TP::domainChanged()
     // from current step instead of previous step
     alphaD = alphaR = alphaP = (1.0 - alpha);
     if (alpha < 1.0)  {
-        if (this->TransientIntegrator::formUnbalance() < 0)  {
+        if (this->formUnbalanceToKeep(alphaD) < 0)  {
             opserr << "WARNING HHTExplicit_TP::domainChanged() - failed to form the unbalance\n";
             return -1;
         }
@@ -491,7 +491,7 @@ int HHTExplicit_TP::commit(void)
     
     // get unbalance Put and store it for next step
     alphaD = alphaR = alphaP = (1.0 - alpha);
-    if (this->TransientIntegrator::formUnbalance() < 0)  {
+    if (this->formUnbalanceToKeep(alphaD) < 0)  {
         opserr << "WARNING HHTExplicit_TP::commit() - failed to form the unbalance\n";
         return -1;
     }
