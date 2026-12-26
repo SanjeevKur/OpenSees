@@ -47,6 +47,7 @@ def _run(params, strains, rejected=None):
       for r in trials:
          ops.setTrialStrain(r)
       ops.setStrain(e)   # the converged trial and its commit
+      committed = e
       out.append((ops.getStress(), ops.getTangent()))
    ops.wipe()
    return out
