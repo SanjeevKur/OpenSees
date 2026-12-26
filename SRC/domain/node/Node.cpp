@@ -1267,12 +1267,12 @@ Node::getDampSensitivity(void)
       theMatrices[index]->Zero();
       return *theMatrices[index];
     } else {
+      // C = alphaM * M, and alphaM is not a parameter
       Matrix &result = *theMatrices[index];
-	  result.Zero();
-      //result = *mass;
-      //result *= alphaM;
+      result = this->getMassSensitivity();
+      result *= alphaM;
       return result;
-    } 
+    }
 }
 
 

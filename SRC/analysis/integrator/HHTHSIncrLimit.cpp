@@ -480,7 +480,8 @@ int HHTHSIncrLimit::commit(void)
 const Vector &
 HHTHSIncrLimit::getVel()
 {
-  return *Udot;
+  // the velocities of the balance, those the elements have
+  return *Ualphadot;
 }
 
 int HHTHSIncrLimit::sendSelf(int cTag, Channel &theChannel)

@@ -446,7 +446,8 @@ int GeneralizedAlpha::commit(void)
 const Vector &
 GeneralizedAlpha::getVel()
 {
-  return *Udot;
+  // the velocities of the balance, those the elements have
+  return *Ualphadot;
 }
 
 int GeneralizedAlpha::sendSelf(int cTag, Channel &theChannel)
