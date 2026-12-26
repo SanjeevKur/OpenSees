@@ -238,28 +238,35 @@ StaticIntegrator::directionFromDomain(const Vector &deltaUhat, const Vector &pha
   // To go on is to decrease the load. That is the path beyond a limit point,
   // where the tangent has a negative eigenvalue; where it has none the model was
   // being unloaded, and the load increases as at the start of any analysis.
-  // With the prescribed displacement held the model was stable. Then the tangent
-  // K has a negative eigenvalue exactly where the entry of its inverse at this
-  // dof is negative, det K = det(K without the dof) / inv(K)(dof, dof), also
-  // where the loaded point moves back (a snap-back) and phat^deltaUhat > 0.
-  int equation = -1;
-  Node *held = (last->dof >= 0) ? theDomain->getNode(last->node) : 0;
-  if (held != 0 && held->getDOF_GroupPtr() != 0) {
-    const ID &id = held->getDOF_GroupPtr()->getID();
-    if (last->dof < id.Size())
-      equation = id(last->dof);
-  }
+  // What tells is the entry of the inverse of K at the prescribed dof c, the
+  // flexibility there: det K = det(K without c) / inv(K)(c,c). Where K without c
+  // is positive definite, the model being stable with c held, inv(K)(c,c) < 0
+  // exactly if K has a negative eigenvalue, also where the loaded point moves
+  // back (a snap-back) and phat^deltaUhat > 0. Beyond a bifurcation K without c
+  // is indefinite too. There the sign still changes at the limit point of the
+  // path that is followed, and between the two the load goes on to increase.
+  // A tied dof is the sum c of several unknowns: c'inv(K)c.
+  if (last->dof >= 0) {
+    Node *held = theDomain->getNode(last->node);
+    EquationTerms terms;
+    if (held != 0 && held->getDOF_GroupPtr() != 0)
+      terms = getTerms(*held->getDOF_GroupPtr(), last->dof);
+    if (terms.empty()) {
+      opserr << "WARNING StaticIntegrator - the dof prescribed in the last step is not in the equations:";
+      opserr << " the new integrator starts by increasing the load\n";
+      return 1;
+    }
 
-  if (equation >= 0) {
     Vector unit(deltaUhat.Size());
-    unit(equation) = 1.0;
+    for (size_t i=0; i<terms.size(); i++)
+      unit(terms[i].first) += terms[i].second;
     theSOE->setB(unit);
     if (theSOE->solve() < 0) {
       opserr << "WARNING StaticIntegrator - failed in the solver for the direction of the last step:";
       opserr << " the new integrator starts by increasing the load\n";
       return 0;
     }
-    return (theSOE->getX()(equation) < 0.0) ? -1 : 1;
+    return (sumTerms(terms, theSOE->getX()) < 0.0) ? -1 : 1;
   }
 
   if ((phat^deltaUhat) < 0.0)
