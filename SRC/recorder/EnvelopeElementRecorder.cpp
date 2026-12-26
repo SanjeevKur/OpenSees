@@ -53,6 +53,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <limits>
+#include "ElementResponseCheck.h"
 
 void*
 OPS_EnvelopeElementRecorder()
@@ -1034,6 +1035,9 @@ EnvelopeElementRecorder::initialize(void)
     }
     
     theHandler->setOrder(responseOrder);
+
+    warnElementsWithoutResponse("EnvelopeElement", *eleID, theResponses, *theDomain,
+				(const char **)responseArgs, numArgs);
 
   } else {
 

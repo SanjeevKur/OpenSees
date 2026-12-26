@@ -53,6 +53,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <limits>
+#include "ElementResponseCheck.h"
 
 void*
 OPS_ElementRecorderRMS()
@@ -926,6 +927,9 @@ ElementRecorderRMS::initialize(void)
     }
 
     theHandler->setOrder(responseOrder);
+
+    warnElementsWithoutResponse("ElementRMS", *eleID, theResponses, *theDomain,
+				(const char **)responseArgs, numArgs);
 
   } else {
 

@@ -46,6 +46,7 @@
 #include <math.h>
 #include <limits>
 #include <stdlib.h>
+#include "ElementResponseCheck.h"
 
 NormEnvelopeElementRecorder::NormEnvelopeElementRecorder()
 :Recorder(RECORDER_TAGS_NormEnvelopeElementRecorder),
@@ -720,6 +721,9 @@ NormEnvelopeElementRecorder::initialize(void)
     }
     
     theHandler->setOrder(responseOrder);
+
+    warnElementsWithoutResponse("NormEnvelopeElement", *eleID, theResponses, *theDomain,
+				(const char **)responseArgs, numArgs);
 
   } else {
 

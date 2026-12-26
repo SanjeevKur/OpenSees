@@ -57,6 +57,7 @@
 
 #include <string.h>
 #include <limits>
+#include "ElementResponseCheck.h"
 
 void*
 OPS_ElementRecorder()
@@ -938,6 +939,9 @@ ElementRecorder::initialize(void)
     }
 
     theOutputHandler->setOrder(responseOrder);
+
+    warnElementsWithoutResponse("Element", *eleID, theResponses, *theDomain,
+				(const char **)responseArgs, numArgs);
 
   } else {
 
