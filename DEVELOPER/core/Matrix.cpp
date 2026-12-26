@@ -42,12 +42,6 @@ using std::nothrow;
 #define MATRIX_WORK_AREA 400
 #define INT_WORK_AREA 20
 
-#ifdef _WIN32
-#ifdef _USRDLL
-#define _DLL
-#endif
-#endif
-
 #include <math.h>
 
 int Matrix::sizeDoubleWork = MATRIX_WORK_AREA;
@@ -188,12 +182,13 @@ Matrix::Matrix(const Matrix &other)
 // Move ctor
 #ifdef USE_CXX11
 Matrix::Matrix(Matrix &&other)
-:numRows(other.numRows), numCols(other.numCols), dataSize(other.dataSize), data(other.data), fromFree(0)
+:numRows(other.numRows), numCols(other.numCols), dataSize(other.dataSize), data(other.data), fromFree(other.fromFree)
 {
   other.numRows = 0;
   other.numCols = 0;
   other.dataSize = 0;
   other.data = 0;
+  other.fromFree = 1;
 }
 #endif
 
@@ -203,9 +198,12 @@ Matrix::Matrix(Matrix &&other)
 
 Matrix::~Matrix()
 {
-  if (data != 0) 
-    if (fromFree == 0)
+  if (data != 0 ) {
+    if (fromFree == 0 && dataSize > 0){
       delete [] data; 
+      data = 0;
+    }
+  }
   //  if (data != 0) free((void *) data);
 }
     
@@ -220,8 +218,10 @@ Matrix::setData(double *theData, int row, int col)
   // delete the old if allocated
   if (data != 0) 
     if (fromFree == 0)
+    {
       delete [] data; 
-
+      data = 0;
+    }
   numRows = row;
   numCols = col;
   dataSize = row*col;
@@ -260,7 +260,7 @@ Matrix::resize(int rows, int cols) {
 
   int newSize = rows*cols;
 
-  if (newSize <= 0) {
+  if (newSize < 0) {
     opserr << "Matrix::resize) - rows " << rows << " or cols " << cols << " specified <= 0\n";
     return -1;
   }
@@ -269,8 +269,10 @@ Matrix::resize(int rows, int cols) {
 
     // free the old space
     if (data != 0) 
-      if (fromFree == 0)
+      if (fromFree == 0){
 	delete [] data; 
+        data = 0;
+      }
     //  if (data != 0) free((void *) data);
 
     fromFree = 0;
@@ -327,7 +329,7 @@ Matrix::Assemble(const Matrix &V, const ID &rows, const ID &cols, double fact)
 }
 
 #ifdef _WIN32
-#ifndef _DLL
+
 extern "C" int  DGESV(int *N, int *NRHS, double *A, int *LDA, 
 			      int *iPiv, double *B, int *LDB, int *INFO);
 
@@ -340,7 +342,7 @@ extern "C" int  DGETRS(char *TRANS, unsigned int sizeT,
 
 extern "C" int  DGETRI(int *N, double *A, int *LDA, 
 			      int *iPiv, double *Work, int *WORKL, int *INFO);
-#endif
+//#endif
 #else
 extern "C" int dgesv_(int *N, int *NRHS, double *A, int *LDA, int *iPiv, 
 		      double *B, int *LDB, int *INFO);
@@ -389,6 +391,7 @@ Matrix::Solve(const Vector &b, Vector &x) const
 
       if (matrixWork != 0) {
 	delete [] matrixWork;
+        matrixWork = 0;
       }
       matrixWork = new (nothrow) double[dataSize];
       sizeDoubleWork = dataSize;
@@ -405,6 +408,7 @@ Matrix::Solve(const Vector &b, Vector &x) const
 
       if (intWork != 0) {
 	delete [] intWork;
+        intWork = 0;
       }
       intWork = new (nothrow) int[n];
       sizeIntWork = n;
@@ -435,13 +439,9 @@ Matrix::Solve(const Vector &b, Vector &x) const
     
 
 #ifdef _WIN32
-#ifndef _DLL
+
     DGESV(&n,&nrhs,Aptr,&ldA,iPIV,Xptr,&ldB,&info);
-#endif
-#ifdef _DLL
-	opserr << "Matrix::Solve - not implemented in dll\n";
-	return -1;
-#endif
+
 #else
     dgesv_(&n,&nrhs,Aptr,&ldA,iPIV,Xptr,&ldB,&info);
 #endif
@@ -484,6 +484,7 @@ Matrix::Solve(const Matrix &b, Matrix &x) const
 
       if (matrixWork != 0) {
 	delete [] matrixWork;
+        matrixWork = 0;
       }
       matrixWork = new (nothrow) double[dataSize];
       sizeDoubleWork = dataSize;
@@ -500,6 +501,7 @@ Matrix::Solve(const Matrix &b, Matrix &x) const
 
       if (intWork != 0) {
 	delete [] intWork;
+        intWork = 0;
       }
       intWork = new (nothrow) int[n];
       sizeIntWork = n;
@@ -530,13 +532,9 @@ Matrix::Solve(const Matrix &b, Matrix &x) const
 	info = -1;
 
 #ifdef _WIN32
-#ifndef _DLL
+
     DGESV(&n,&nrhs,Aptr,&ldA,iPIV,Xptr,&ldB,&info);
-#endif
-#ifdef _DLL
-	opserr << "Matrix::Solve - not implemented in dll\n";
-	return -1;
-#endif
+
 #else
     dgesv_(&n,&nrhs,Aptr,&ldA,iPIV,Xptr,&ldB,&info);
 
@@ -583,6 +581,7 @@ Matrix::Invert(Matrix &theInverse) const
 
       if (matrixWork != 0) {
 	delete [] matrixWork;
+        matrixWork = 0;
       }
       matrixWork = new (nothrow) double[dataSize];
       sizeDoubleWork = dataSize;
@@ -599,6 +598,7 @@ Matrix::Invert(Matrix &theInverse) const
 
       if (intWork != 0) {
 	delete [] intWork;
+        intWork = 0;
       }
       intWork = new (nothrow) int[n];
       sizeIntWork = n;
@@ -626,23 +626,14 @@ Matrix::Invert(Matrix &theInverse) const
     
 
 #ifdef _WIN32
-#ifndef _DLL
+
     DGETRF(&n,&n,Aptr,&ldA,iPIV,&info);
-#endif
-#ifdef _DLL
-	opserr << "Matrix::Solve - not implemented in dll\n";
-	return -1;
-#endif
+
     if (info != 0) 
       return -abs(info);
 
-#ifndef _DLL
     DGETRI(&n,Aptr,&ldA,iPIV,Wptr,&workSize,&info);
-#endif
-#ifdef _DLL
-	opserr << "Matrix::Solve - not implemented in dll\n";
-	return -1;
-#endif
+
 #else
     dgetrf_(&n,&n,Aptr,&ldA,iPIV,&info);
     if (info != 0) 
@@ -659,12 +650,21 @@ Matrix::Invert(Matrix &theInverse) const
 int
 Matrix::addMatrix(double factThis, const Matrix &other, double factOther)
 {
-    if (factThis == 1.0 && factOther == 0.0)
+    if (factOther == 0.0) {
+      if (factThis == 1.0)
+        return 0;
+      if (factThis == 0.0) {
+        this->Zero();
+        return 0;
+      }
+      for (int i=0; i<dataSize; i++)
+        data[i] *= factThis;
       return 0;
+    }
 
 #ifdef _G3DEBUG
     if ((other.numRows != numRows) || (other.numCols != numCols)) {
-      opserr << "Matrix::addMatrix(): incompatable matrices\n";
+      opserr << "Matrix::addMatrix(): incompatible matrices\n";
       return -1;
     }
 #endif
@@ -677,6 +677,11 @@ Matrix::addMatrix(double factThis, const Matrix &other, double factOther)
 	double *otherDataPtr = other.data;		    
 	for (int i=0; i<dataSize; i++)
 	  *dataPtr++ += *otherDataPtr++;
+      } else if (factOther == -1.0) {
+	double *dataPtr = data;
+	double *otherDataPtr = other.data;
+	for (int i=0; i<dataSize; i++)
+	  *dataPtr++ -= *otherDataPtr++;
       } else {
 	double *dataPtr = data;
 	double *otherDataPtr = other.data;		    
@@ -693,6 +698,11 @@ Matrix::addMatrix(double factThis, const Matrix &other, double factOther)
 	double *otherDataPtr = other.data;		    
 	for (int i=0; i<dataSize; i++)
 	  *dataPtr++ = *otherDataPtr++;
+      } else if (factOther == -1.0) {
+	double *dataPtr = data;
+	double *otherDataPtr = other.data;
+	for (int i=0; i<dataSize; i++)
+	  *dataPtr++ = -(*otherDataPtr++);
       } else {
 	double *dataPtr = data;
 	double *otherDataPtr = other.data;		    
@@ -711,6 +721,13 @@ Matrix::addMatrix(double factThis, const Matrix &other, double factOther)
 	  double value = *dataPtr * factThis + *otherDataPtr++;
 	  *dataPtr++ = value;
 	}
+      } else if (factOther == -1.0) {
+	double *dataPtr = data;
+	double *otherDataPtr = other.data;
+	for (int i=0; i<dataSize; i++) {
+	  double value = *dataPtr * factThis - *otherDataPtr++;
+	  *dataPtr++ = value;
+	}
       } else {
 	double *dataPtr = data;
 	double *otherDataPtr = other.data;		    
@@ -721,7 +738,7 @@ Matrix::addMatrix(double factThis, const Matrix &other, double factOther)
       }
     } 
 
-    // successfull
+    // successful
     return 0;
 }
 
@@ -729,12 +746,21 @@ Matrix::addMatrix(double factThis, const Matrix &other, double factOther)
 int
 Matrix::addMatrixTranspose(double factThis, const Matrix &other, double factOther)
 {
-    if (factThis == 1.0 && factOther == 0.0)
+    if (factOther == 0.0) {
+      if (factThis == 1.0)
+        return 0;
+      if (factThis == 0.0) {
+        this->Zero();
+        return 0;
+      }
+      for (int i=0; i<dataSize; i++)
+        data[i] *= factThis;
       return 0;
+    }
 
 #ifdef _G3DEBUG
     if ((other.numRows != numCols) || (other.numCols != numRows)) {
-      opserr << "Matrix::addMatrixTranspose(): incompatable matrices\n";
+      opserr << "Matrix::addMatrixTranspose(): incompatible matrices\n";
       return -1;
     }
 #endif
@@ -743,15 +769,21 @@ Matrix::addMatrixTranspose(double factThis, const Matrix &other, double factOthe
 
       // want: this += other^T * factOther
       if (factOther == 1.0) {
-    double *dataPtr = data;
+	double *dataPtr = data;
     for (int j=0; j<numCols; j++) {
       for (int i=0; i<numRows; i++)
 	    *dataPtr++ += (other.data)[j+i*numCols];
     }
-      } else {
+      } else if (factOther == -1.0) {
 	double *dataPtr = data;
     for (int j=0; j<numCols; j++) {
       for (int i=0; i<numRows; i++)
+	    *dataPtr++ -= (other.data)[j+i*numCols];
+    }
+      } else {
+	double *dataPtr = data;
+    for (int j=0; j<numCols; j++) {
+	for (int i=0; i<numRows; i++)
 	    *dataPtr++ += (other.data)[j+i*numCols] * factOther;
     }
       }
@@ -766,10 +798,16 @@ Matrix::addMatrixTranspose(double factThis, const Matrix &other, double factOthe
       for (int i=0; i<numRows; i++)
 	    *dataPtr++ = (other.data)[j+i*numCols];
     }
-      } else {
+      } else if (factOther == -1.0) {
 	double *dataPtr = data;
     for (int j=0; j<numCols; j++) {
       for (int i=0; i<numRows; i++)
+	    *dataPtr++ = -(other.data)[j+i*numCols];
+    }
+      } else {
+	double *dataPtr = data;
+    for (int j=0; j<numCols; j++) {
+	for (int i=0; i<numRows; i++)
 	    *dataPtr++ = (other.data)[j+i*numCols] * factOther;
     }
       }
@@ -786,10 +824,18 @@ Matrix::addMatrixTranspose(double factThis, const Matrix &other, double factOthe
 	    *dataPtr++ = value;
       }
     }
-      } else {
+      } else if (factOther == -1.0) {
 	double *dataPtr = data;
     for (int j=0; j<numCols; j++) {
       for (int i=0; i<numRows; i++) {
+        double value = *dataPtr * factThis - (other.data)[j+i*numCols];
+	    *dataPtr++ = value;
+      }
+    }
+      } else {
+	double *dataPtr = data;
+    for (int j=0; j<numCols; j++) {
+	for (int i=0; i<numRows; i++) {
 	    double value = *dataPtr * factThis + (other.data)[j+i*numCols] * factOther;
 	    *dataPtr++ = value;
       }
@@ -797,7 +843,7 @@ Matrix::addMatrixTranspose(double factThis, const Matrix &other, double factOthe
       }
     } 
 
-    // successfull
+    // successful
     return 0;
 }
 
@@ -808,20 +854,56 @@ Matrix::addMatrixProduct(double thisFact,
 			 const Matrix &C, 
 			 double otherFact)
 {
-    if (thisFact == 1.0 && otherFact == 0.0)
+    if (otherFact == 0.0) {
+      if (thisFact == 1.0)
+        return 0;
+      if (thisFact == 0.0) {
+        this->Zero();
+        return 0;
+      }
+      for (int i=0; i<dataSize; i++)
+        data[i] *= thisFact;
       return 0;
+    }
 #ifdef _G3DEBUG
     if ((B.numRows != numRows) || (C.numCols != numCols) || (B.numCols != C.numRows)) {
-      opserr << "Matrix::addMatrixProduct(): incompatable matrices, this\n";
+      opserr << "Matrix::addMatrixProduct(): incompatible matrices, this\n";
       return -1;
     }
 #endif
-    // NOTE: looping as per blas3 dgemm_: j,k,i
-    if (thisFact == 1.0) {
+    if (thisFact == 0.0) {
+      this->Zero();
+    } else if (thisFact != 1.0) {
+      for (int i=0; i<dataSize; i++)
+	data[i] *= thisFact;
+    }
 
-      // want: this += B * C  otherFact
-      int numColB = B.numCols;
-      double *ckjPtr  = &(C.data)[0];
+    // NOTE: looping as per blas3 dgemm_: j,k,i
+    int numColB = B.numCols;
+    double *ckjPtr = &(C.data)[0];
+    if (otherFact == 1.0) {
+      for (int j=0; j<numCols; j++) {
+	double *aijPtrA = &data[j*numRows];
+	for (int k=0; k<numColB; k++) {
+	  double tmp = *ckjPtr++;
+	  double *aijPtr = aijPtrA;
+	  double *bikPtr = &(B.data)[k*numRows];
+	  for (int i=0; i<numRows; i++)
+	    *aijPtr++ += *bikPtr++ * tmp;
+	}
+      }
+    } else if (otherFact == -1.0) {
+      for (int j=0; j<numCols; j++) {
+	double *aijPtrA = &data[j*numRows];
+	for (int k=0; k<numColB; k++) {
+	  double tmp = -(*ckjPtr++);
+	  double *aijPtr = aijPtrA;
+	  double *bikPtr = &(B.data)[k*numRows];
+	  for (int i=0; i<numRows; i++)
+	    *aijPtr++ += *bikPtr++ * tmp;
+	}
+      }
+    } else {
       for (int j=0; j<numCols; j++) {
 	double *aijPtrA = &data[j*numRows];
 	for (int k=0; k<numColB; k++) {
@@ -833,45 +915,6 @@ Matrix::addMatrixProduct(double thisFact,
 	}
       }
     }
-
-    else if (thisFact == 0.0) {
-
-      // want: this = B * C  otherFact
-      double *dataPtr = data;
-      for (int i=0; i<dataSize; i++)
-	  *dataPtr++ = 0.0;
-      int numColB = B.numCols;
-      double *ckjPtr  = &(C.data)[0];
-      for (int j=0; j<numCols; j++) {
-	double *aijPtrA = &data[j*numRows];
-	for (int k=0; k<numColB; k++) {
-	  double tmp = *ckjPtr++ * otherFact;
-	  double *aijPtr = aijPtrA;
-	  double *bikPtr = &(B.data)[k*numRows];
-	  for (int i=0; i<numRows; i++)
-	    *aijPtr++ += *bikPtr++ * tmp;
-	}
-      }
-    } 
-
-    else {
-      // want: this = B * C  otherFact
-      double *dataPtr = data;
-      for (int i=0; i<dataSize; i++)
-	  *dataPtr++ *= thisFact;
-      int numColB = B.numCols;
-      double *ckjPtr  = &(C.data)[0];
-      for (int j=0; j<numCols; j++) {
-	double *aijPtrA = &data[j*numRows];
-	for (int k=0; k<numColB; k++) {
-	  double tmp = *ckjPtr++ * otherFact;
-	  double *aijPtr = aijPtrA;
-	  double *bikPtr = &(B.data)[k*numRows];
-	  for (int i=0; i<numRows; i++)
-	    *aijPtr++ += *bikPtr++ * tmp;
-	}
-      }
-    } 
 
     return 0;
 }
@@ -882,59 +925,67 @@ Matrix::addMatrixTransposeProduct(double thisFact,
 				  const Matrix &C, 
 				  double otherFact)
 {
-  if (thisFact == 1.0 && otherFact == 0.0)
+  if (otherFact == 0.0) {
+    if (thisFact == 1.0)
+      return 0;
+    if (thisFact == 0.0) {
+      this->Zero();
+      return 0;
+    }
+    for (int i=0; i<dataSize; i++)
+      data[i] *= thisFact;
     return 0;
+  }
 
 #ifdef _G3DEBUG
   if ((B.numCols != numRows) || (C.numCols != numCols) || (B.numRows != C.numRows)) {
-    opserr << "Matrix::addMatrixProduct(): incompatable matrices, this\n";
+    opserr << "Matrix::addMatrixProduct(): incompatible matrices, this\n";
     return -1;
   }
 #endif
 
-  if (thisFact == 1.0) {
-    int numMults = C.numRows;
-    double *aijPtr = data;
+  if (thisFact == 0.0) {
+    this->Zero();
+  } else if (thisFact != 1.0) {
+    for (int i=0; i<dataSize; i++)
+      data[i] *= thisFact;
+  }
+
+  int numMults = C.numRows;
+  double *aijPtr = data;
+  if (otherFact == 1.0) {
     for (int j=0; j<numCols; j++) {
       for (int i=0; i<numRows; i++) {
-	double *bkiPtr  = &(B.data)[i*numMults];
-	double *cjkPtr  = &(C.data)[j*numMults];
+	double *bkiPtr = &(B.data)[i*numMults];
+	double *cjkPtr = &(C.data)[j*numMults];
 	double sum = 0.0;
-	for (int k=0; k<numMults; k++) {
+	for (int k=0; k<numMults; k++)
 	  sum += *bkiPtr++ * *cjkPtr++;
-	}
+	*aijPtr++ += sum;
+      }
+    }
+  } else if (otherFact == -1.0) {
+    for (int j=0; j<numCols; j++) {
+      for (int i=0; i<numRows; i++) {
+	double *bkiPtr = &(B.data)[i*numMults];
+	double *cjkPtr = &(C.data)[j*numMults];
+	double sum = 0.0;
+	for (int k=0; k<numMults; k++)
+	  sum += *bkiPtr++ * *cjkPtr++;
+	*aijPtr++ -= sum;
+      }
+    }
+  } else {
+    for (int j=0; j<numCols; j++) {
+      for (int i=0; i<numRows; i++) {
+	double *bkiPtr = &(B.data)[i*numMults];
+	double *cjkPtr = &(C.data)[j*numMults];
+	double sum = 0.0;
+	for (int k=0; k<numMults; k++)
+	  sum += *bkiPtr++ * *cjkPtr++;
 	*aijPtr++ += sum * otherFact;
       }
-    } 
-  } else if (thisFact == 0.0) {
-    int numMults = C.numRows;
-    double *aijPtr = data;
-    for (int j=0; j<numCols; j++) {
-      for (int i=0; i<numRows; i++) {
-	double *bkiPtr  = &(B.data)[i*numMults];
-	double *cjkPtr  = &(C.data)[j*numMults];
-	double sum = 0.0;
-	for (int k=0; k<numMults; k++) {
-	  sum += *bkiPtr++ * *cjkPtr++;
-	}
-	*aijPtr++ = sum * otherFact;
-      }
-    } 
-  } else {
-    int numMults = C.numRows;
-    double *aijPtr = data;
-    for (int j=0; j<numCols; j++) {
-      for (int i=0; i<numRows; i++) {
-	double *bkiPtr  = &(B.data)[i*numMults];
-	double *cjkPtr  = &(C.data)[j*numMults];
-	double sum = 0.0;
-	for (int k=0; k<numMults; k++) {
-	  sum += *bkiPtr++ * *cjkPtr++;
-	}
-	*aijPtr = *aijPtr * thisFact + sum * otherFact;
-	aijPtr++;
-      }
-    } 
+    }
   }
 
   return 0;
@@ -948,12 +999,21 @@ Matrix::addMatrixTripleProduct(double thisFact,
 			       const Matrix &B, 
 			       double otherFact)
 {
-    if (thisFact == 1.0 && otherFact == 0.0)
+    if (otherFact == 0.0) {
+      if (thisFact == 1.0)
+        return 0;
+      if (thisFact == 0.0) {
+        this->Zero();
+        return 0;
+      }
+      for (int i=0; i<dataSize; i++)
+        data[i] *= thisFact;
       return 0;
+    }
 #ifdef _G3DEBUG
     if ((numCols != numRows) || (B.numCols != B.numRows) || (T.numCols != numRows) ||
 	(T.numRows != B.numCols)) {
-      opserr << "Matrix::addMatrixTripleProduct() - incompatable matrices\n";
+      opserr << "Matrix::addMatrixTripleProduct() - incompatible matrices\n";
       return -1;
     }
 #endif
@@ -975,15 +1035,39 @@ Matrix::addMatrixTripleProduct(double thisFact,
     // now form B * T * fact store in matrixWork == A area
     // NOTE: looping as per blas3 dgemm_: j,k,i
 
-    double *tkjPtr  = &(T.data)[0];
-    for (int j=0; j<numCols; j++) {
-      double *aijPtrA = &matrixWork[j*dimB];
-      for (int k=0; k<dimB; k++) {
-	double tmp = *tkjPtr++ * otherFact;
-	double *aijPtr = aijPtrA;
-	double *bikPtr = &(B.data)[k*dimB];
-	for (int i=0; i<dimB; i++) 
-	  *aijPtr++ += *bikPtr++ * tmp;
+    double *tkjPtr = &(T.data)[0];
+    if (otherFact == 1.0) {
+      for (int j=0; j<numCols; j++) {
+	double *aijPtrA = &matrixWork[j*dimB];
+	for (int k=0; k<dimB; k++) {
+	  double tmp = *tkjPtr++;
+	  double *aijPtr = aijPtrA;
+	  double *bikPtr = &(B.data)[k*dimB];
+	  for (int i=0; i<dimB; i++)
+	    *aijPtr++ += *bikPtr++ * tmp;
+	}
+      }
+    } else if (otherFact == -1.0) {
+      for (int j=0; j<numCols; j++) {
+	double *aijPtrA = &matrixWork[j*dimB];
+	for (int k=0; k<dimB; k++) {
+	  double tmp = -(*tkjPtr++);
+	  double *aijPtr = aijPtrA;
+	  double *bikPtr = &(B.data)[k*dimB];
+	  for (int i=0; i<dimB; i++)
+	    *aijPtr++ += *bikPtr++ * tmp;
+	}
+      }
+    } else {
+      for (int j=0; j<numCols; j++) {
+	double *aijPtrA = &matrixWork[j*dimB];
+	for (int k=0; k<dimB; k++) {
+	  double tmp = *tkjPtr++ * otherFact;
+	  double *aijPtr = aijPtrA;
+	  double *bikPtr = &(B.data)[k*dimB];
+	  for (int i=0; i<dimB; i++)
+	    *aijPtr++ += *bikPtr++ * tmp;
+	}
       }
     }
 
@@ -1047,17 +1131,28 @@ Matrix::addMatrixTripleProduct(double thisFact,
 			       const Matrix &C,
 			       double otherFact)
 {
-    if (thisFact == 1.0 && otherFact == 0.0)
+    // Computes (*this) += thisFact * (*this) + otherFact * (A^T * B * C)
+    // A is (m x n), B is (m x p), C is (p x q), result is (n x q).
+    if (otherFact == 0.0) {
+      if (thisFact == 1.0)
+        return 0;
+      if (thisFact == 0.0) {
+        this->Zero();
+        return 0;
+      }
+      for (int i=0; i<dataSize; i++)
+        data[i] *= thisFact;
       return 0;
+    }
 #ifdef _G3DEBUG
-    if ((numRows != A.numRows) || (A.numCols != B.numRows) || (B.numCols != C.numRows) ||
+    if ((numRows != A.numCols) || (A.numRows != B.numRows) || (B.numCols != C.numRows) ||
 	(C.numCols != numCols)) {
-      opserr << "Matrix::addMatrixTripleProduct() - incompatable matrices\n";
+      opserr << "Matrix::addMatrixTripleProduct() - incompatible matrices\n";
       return -1;
     }
 #endif
 
-    // cheack work area can hold the temporary matrix
+    // work holds B*C, size (m x q) = (B.numRows x numCols)
     int sizeWork = B.numRows * numCols;
 
     if (sizeWork > sizeDoubleWork) {
@@ -1072,21 +1167,45 @@ Matrix::addMatrixTripleProduct(double thisFact,
 
     // now form B * C * fact store in matrixWork == A area
     // NOTE: looping as per blas3 dgemm_: j,k,i
-    
     int rowsB = B.numRows;
-    double *ckjPtr  = &(C.data)[0];
-    for (int j=0; j<numCols; j++) {
-      double *aijPtrA = &matrixWork[j*rowsB];
-      for (int k=0; k<rowsB; k++) {
-	double tmp = *ckjPtr++ * otherFact;
-	double *aijPtr = aijPtrA;
-	double *bikPtr = &(B.data)[k*rowsB];
-	for (int i=0; i<rowsB; i++) 
-	  *aijPtr++ += *bikPtr++ * tmp;
+    int colsB = B.numCols;
+    double *ckjPtr = &(C.data)[0];
+    if (otherFact == 1.0) {
+      for (int j=0; j<numCols; j++) {
+	double *aijPtrA = &matrixWork[j*rowsB];
+	for (int k=0; k<colsB; k++) {
+	  double tmp = *ckjPtr++;
+	  double *aijPtr = aijPtrA;
+	  double *bikPtr = &(B.data)[k*rowsB];
+	  for (int i=0; i<rowsB; i++)
+	    *aijPtr++ += *bikPtr++ * tmp;
+	}
+      }
+    } else if (otherFact == -1.0) {
+      for (int j=0; j<numCols; j++) {
+	double *aijPtrA = &matrixWork[j*rowsB];
+	for (int k=0; k<colsB; k++) {
+	  double tmp = -(*ckjPtr++);
+	  double *aijPtr = aijPtrA;
+	  double *bikPtr = &(B.data)[k*rowsB];
+	  for (int i=0; i<rowsB; i++)
+	    *aijPtr++ += *bikPtr++ * tmp;
+	}
+      }
+    } else {
+      for (int j=0; j<numCols; j++) {
+	double *aijPtrA = &matrixWork[j*rowsB];
+	for (int k=0; k<colsB; k++) {
+	  double tmp = *ckjPtr++ * otherFact;
+	  double *aijPtr = aijPtrA;
+	  double *bikPtr = &(B.data)[k*rowsB];
+	  for (int i=0; i<rowsB; i++)
+	    *aijPtr++ += *bikPtr++ * tmp;
+	}
       }
     }
 
-    // now form A' * matrixWork
+    // form A^T * matrixWork
     // NOTE: looping as per blas3 dgemm_: j,i,k
     int dimB = rowsB;
     if (thisFact == 1.0) {
@@ -1158,7 +1277,7 @@ Matrix::operator()(const ID &rows, const ID & cols) const
 		
 // Matrix &operator=(const Matrix  &V):
 //      the assignment operator, This is assigned to be a copy of V. if sizes
-//      are not compatable this.data [] is deleted. The data pointers will not
+//      are not compatible this.data [] is deleted. The data pointers will not
 //      point to the same area in mem after the assignment.
 //
 
@@ -1187,7 +1306,10 @@ Matrix::operator=(const Matrix &other)
 #endif
 
       if (this->data != 0)
+      {
 	  delete [] this->data;
+          this->data = 0;
+      }
       
       int theSize = other.numCols*other.numRows;
       
@@ -1220,17 +1342,21 @@ Matrix::operator=( Matrix &&other)
     return *this;
 
 
-  if (this->data != 0)
+  if (this->data != 0 && fromFree == 0){
     delete [] this->data;
+    this->data = 0;
+  }
         
-  data = other.data;
+  this->data = other.data;
   this->dataSize = other.numCols*other.numRows;
   this->numCols = other.numCols;
   this->numRows = other.numRows;
+  this->fromFree = other.fromFree;
   other.data = 0;
   other.dataSize = 0;
   other.numCols = 0;
   other.numRows = 0;
+  other.fromFree = 1;
 
   return *this;
 }
@@ -1306,7 +1432,7 @@ Matrix::operator/=(double fact)
 
       return *this;
     } else {
-      // print out the warining message
+      // print out the warning message
       opserr << "WARNING:Matrix::operator/= - 0 factor specified all values in Matrix set to ";
       opserr << MATRIX_VERY_LARGE_VALUE << endln;
 
@@ -1372,7 +1498,7 @@ Matrix::operator*(const Vector &V) const
     Vector result(numRows);
     
     if (V.Size() != numCols) {
-	opserr << "Matrix::operator*(Vector): incompatable sizes\n";
+	opserr << "Matrix::operator*(Vector): incompatible sizes\n";
 	return result;
     } 
     
@@ -1405,7 +1531,7 @@ Matrix::operator^(const Vector &V) const
     Vector result(numCols);
     
     if (V.Size() != numRows) {
-      opserr << "Matrix::operator*(Vector): incompatable sizes\n";
+      opserr << "Matrix::operator*(Vector): incompatible sizes\n";
       return result;
     } 
 
@@ -1446,7 +1572,7 @@ Matrix::operator*(const Matrix &M) const
     Matrix result(numRows,M.numCols);
     
     if (numCols != M.numRows || result.numRows != numRows) {
-	opserr << "Matrix::operator*(Matrix): incompatable sizes\n";
+	opserr << "Matrix::operator*(Matrix): incompatible sizes\n";
 	return result;
     } 
 
@@ -1487,7 +1613,7 @@ Matrix::operator^(const Matrix &M) const
   Matrix result(numCols,M.numCols);
   
   if (numRows != M.numRows || result.numRows != numCols) {
-    opserr << "Matrix::operator*(Matrix): incompatable sizes\n";
+    opserr << "Matrix::operator*(Matrix): incompatible sizes\n";
     return result;
   } 
 
@@ -1519,7 +1645,7 @@ Matrix::operator+=(const Matrix &M)
 {
 #ifdef _G3DEBUG
   if (numRows != M.numRows || numCols != M.numCols) {
-    opserr << "Matrix::operator+=(const Matrix &M) - matrices incompatable\n";
+    opserr << "Matrix::operator+=(const Matrix &M) - matrices incompatible\n";
     return *this;
   }
 #endif
@@ -1537,7 +1663,7 @@ Matrix::operator-=(const Matrix &M)
 {
 #ifdef _G3DEBUG
   if (numRows != M.numRows || numCols != M.numCols) {
-    opserr << "Matrix::operator-=(const Matrix &M) - matrices incompatable [" << numRows << " " ;
+    opserr << "Matrix::operator-=(const Matrix &M) - matrices incompatible [" << numRows << " " ;
     opserr << numCols << "]" << "[" << M.numRows << "]" << M.numCols << "]\n";
 
     return *this;
@@ -1988,4 +2114,25 @@ Matrix::Eigen3(const Matrix &M)
   data[8]=dd(0);
 
   return 0;
+}
+
+
+
+Vector Matrix::diagonal() const
+{
+  
+  if (numRows != numCols)
+  {
+    opserr << "Matrix::diagonal() - Matrix is not square numRows = " << numRows << " numCols = " << numCols << " returning truncated diagonal." << endln;
+  }
+
+  int size = numRows < numCols ? numRows : numCols;
+  Vector diagonal(size);
+
+  for (int i = 0; i < size; ++i)
+  {
+    diagonal(i) = data[i*numRows + i];
+  }
+
+  return diagonal;
 }

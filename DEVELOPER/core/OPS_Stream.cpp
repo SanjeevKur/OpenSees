@@ -27,7 +27,7 @@
 OPS_Stream::OPS_Stream(int classTag)
   :MovableObject(classTag)
 {
-  
+  addCommonFlag = 0;
 }
 OPS_Stream::~OPS_Stream()
 {
@@ -116,3 +116,18 @@ OPS_Stream::setOrder(const ID &order)
 }
 
 
+void
+OPS_Stream::setAddCommon(int flag) {
+  addCommonFlag = flag;
+}
+
+int OPS_Stream::flush() {
+  return 0;
+}
+
+int OPS_Stream::close(openMode nextOpen) {
+  return 0;
+}
+int OPS_Stream::open(void) {
+  return 0;
+}

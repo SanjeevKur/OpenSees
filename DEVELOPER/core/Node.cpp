@@ -36,6 +36,7 @@
 
 #include <Element.h>
 #include <Vector.h>
+#include <Versor.h>
 #include <Matrix.h>
 #include <Channel.h>
 #include <FEM_ObjectBroker.h>
@@ -100,6 +101,7 @@ int OPS_Node()
     // check options
     Vector disp,vel,mass,dispLoc;
     Matrix ndmass;
+    double T = 0.0;
     while(OPS_GetNumRemainingInputArgs() > 0) {
 	const char* type = OPS_GetString();
 	
@@ -140,6 +142,17 @@ int OPS_Node()
 	    for(int i=0; i<ndf; i++) {
 		ndmass(i,i) = data(i);
 	    }
+
+  } else if(strcmp(type,"-temp")==0 || strcmp(type,"-Temp")==0) {
+      if(OPS_GetNumRemainingInputArgs() < 1) {
+        opserr<<"incorrect number of nodal temperature\n";
+        return -1;
+	    }
+      int num = 1;
+      if (OPS_GetDoubleInput(&num, &T) < 0) {
+        opserr << "WARNING: failed to read temperature\n";
+        return -1;
+      }
 
 	} else if(strcmp(type,"-dispLoc")==0 || strcmp(type,"-dispLoc")==0) {
 	    if(OPS_GetNumRemainingInputArgs() < ndm) {
@@ -194,6 +207,7 @@ int OPS_Node()
     if(dispLoc.Size() == ndm) {
 	theNode->setDisplayCrds(dispLoc);
     }
+    theNode->setTemp(T);
     theNode->commitState();
 
     // add node to domain
@@ -214,8 +228,9 @@ Node::Node(int theClassTag)
  trialDisp(0), trialVel(0), trialAccel(0), unbalLoad(0), incrDisp(0), 
  incrDeltaDisp(0),
  disp(0), vel(0), accel(0), dbTag1(0), dbTag2(0), dbTag3(0), dbTag4(0),
+ rotation(nullptr),
  R(0), mass(0), unbalLoadWithInertia(0), alphaM(0.0), theEigenvectors(0), 
- index(-1), reaction(0), displayLocation(0)
+ index(-1), reaction(0), displayLocation(0), temperature(0)
 {
   // for FEM_ObjectBroker, recvSelf() must be invoked on object
 
@@ -237,8 +252,9 @@ Node::Node(int tag, int theClassTag)
  trialDisp(0), trialVel(0), trialAccel(0), unbalLoad(0), incrDisp(0),
  incrDeltaDisp(0), 
  disp(0), vel(0), accel(0), dbTag1(0), dbTag2(0), dbTag3(0), dbTag4(0),
+ rotation(nullptr),
   R(0), mass(0), unbalLoadWithInertia(0), alphaM(0.0), theEigenvectors(0), 
- index(-1), reaction(0), displayLocation(0)
+ index(-1), reaction(0), displayLocation(0), temperature(0)
 {
   // for subclasses - they must implement all the methods with
   // their own data structures.
@@ -260,8 +276,9 @@ Node::Node(int tag, int ndof, double Crd1, Vector *dLoc)
  trialDisp(0), trialVel(0), trialAccel(0), unbalLoad(0), incrDisp(0),
  incrDeltaDisp(0), 
  disp(0), vel(0), accel(0), dbTag1(0), dbTag2(0), dbTag3(0), dbTag4(0),
+ rotation(nullptr),
  R(0), mass(0), unbalLoadWithInertia(0), alphaM(0.0), theEigenvectors(0), 
- index(-1), reaction(0), displayLocation(0)
+ index(-1), reaction(0), displayLocation(0), temperature(0)
 {
   // AddingSensitivity:BEGIN /////////////////////////////////////////
   dispSensitivity = 0;
@@ -280,33 +297,6 @@ Node::Node(int tag, int ndof, double Crd1, Vector *dLoc)
   }
   
   index = -1;
-  if (numMatrices != 0) {
-    for (int i=0; i<numMatrices; i++)
-      if (theMatrices[i]->noRows() == ndof) {
-	index = i;
-	i = numMatrices;
-      }
-  }
-  if (index == -1) {
-    Matrix **nextMatrices = new Matrix *[numMatrices+1];
-    if (nextMatrices == 0) {
-      opserr << "Element::getTheMatrix - out of memory\n";
-      exit(-1);
-    }
-    for (int j=0; j<numMatrices; j++)
-      nextMatrices[j] = theMatrices[j];
-    Matrix *theMatrix = new Matrix(ndof, ndof);
-    if (theMatrix == 0) {
-      opserr << "Element::getTheMatrix - out of memory\n";
-      exit(-1);
-    }
-    nextMatrices[numMatrices] = theMatrix;
-    if (numMatrices != 0) 
-      delete [] theMatrices;
-    index = numMatrices;
-    numMatrices++;
-    theMatrices = nextMatrices;
-  }
 }
 
 
@@ -319,8 +309,9 @@ Node::Node(int tag, int ndof, double Crd1, double Crd2, Vector *dLoc)
  trialDisp(0), trialVel(0), trialAccel(0), unbalLoad(0), incrDisp(0),
  incrDeltaDisp(0), 
  disp(0), vel(0), accel(0), dbTag1(0), dbTag2(0), dbTag3(0), dbTag4(0),
+ rotation(nullptr),
  R(0), mass(0), unbalLoadWithInertia(0), alphaM(0.0), theEigenvectors(0),
- reaction(0), displayLocation(0)
+ reaction(0), displayLocation(0), temperature(0)
 {
   // AddingSensitivity:BEGIN /////////////////////////////////////////
   dispSensitivity = 0;
@@ -340,33 +331,6 @@ Node::Node(int tag, int ndof, double Crd1, double Crd2, Vector *dLoc)
   }
   
   index = -1;
-  if (numMatrices != 0) {
-    for (int i=0; i<numMatrices; i++)
-      if (theMatrices[i]->noRows() == ndof) {
-	index = i;
-	i = numMatrices;
-      }
-  }
-  if (index == -1) {
-    Matrix **nextMatrices = new Matrix *[numMatrices+1];
-    if (nextMatrices == 0) {
-      opserr << "Element::getTheMatrix - out of memory\n";
-      exit(-1);
-    }
-    for (int j=0; j<numMatrices; j++)
-      nextMatrices[j] = theMatrices[j];
-    Matrix *theMatrix = new Matrix(ndof, ndof);
-    if (theMatrix == 0) {
-      opserr << "Element::getTheMatrix - out of memory\n";
-      exit(-1);
-    }
-    nextMatrices[numMatrices] = theMatrix;
-    if (numMatrices != 0) 
-      delete [] theMatrices;
-    index = numMatrices;
-    numMatrices++;
-    theMatrices = nextMatrices;
-  }
 }
 
 
@@ -380,8 +344,9 @@ Node::Node(int tag, int ndof, double Crd1, double Crd2, Vector *dLoc)
  trialDisp(0), trialVel(0), trialAccel(0), unbalLoad(0), incrDisp(0),
  incrDeltaDisp(0), 
  disp(0), vel(0), accel(0), dbTag1(0), dbTag2(0), dbTag3(0), dbTag4(0),
+ rotation(nullptr),
  R(0), mass(0), unbalLoadWithInertia(0), alphaM(0.0), theEigenvectors(0),
- reaction(0), displayLocation(0)
+ reaction(0), displayLocation(0), temperature(0)
 {
   // AddingSensitivity:BEGIN /////////////////////////////////////////
   dispSensitivity = 0;
@@ -402,33 +367,6 @@ Node::Node(int tag, int ndof, double Crd1, double Crd2, Vector *dLoc)
   }
   
   index = -1;
-  if (numMatrices != 0) {
-    for (int i=0; i<numMatrices; i++)
-      if (theMatrices[i]->noRows() == ndof) {
-	index = i;
-	i = numMatrices;
-      }
-  }
-  if (index == -1) {
-    Matrix **nextMatrices = new Matrix *[numMatrices+1];
-    if (nextMatrices == 0) {
-      opserr << "Element::getTheMatrix - out of memory\n";
-      exit(-1);
-    }
-    for (int j=0; j<numMatrices; j++)
-      nextMatrices[j] = theMatrices[j];
-    Matrix *theMatrix = new Matrix(ndof, ndof);
-    if (theMatrix == 0) {
-      opserr << "Element::getTheMatrix - out of memory\n";
-      exit(-1);
-    }
-    nextMatrices[numMatrices] = theMatrix;
-    if (numMatrices != 0) 
-      delete [] theMatrices;
-    index = numMatrices;
-    numMatrices++;
-    theMatrices = nextMatrices;
-  }
 }
 
 
@@ -442,8 +380,9 @@ Node::Node(const Node &otherNode, bool copyMass)
  trialDisp(0), trialVel(0), trialAccel(0), unbalLoad(0), incrDisp(0),
  incrDeltaDisp(0), 
  disp(0), vel(0), accel(0), dbTag1(0), dbTag2(0), dbTag3(0), dbTag4(0),
+ rotation(nullptr),
  R(0), mass(0), unbalLoadWithInertia(0), alphaM(0.0), theEigenvectors(0),
-   reaction(0), displayLocation(0)
+   reaction(0), displayLocation(0), temperature(0)
 {
   // AddingSensitivity:BEGIN /////////////////////////////////////////
   dispSensitivity = 0;
@@ -517,34 +456,9 @@ Node::Node(const Node &otherNode, bool copyMass)
     }
   }
 
+  temperature = otherNode.temperature;
+
   index = -1;
-  if (numMatrices != 0) {
-    for (int i=0; i<numMatrices; i++)
-      if (theMatrices[i]->noRows() == numberDOF) {
-	index = i;
-	i = numMatrices;
-      }
-  }
-  if (index == -1) {
-    Matrix **nextMatrices = new Matrix *[numMatrices+1];
-    if (nextMatrices == 0) {
-      opserr << "Element::getTheMatrix - out of memory\n";
-      exit(-1);
-    }
-    for (int j=0; j<numMatrices; j++)
-      nextMatrices[j] = theMatrices[j];
-    Matrix *theMatrix = new Matrix(numberDOF, numberDOF);
-    if (theMatrix == 0) {
-      opserr << "Element::getTheMatrix - out of memory\n";
-      exit(-1);
-    }
-    nextMatrices[numMatrices] = theMatrix;
-    if (numMatrices != 0) 
-      delete [] theMatrices;
-    index = numMatrices;
-    numMatrices++;
-    theMatrices = nextMatrices;
-  }  
 }
 
 
@@ -574,6 +488,10 @@ Node::~Node()
 
     if (trialAccel != 0)
 	delete trialAccel;
+
+    if (rotation != nullptr)
+      delete[] rotation;
+
 
     if (incrDisp != 0)
 	delete incrDisp;
@@ -786,13 +704,24 @@ Node::getIncrDeltaDisp(void)
     return *incrDeltaDisp;
 }
 
+Versor
+Node::getTrialRotation()
+{
+  if (rotation == nullptr) [[unlikely]] {
+    rotation = new Versor[2];
+    rotation[0] = Versor{{0.0, 0.0, 0.0}, 1.0};
+    rotation[1] = Versor{{0.0, 0.0, 0.0}, 1.0};
+  }
+
+  return rotation[1];
+}
 
 int
 Node::setTrialDisp(double value, int dof)
 {
     // check vector arg is of correct size
     if (dof < 0 || dof >=  numberDOF) {
-      opserr << "WARNING Node::setTrialDisp() - incompatable sizes\n";
+      opserr << "WARNING Node::setTrialDisp() - incompatible sizes\n";
       opserr << "node: " << this->getTag() << endln;
       return -2;
     }    
@@ -807,7 +736,7 @@ Node::setTrialDisp(double value, int dof)
 	}    
     }
 
-    // perform the assignment .. we dont't go through Vector interface
+    // perform the assignment .. we don't go through Vector interface
     // as we are sure of size and this way is quicker
     double tDisp = value;
     disp[dof+2*numberDOF] = tDisp - disp[dof+numberDOF];
@@ -822,7 +751,7 @@ Node::setTrialDisp(const Vector &newTrialDisp)
 {
     // check vector arg is of correct size
     if (newTrialDisp.Size() != numberDOF) {
-      opserr << "WARNING Node::setTrialDisp() - incompatable sizes\n";
+      opserr << "WARNING Node::setTrialDisp() - incompatible sizes\n";
       opserr << "node: " << this->getTag() << endln;
       return -2;
     }    
@@ -837,7 +766,7 @@ Node::setTrialDisp(const Vector &newTrialDisp)
 	}    
     }
 
-    // perform the assignment .. we dont't go through Vector interface
+    // perform the assignment .. we don't go through Vector interface
     // as we are sure of size and this way is quicker
     for (int i=0; i<numberDOF; i++) {
         double tDisp = newTrialDisp(i);
@@ -854,7 +783,7 @@ Node::setTrialVel(const Vector &newTrialVel)
 {
     // check vector arg is of correct size
     if (newTrialVel.Size() != numberDOF) {
-	    opserr << "WARNING Node::setTrialVel() - incompatable sizes\n";
+	    opserr << "WARNING Node::setTrialVel() - incompatible sizes\n";
 	    return -2;
     }    
 
@@ -880,7 +809,7 @@ Node::setTrialAccel(const Vector &newTrialAccel)
 {
     // check vector arg is of correct size
     if (newTrialAccel.Size() != numberDOF) {
-	    opserr << "WARNING Node::setTrialAccel() - incompatable sizes\n";
+	    opserr << "WARNING Node::setTrialAccel() - incompatible sizes\n";
 	    return -2;
     }    
 
@@ -904,11 +833,15 @@ Node::incrTrialDisp(const Vector &incrDispl)
 {
     // check vector arg is of correct size
     if (incrDispl.Size() != numberDOF) {
-	opserr << "WARNING Node::incrTrialDisp() - incompatable sizes\n";
+	opserr << "WARNING Node::incrTrialDisp() - incompatible sizes\n";
 	return -2;
     }    
 
-    // create a copy if no trial exists andd add committed
+    if (rotation != nullptr && this->getNumberDOF() >= 6)
+      rotation[1] = rotation[1]*Versor::from_vector(&disp[3*numberDOF+3]);
+
+
+    // create a copy if no trial exists and add committed
     if (trialDisp == 0) {
 	if (this->createDisp() < 0) {
 	    opserr << "FATAL Node::incrTrialDisp() - ran out of memory\n";
@@ -940,7 +873,7 @@ Node::incrTrialVel(const Vector &incrVel)
 {
     // check vector arg is of correct size
     if (incrVel.Size() != numberDOF) {
-	opserr << "WARNING Node::incrTrialVel() - incompatable sizes\n";
+	opserr << "WARNING Node::incrTrialVel() - incompatible sizes\n";
 	return -2;
     }    
 
@@ -969,11 +902,11 @@ Node::incrTrialAccel(const Vector &incrAccel)
 {
     // check vector arg is of correct size
     if (incrAccel.Size() != numberDOF) {
-	opserr << "WARNING Node::incrTrialAccel() - incompatable sizes\n";
+	opserr << "WARNING Node::incrTrialAccel() - incompatible sizes\n";
 	return -2;
     }    
 
-    // create a copy if no trial exists andd add committed    
+    // create a copy if no trial exists and add committed    
     if (trialAccel == 0) {
 	if (this->createAccel() < 0) {
 	    opserr << "FATAL Node::incrTrialAccel() - ran out of memory\n";
@@ -1180,6 +1113,8 @@ Node::commitState()
 	accel[i+numberDOF] = accel[i];
     }
 
+    if (rotation != nullptr)
+        rotation[0] = rotation[1];
     // if we get here we are done
     return 0;
 }
@@ -1210,6 +1145,8 @@ Node::revertToLastCommit()
 	accel[i] = accel[numberDOF+i];
     }
 
+    if (rotation != nullptr)
+        rotation[1] = rotation[0];
     // if we get here we are done
     return 0;
 }
@@ -1240,6 +1177,10 @@ Node::revertToStart()
 	(*unbalLoad) *= 0;
 
 
+    if (rotation != nullptr) {
+      rotation[0] = Versor{{0.0, 0.0, 0.0}, 1.0};
+      rotation[1] = rotation[0];
+    }
 
 
 // AddingSensitivity: BEGIN /////////////////////////////////
@@ -1263,6 +1204,10 @@ Node::revertToStart()
 const Matrix &
 Node::getMass(void) 
 {
+    if (index == -1) {
+	setGlobalMatrices();
+    }
+    
     // make sure it was created before we return it
     if (mass == 0) {
       theMatrices[index]->Zero();
@@ -1282,6 +1227,10 @@ Node::setRayleighDampingFactor(double alpham) {
 const Matrix &
 Node::getDamp(void) 
 {
+    if (index == -1) {
+	setGlobalMatrices();
+    }
+    
     // make sure it was created before we return it
     if (mass == 0 || alphaM == 0.0) {
       theMatrices[index]->Zero();
@@ -1298,6 +1247,10 @@ Node::getDamp(void)
 const Matrix &
 Node::getDampSensitivity(void) 
 {
+    if (index == -1) {
+	setGlobalMatrices();
+    }
+    
     // make sure it was created before we return it
     if (mass == 0 || alphaM == 0.0) {
       theMatrices[index]->Zero();
@@ -1317,7 +1270,7 @@ Node::setMass(const Matrix &newMass)
 {
     // check right size
     if (newMass.noRows() != numberDOF || newMass.noCols() != numberDOF) {
-	opserr << "Node::setMass - incompatable matrices\n";
+	opserr << "Node::setMass - incompatible matrices\n";
 	return -1;
     }	
 
@@ -1369,7 +1322,7 @@ Node::setR(int row, int col, double Value)
   }
   
   // ensure row, col in range (matrix assignment will catch this - extra work)
-  if (row < 0 || row > numberDOF || col < 0 || col > R->noCols()) {
+  if (row < 0 || row >= numberDOF || col < 0 || col >= R->noCols()) {
     opserr << "Node:setR() - row, col index out of range\n";
     return -1;
   }
@@ -1419,9 +1372,9 @@ Node::getRV(const Vector &V)
 	return *unbalLoadWithInertia;
     }
     
-    // check dimesions of R and V
+    // check dimensions of R and V
     if (R->noCols() != V.Size()) {
-	opserr << "WARNING Node::getRV() - R and V of incompatable dimesions\n";
+	opserr << "WARNING Node::getRV() - R and V of incompatible dimensions\n";
 	opserr << "R: " << *R << "V: " << V;
 	unbalLoadWithInertia->Zero();
 	return *unbalLoadWithInertia;
@@ -1453,9 +1406,11 @@ Node::setNumEigenvectors(int numVectorsToStore)
       opserr << "Node::setNumEigenvectors() - out of memory\n";
       return -2;
     }
-  } else
+  } else {
+
     // zero the eigenvector matrix
     theEigenvectors->Zero();
+  }
   
     return 0;
 }
@@ -1499,7 +1454,7 @@ Node::sendSelf(int cTag, Channel &theChannel)
     data(0) = this->getTag(); 
     data(1) = numberDOF; 
     
-    // indicate whether vector quantaties have been formed
+    // indicate whether vector quantities have been formed
     if (disp == 0)       data(2) = 1; else data(2) = 0;
     if (vel == 0)        data(3) = 1; else data(3) = 0;
     if (accel == 0)      data(4) = 1; else data(4) = 0;
@@ -1575,7 +1530,7 @@ Node::sendSelf(int cTag, Channel &theChannel)
     }
     
     if (R != 0) {
-	res = theChannel.sendMatrix(dataTag, cTag, *R);
+	res = theChannel.sendMatrix(dbTag2, cTag, *R);
 	if (res < 0) {
 	  opserr << " Node::sendSelf() - failed to send R data\n";
 	  return res;
@@ -1590,7 +1545,7 @@ Node::sendSelf(int cTag, Channel &theChannel)
 	}
     }
 
-    // if get here succesfull
+    // if get here successful
     return 0;
 }
 
@@ -1648,7 +1603,7 @@ Node::recvSelf(int cTag, Channel &theChannel,
 
       // set the trial quantities equal to committed
       for (int i=0; i<numberDOF; i++)
-	disp[i] = disp[i+numberDOF];  // set trial equal commited
+	disp[i] = disp[i+numberDOF];  // set trial equal committed
 
     } else if (commitDisp != 0) {
       // if going back to initial we will just zero the vectors
@@ -1670,7 +1625,7 @@ Node::recvSelf(int cTag, Channel &theChannel,
 
       // set the trial quantity
       for (int i=0; i<numberDOF; i++)
-	vel[i] = vel[i+numberDOF];  // set trial equal commited
+	vel[i] = vel[i+numberDOF];  // set trial equal committed
     }
 
     if (data(4) == 0) {
@@ -1686,7 +1641,7 @@ Node::recvSelf(int cTag, Channel &theChannel,
       
       // set the trial values
       for (int i=0; i<numberDOF; i++)
-	accel[i] = accel[i+numberDOF];  // set trial equal commited
+	accel[i] = accel[i+numberDOF];  // set trial equal committed
     }
 
     if (data(5) == 0) {
@@ -1715,7 +1670,7 @@ Node::recvSelf(int cTag, Channel &theChannel,
 	}
       }
       // now recv the R matrix
-      if (theChannel.recvMatrix(dataTag, cTag, *R) < 0) {
+      if (theChannel.recvMatrix(dbTag2, cTag, *R) < 0) {
 	opserr << "Node::recvSelf() - failed to receive R data\n";
 	return res;
       }
@@ -1801,7 +1756,17 @@ Node::Print(OPS_Stream &s, int flag)
     }
     
     else if (flag == 1) { // print out: nodeId displacements
-        s << this->getTag() << "  " << *commitDisp;
+        // fmk - commitDisp is 0 until the node's displacements are first set, e.g. for a node
+        //   not connected to any element; "print -node -flag 1" crashed on such a node.
+        //   Now prints zero displacements.
+        if (commitDisp != 0)
+            s << this->getTag() << "  " << *commitDisp;
+        else {
+            s << this->getTag() << " ";
+            for (int i = 0; i < numberDOF; i++)
+                s << " 0";
+            s << endln;
+        }
     }
     
     if (flag == OPS_PRINT_PRINTMODEL_JSON) {
@@ -1824,26 +1789,27 @@ Node::Print(OPS_Stream &s, int flag)
 }
   
 int
-Node::displaySelf(Renderer &theRenderer, int displayMode, float fact)
+Node::displaySelf(Renderer &theRenderer, int theEleMode, int theNodeMode, float fact)
 {
 
-  if (displayMode == 0)
+  if (theNodeMode == 0)
     return 0;
 
 //  const Vector &theDisp = this->getDisp();
   static Vector position(3);
 
-  this->getDisplayCrds(position, fact, displayMode);
+// display coordinates should be based on eleMode, not on nodeMode - ambaker1
+  this->getDisplayCrds(position, fact, theEleMode);
   
-  if (displayMode == -1) { 
+  if (theNodeMode == -1) {
     // draw a text string containing tag
     static char theText[20];
     sprintf(theText,"%d",this->getTag());
     return theRenderer.drawText(position, theText, (int) strlen(theText));
 
-  } else if (displayMode > 0) {
+  } else if (theNodeMode > 0) {
     // draw a point - pixel size equals displayMode tag
-    return theRenderer.drawPoint(position, 0.0, this->getTag(), 0, displayMode);
+    return theRenderer.drawPoint(position, 0.0, this->getTag(), 0, theNodeMode);
   }
 
 
@@ -1853,7 +1819,7 @@ Node::displaySelf(Renderer &theRenderer, int displayMode, float fact)
 
 // createDisp(), createVel() and createAccel():
 // private methods to create the arrays to hold the disp, vel and acceleration
-// values and the Vector objects for the committed and trial quantaties.
+// values and the Vector objects for the committed and trial quantities.
 
 int
 Node::createDisp(void)
@@ -1937,6 +1903,10 @@ Node::createAccel(void)
 Matrix
 Node::getMassSensitivity(void)
 {
+    if (index == -1) {
+	setGlobalMatrices();
+    }
+    
 	if (mass == 0) {
 		theMatrices[index]->Zero();
 		return *theMatrices[index];
@@ -2197,7 +2167,8 @@ Node::addReactionForce(const Vector &add, double factor){
   else if (factor == -1.0)
     *reaction -= add;
   else
-    *reaction = add * factor;
+    //*reaction = add * factor;
+    reaction->addVector(1.0,add,factor);
 
   return 0;
 }
@@ -2217,9 +2188,12 @@ Node::resetReactionForce(int flag){
   reaction->Zero();
 
   // add unbalance, the negative of applied forces hence the -=
+  // fmk - changed "} if (flag == 1)" to "} else if (flag == 1)". Without the else, flag 0
+  //   (the default reactions command) also ran the final else branch below and
+  //   added the mass-proportional Rayleigh damping force alphaM*M*v to the reaction.
   if (flag == 0) {
     *reaction -= this->getUnbalancedLoad();
-  } if (flag == 1) {
+  } else if (flag == 1) {
     *reaction -= this->getUnbalancedLoadIncInertia();
   } else {
     if (mass != 0 && alphaM != 0) {
@@ -2336,49 +2310,76 @@ Node::setCrds(const Vector &newCrds)
 }
 
 int
+Node::getDisplayRots(Vector& res, double fact, int mode)
+{
+    int ndm = Crd->Size();
+    int resSize = res.Size();
+    int nRotDOFs = numberDOF - ndm;
+    if (resSize < nRotDOFs)
+        return -1;
+
+    if (mode < 0) {
+        int eigenMode = -mode;
+        for (int i = ndm; i < resSize; i++)
+            res(i) = (*theEigenvectors)(i, eigenMode - 1) * fact;
+    }
+    else {
+        for (int i = ndm; i < resSize; i++)
+            res(i) = (*commitDisp)(i) * fact;
+    }
+
+    // zero rest
+    for (int i = nRotDOFs; i < resSize; i++)
+        res(i) = 0;
+
+    return 0;
+}
+
+int
 Node::getDisplayCrds(Vector &res, double fact, int mode) 
 {
-  int ndm = Crd->Size();
-  int resSize = res.Size();
+    // Get all DOFs
+    int ndm = Crd->Size();
+    int resSize = res.Size();
 
-  if (resSize < ndm)
-    return -1;
+    if (resSize < ndm)
+        return -1;
 
-  if (mode < 0) {
-    int eigenMode = -mode;
-    if ((theEigenvectors != 0) && ((*theEigenvectors).noCols() > eigenMode)) {
-      if (displayLocation != 0)
-	for (int i=0; i<ndm; i++)
-	  res(i) = (*displayLocation)(i)+(*theEigenvectors)(i,eigenMode-1)*fact;
-      else
-	for (int i=0; i<ndm; i++)
-	  res(i) = (*Crd)(i)+(*theEigenvectors)(i,eigenMode-1)*fact;
+    if (mode < 0) {
+        int eigenMode = -mode;
+        if ((theEigenvectors != 0) && ((*theEigenvectors).noCols() >= eigenMode)) {
+            if (displayLocation != 0)
+                for (int i = 0; i < ndm; i++)
+                    res(i) = (*displayLocation)(i) + (*theEigenvectors)(i, eigenMode - 1) * fact;
+            else
+                for (int i = 0; i < ndm; i++)
+                    res(i) = (*Crd)(i) + (*theEigenvectors)(i, eigenMode - 1) * fact;
+        }
     }
-  } else {    
-  
-    if (commitDisp != 0) {
-      if (displayLocation != 0)
-	for (int i=0; i<ndm; i++)
-	  res(i) = (*displayLocation)(i)+(*commitDisp)(i)*fact;
-      else
-      for (int i=0; i<ndm; i++)
-	res(i) = (*Crd)(i)+(*commitDisp)(i)*fact;
-    } else {
-      if (displayLocation != 0)
-	for (int i=0; i<ndm; i++)
-	  res(i) = (*displayLocation)(i);
-      else
-	for (int i=0; i<ndm; i++)
-	  res(i) = (*Crd)(i);
+    else {
+        if (commitDisp != 0) {
+            if (displayLocation != 0)
+                for (int i = 0; i < ndm; i++)
+                    res(i) = (*displayLocation)(i) + (*commitDisp)(i) * fact;
+            else
+                for (int i = 0; i < ndm; i++)
+                    res(i) = (*Crd)(i) + (*commitDisp)(i) * fact;
+        }
+        else {
+            if (displayLocation != 0)
+                for (int i = 0; i < ndm; i++)
+                    res(i) = (*displayLocation)(i);
+            else
+                for (int i = 0; i < ndm; i++)
+                    res(i) = (*Crd)(i);
+        }
     }
-    
-  }
 
-  // zero rest
-  for (int i=ndm; i<resSize; i++)
-    res(i) = 0;
+    // zero rest
+    for (int i = ndm; i < resSize; i++)
+        res(i) = 0;
 
-  return 0;
+    return 0;
 }
 
 int
@@ -2409,3 +2410,38 @@ Node::setNodalThermalActionPtr(NodalThermalAction* theAction)
 	theNodalThermalActionPtr = theAction;
 }
 //Add Pointer to NodalThermalAction id applicable-----end------L.Jiang, {SIF]
+
+int
+Node::setGlobalMatrices()
+{
+    if (index == -1) {
+	for (int i=0; i<numMatrices; i++) {
+	    if (theMatrices[i]->noRows() == numberDOF) {
+		index = i;
+		i = numMatrices;
+	    }
+	}
+    }
+    if (index == -1) {
+	Matrix **nextMatrices = new Matrix *[numMatrices+1];
+	if (nextMatrices == 0) {
+	    opserr << "Element::getTheMatrix - out of memory\n";
+	    exit(-1);
+	}
+	for (int j=0; j<numMatrices; j++)
+	    nextMatrices[j] = theMatrices[j];
+	Matrix *theMatrix = new Matrix(numberDOF, numberDOF);
+	if (theMatrix == 0) {
+	    opserr << "Element::getTheMatrix - out of memory\n";
+	    exit(-1);
+	}
+	nextMatrices[numMatrices] = theMatrix;
+	if (numMatrices != 0) 
+	    delete [] theMatrices;
+	index = numMatrices;
+	numMatrices++;
+	theMatrices = nextMatrices;
+    }
+
+    return 0;
+}

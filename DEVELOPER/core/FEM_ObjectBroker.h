@@ -42,6 +42,7 @@ class Node;
 class MP_Constraint;
 class SP_Constraint;
 class Pressure_Constraint;
+class EQ_Constraint;
 class NodalLoad;
 class ElementalLoad;
 class LoadPattern;
@@ -69,9 +70,11 @@ class DomainDecompositionAnalysis;
 class PartitionedModelBuilder;
 
 class CrdTransf;
+class Damping;
 class GraphNumberer;
 
 class BeamIntegration;
+class SectionIntegration;
 
 class UniaxialMaterial;
 class SectionForceDeformation;
@@ -79,8 +82,12 @@ class NDMaterial;
 class Fiber;
 class FrictionModel;
 
+class HystereticBackbone;
+class UnloadingRule;
+class StiffnessDegradation;
+class StrengthDegradation;
+
 class ConvergenceTest;
-class SectionForceDeformation;
 class GroundMotion;
 class OPS_Stream;
 class Recorder;
@@ -110,12 +117,15 @@ class FEM_ObjectBroker
     virtual MP_Constraint *getNewMP(int classTag);
     virtual SP_Constraint *getNewSP(int classTag);
     virtual Pressure_Constraint *getNewPC(int classTag);
+    virtual EQ_Constraint *getNewEQ(int classTag);
     virtual NodalLoad     *getNewNodalLoad(int classTag);
     virtual ElementalLoad *getNewElementalLoad(int classTag);
     
     virtual CrdTransf *getNewCrdTransf(int classTag);
+    virtual Damping *getNewDamping(int classTag);
 
     virtual BeamIntegration *getNewBeamIntegration(int classTag);
+    virtual SectionIntegration *getNewSectionIntegration(int classTag);
 
     virtual UniaxialMaterial  *getNewUniaxialMaterial(int classTag);
     virtual SectionForceDeformation  *getNewSection(int classTag);    
@@ -123,6 +133,11 @@ class FEM_ObjectBroker
     virtual Fiber *getNewFiber(int classTag);
     virtual FrictionModel *getNewFrictionModel(int classTag);
 
+  virtual HystereticBackbone *getNewHystereticBackbone(int classTag);
+  virtual UnloadingRule *getNewUnloadingRule(int classTag);
+  virtual StiffnessDegradation *getNewStiffnessDegradation(int classTag);
+  virtual StrengthDegradation *getNewStrengthDegradation(int classTag);    
+  
     virtual ConvergenceTest *getNewConvergenceTest(int classTag);
     virtual LoadPattern *getNewLoadPattern(int classTag);
     virtual GroundMotion *getNewGroundMotion(int classTag);
@@ -134,7 +149,7 @@ class FEM_ObjectBroker
     virtual Vector	  *getPtrNewVector(int classTag, int size);
     virtual ID	          *getPtrNewID(int classTag, int size);
 
-    // methods for ouput objects
+    // methods for output objects
     //    virtual DataOutputHandler *getPtrNewDataOutputHandler(int classTag);
     virtual OPS_Stream *getPtrNewStream(int classTag);
     virtual Recorder *getPtrNewRecorder(int classTag);

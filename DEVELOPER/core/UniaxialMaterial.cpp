@@ -214,6 +214,7 @@ UniaxialMaterial::setResponse(const char **argv, int argc,
   if ( (strcmp(argv[0],"stress") == 0) ||
        (strcmp(argv[0],"tangent") == 0)||
        (strcmp(argv[0],"strain") == 0) ||
+       (strcmp(argv[0],"plasticStrain") == 0) ||
        (strcmp(argv[0],"stressStrain") == 0) ||
        (strcmp(argv[0],"stressANDstrain") == 0) || 
        (strcmp(argv[0],"stressAndStrain") == 0) ||
@@ -224,7 +225,13 @@ UniaxialMaterial::setResponse(const char **argv, int argc,
        (strcmp(argv[0],"stressANDstrainANDtangent") == 0) ||
        (strstr(argv[0],"stressSensitivity") != 0) ||
        (strstr(argv[0],"strainSensitivity") != 0)||
-	  (strstr(argv[0], "TempElong") != 0)) {
+	  (strcmp(argv[0],"TempElong") == 0) ||
+	  (strcmp(argv[0],"tempANDelong") == 0) ||
+	  //by SAJalali
+	  (strcmp(argv[0],"energy") == 0) ||
+	  (strcmp(argv[0],"Energy") == 0)
+	  
+	  ) {
     
     theOutput.tag("UniaxialMaterialOutput");
     theOutput.attr("matType", this->getClassType());
@@ -233,23 +240,23 @@ UniaxialMaterial::setResponse(const char **argv, int argc,
     // stress
     if (strcmp(argv[0],"stress") == 0) {
       theOutput.tag("ResponseType", "sigma11");
-      theResponse =  new MaterialResponse(this, 1, this->getStress());
+      theResponse =  new MaterialResponse(this, 1, 0.0);
     }  
     // tangent
     else if (strcmp(argv[0],"tangent") == 0) {
       theOutput.tag("ResponseType", "C11");
-      theResponse =  new MaterialResponse(this, 2, this->getTangent());
+      theResponse =  new MaterialResponse(this, 2, 0.0);
     }
     
     // strain
     else if (strcmp(argv[0],"strain") == 0) {
       theOutput.tag("ResponseType", "eps11");
-      theResponse =  new MaterialResponse(this, 3, this->getStrain());
+      theResponse =  new MaterialResponse(this, 3, 0.0);
     }
 
     else if (strcmp(argv[0],"plasticStrain") == 0) {
       theOutput.tag("ResponseType", "eps11");
-      theResponse =  new MaterialResponse(this, 6, this->getStrain());
+      theResponse =  new MaterialResponse(this, 6, 0.0);
     }
     
     // strain
@@ -276,7 +283,7 @@ UniaxialMaterial::setResponse(const char **argv, int argc,
       if (token != NULL) token = strtok(NULL, " ");
       int gradient = atoi(token);
       theOutput.tag("ResponseType", "sigsens11");
-      theResponse =  new MaterialResponse(this, gradient+10000, this->getStress());
+      theResponse =  new MaterialResponse(this, gradient+10000, 0.0);
     }
     // strain sensivitiy
     else if (strstr(argv[0],"strainSensitivity") != 0) {
@@ -284,7 +291,7 @@ UniaxialMaterial::setResponse(const char **argv, int argc,
       if (token != NULL) token = strtok(NULL, " ");
       int gradient = atoi(token);
       theOutput.tag("ResponseType", "epssens11");
-      theResponse =  new MaterialResponse(this, gradient+20000, this->getStrain());
+      theResponse =  new MaterialResponse(this, gradient+20000, 0.0);
     }
 	//Added by Liming, UoE, for temperature and elongation output,[SIF]2017
 	else if ((strcmp(argv[0], "TempElong") == 0) ||
@@ -293,7 +300,13 @@ UniaxialMaterial::setResponse(const char **argv, int argc,
 		theOutput.tag("ResponseType", "Elong11");
 		theResponse = new MaterialResponse(this, 7, Vector(2));
 	}
-    
+	// by SAJalali:
+	else if ((strcmp(argv[0], "energy") == 0) ||
+		(strcmp(argv[0], "Energy") == 0)) {
+		theOutput.tag("ResponseType", "energy");
+		theResponse = new MaterialResponse(this, 9, 0.0);
+	}
+
     theOutput.endTag();
   }
   
@@ -342,7 +355,7 @@ UniaxialMaterial::getResponse(int responseID, Information &matInfo)
   case 6: // an approx to plastic strain
       strain = this->getStrain();
       stress = this->getStress();
-      kInit = this->getTangent();
+      kInit = this->getInitialTangent();
       strain = strain-stress/kInit;
       matInfo.setDouble(strain);
       return 0;      
@@ -362,14 +375,17 @@ UniaxialMaterial::getResponse(int responseID, Information &matInfo)
 	 
 	  //Added by Liming, UoE, for temperature and elongation output,[SIF]2017
 	  case 7:
-		  if ((this->getVariable("TempAndElong", infoData)) != 0) {
-			  opserr << "Warning: invalid tag in uniaxialMaterial:getVariable" << endln;
-			  return -1;
-		  }
-		  tempData = infoData.getData();
+		  if ((this->getVariable("TempAndElong", infoData)) != 0)
+			  tempData.Zero();
+		  else
+		      tempData = infoData.getData();
 		  matInfo.setVector(tempData);
 		  return 0;
-  default:      
+	  //by SAJalali
+	  case 9:
+		  matInfo.setDouble(this->getEnergy());
+		  return 0;
+	  default:
     return -1;
   }
 }
@@ -421,7 +437,7 @@ UniaxialMaterial::commitSensitivity(double strainSensitivity, int gradIndex, int
 double
 UniaxialMaterial::getInitialTangent (void)
 {
-	opserr << "UniaxialMaterial::getInitialTangent() -- this mehtod " << endln
+	opserr << "UniaxialMaterial::getInitialTangent() -- this method " << endln
 		<< " is not implemented for the selected material. " << endln;
 	return 0.0;
 }

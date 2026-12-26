@@ -48,6 +48,7 @@
 #include <SP_Constraint.h>
 #include <Pressure_Constraint.h>
 #include <MP_Constraint.h>
+#include <EQ_Constraint.h>
 #include <NodalLoad.h>
 #include <ElementalLoad.h>
 #include <LoadPattern.h>
@@ -62,6 +63,7 @@
 #include <SingleDomSP_Iter.h>
 #include <SingleDomPC_Iter.h>
 #include <SingleDomMP_Iter.h>
+#include <SingleDomEQ_Iter.h>
 #include <LoadPatternIter.h>
 #include <SingleDomAllSP_Iter.h>
 #include <SingleDomParamIter.h>
@@ -80,6 +82,8 @@
 #include <FE_Datastore.h>
 #include <FEM_ObjectBroker.h>
 
+#include <DomainModalProperties.h>
+
 //
 // global variables
 //
@@ -87,16 +91,18 @@
 Domain       *ops_TheActiveDomain = 0;
 double        ops_Dt = 0.0;
 bool          ops_InitialStateAnalysis = false;
+int           ops_Creep = 0;
 
 Domain::Domain()
 :theRecorders(0), numRecorders(0),
  currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
  hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
- dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbLPs(0), dbParam(0),
+ dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false),  nodeGraphBuiltFlag(false), theNodeGraph(0), 
  theElementGraph(0), 
- theRegions(0), numRegions(0), commitTag(0),
+ theRegions(0), numRegions(0), commitTag(0), initBounds(true), resetBounds(false),
  theBounds(6), theEigenvalues(0), theEigenvalueSetTime(0), 
+ theModalProperties(0),
  theModalDampingFactors(0), inclModalMatrix(false),
  lastChannel(0),
  paramIndex(0), paramSize(0), numParameters(0)
@@ -108,6 +114,7 @@ Domain::Domain()
     theSPs      = new MapOfTaggedObjects();
     thePCs      = new MapOfTaggedObjects();
     theMPs      = new MapOfTaggedObjects();    
+    theEQs      = new MapOfTaggedObjects();    
     theLoadPatterns = new MapOfTaggedObjects();
     theParameters   = new MapOfTaggedObjects();
 
@@ -117,15 +124,16 @@ Domain::Domain()
     theSP_Iter = new SingleDomSP_Iter(theSPs);
     thePC_Iter = new SingleDomPC_Iter(thePCs);
     theMP_Iter = new SingleDomMP_Iter(theMPs);
+    theEQ_Iter = new SingleDomEQ_Iter(theEQs);
     theLoadPatternIter = new LoadPatternIter(theLoadPatterns);
     allSP_Iter = new SingleDomAllSP_Iter(*this);
     theParamIter = new SingleDomParamIter(theParameters);
     
     // check that there was space to create the data structures    
     if (theElements ==0 || theNodes == 0 || 
-	theSPs == 0 || theMPs == 0 || thePCs == 0 ||
+	theSPs == 0 || theMPs == 0 || thePCs == 0 || theEQs == 0 ||
 	theEleIter == 0 || theNodIter == 0 || 
-	theMP_Iter == 0 || theSP_Iter == 0 || thePC_Iter == 0 ||
+	theMP_Iter == 0 || theSP_Iter == 0 || thePC_Iter == 0 || theEQ_Iter == 0 ||
 	theLoadPatterns == 0 || theLoadPatternIter == 0 ||
 	theParameters == 0) {	
 
@@ -142,16 +150,17 @@ Domain::Domain()
 }
 
 
-Domain::Domain(int numNodes, int numElements, int numSPs, int numMPs,
+Domain::Domain(int numNodes, int numElements, int numSPs, int numMPs, int numEQs,
 	       int numLoadPatterns)
 :theRecorders(0), numRecorders(0),
  currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
  hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
- dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbLPs(0), dbParam(0),
+ dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
  theElementGraph(0),
- theRegions(0), numRegions(0), commitTag(0),
+ theRegions(0), numRegions(0), commitTag(0), initBounds(true), resetBounds(false),
  theBounds(6), theEigenvalues(0), theEigenvalueSetTime(0), 
+ theModalProperties(0),
  theModalDampingFactors(0), inclModalMatrix(false),
  lastChannel(0), paramIndex(0), paramSize(0), numParameters(0)
 {
@@ -161,6 +170,7 @@ Domain::Domain(int numNodes, int numElements, int numSPs, int numMPs,
     theSPs      = new MapOfTaggedObjects();
     thePCs      = new MapOfTaggedObjects();
     theMPs      = new MapOfTaggedObjects();    
+    theEQs      = new MapOfTaggedObjects();    
     theLoadPatterns = new MapOfTaggedObjects();
     theParameters   = new MapOfTaggedObjects();
     
@@ -170,15 +180,16 @@ Domain::Domain(int numNodes, int numElements, int numSPs, int numMPs,
     theSP_Iter = new SingleDomSP_Iter(theSPs);
     thePC_Iter = new SingleDomPC_Iter(thePCs);
     theMP_Iter = new SingleDomMP_Iter(theMPs);
+    theEQ_Iter = new SingleDomEQ_Iter(theEQs);
     theLoadPatternIter = new LoadPatternIter(theLoadPatterns);
     allSP_Iter = new SingleDomAllSP_Iter(*this);
     theParamIter = new SingleDomParamIter(theParameters);
     
     // check that there was space to create the data structures    
     if (theElements ==0 || theNodes == 0 || 
-	theSPs == 0 || theMPs == 0 || thePCs == 0 ||
+	theSPs == 0 || theMPs == 0 || thePCs == 0 || theEQs == 0 ||
 	theEleIter == 0 || theNodIter == 0 || 
-	theMP_Iter == 0 || theSP_Iter == 0 || thePC_Iter == 0 ||
+	theMP_Iter == 0 || theSP_Iter == 0 || thePC_Iter == 0 || theEQ_Iter == 0 ||
 	theLoadPatterns == 0 || theLoadPatternIter == 0 ||
 	theParameters == 0) {	
 
@@ -198,20 +209,23 @@ Domain::Domain(TaggedObjectStorage &theNodesStorage,
 	       TaggedObjectStorage &theElementsStorage,
 	       TaggedObjectStorage &theMPsStorage,
 	       TaggedObjectStorage &theSPsStorage,
+	       TaggedObjectStorage &theEQsStorage,
 	       TaggedObjectStorage &theLoadPatternsStorage)
 :theRecorders(0), numRecorders(0),
  currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
  hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
- dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbLPs(0), dbParam(0),
+ dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
  theElementGraph(0), 
  theElements(&theElementsStorage),
  theNodes(&theNodesStorage),
  theSPs(&theSPsStorage),
  theMPs(&theMPsStorage), 
+ theEQs(&theEQsStorage), 
  theLoadPatterns(&theLoadPatternsStorage),
- theRegions(0), numRegions(0), commitTag(0),
+ theRegions(0), numRegions(0), commitTag(0), initBounds(true), resetBounds(false),
  theBounds(6), theEigenvalues(0), theEigenvalueSetTime(0), 
+ theModalProperties(0),
  theModalDampingFactors(0), inclModalMatrix(false),
  lastChannel(0),paramIndex(0), paramSize(0), numParameters(0)
 {
@@ -224,6 +238,7 @@ Domain::Domain(TaggedObjectStorage &theNodesStorage,
     theSP_Iter = new SingleDomSP_Iter(theSPs);
     thePC_Iter = new SingleDomPC_Iter(thePCs);
     theMP_Iter = new SingleDomMP_Iter(theMPs);
+    theEQ_Iter = new SingleDomEQ_Iter(theEQs);
     theLoadPatternIter = new LoadPatternIter(theLoadPatterns);
     allSP_Iter = new SingleDomAllSP_Iter(*this);
     theParameters   = new MapOfTaggedObjects();    
@@ -234,6 +249,7 @@ Domain::Domain(TaggedObjectStorage &theNodesStorage,
 	theNodes->getNumComponents() != 0 ||
 	theSPs->getNumComponents() != 0 ||
 	theMPs->getNumComponents() != 0 ||
+	theEQs->getNumComponents() != 0 ||
 	theLoadPatterns->getNumComponents() != 0 ) {
 
 	opserr << ("Domain::Domain(&, & ...) - out of memory\n");	
@@ -241,9 +257,9 @@ Domain::Domain(TaggedObjectStorage &theNodesStorage,
 	
     // check that there was space to create the data structures    
     if (theElements ==0 || theNodes == 0 || 
-	theSPs == 0 || theMPs == 0 || thePCs == 0 ||
+	theSPs == 0 || theMPs == 0 || thePCs == 0 || theEQs == 0 ||
 	theEleIter == 0 || theNodIter == 0 ||
-	theMP_Iter == 0 || theSP_Iter == 0 || thePC_Iter == 0 ||
+	theMP_Iter == 0 || theSP_Iter == 0 || thePC_Iter == 0 || theEQ_Iter == 0 ||
 	theLoadPatterns == 0 || theLoadPatternIter == 0) { 
     
 	opserr << "FATAL Domain::Domain(TaggedObjectStorage, ...) - ";
@@ -265,11 +281,12 @@ Domain::Domain(TaggedObjectStorage &theStorage)
 :theRecorders(0), numRecorders(0),
  currentTime(0.0), committedTime(0.0), dT(0.0), currentGeoTag(0),
  hasDomainChangedFlag(false), theDbTag(0), lastGeoSendTag(-1),
- dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbLPs(0), dbParam(0),
+ dbEle(0), dbNod(0), dbSPs(0), dbPCs(0), dbMPs(0), dbEQs(0), dbLPs(0), dbParam(0),
  eleGraphBuiltFlag(false), nodeGraphBuiltFlag(false), theNodeGraph(0), 
  theElementGraph(0), 
- theRegions(0), numRegions(0), commitTag(0),
+ theRegions(0), numRegions(0), commitTag(0),initBounds(true), resetBounds(false),
  theBounds(6), theEigenvalues(0), theEigenvalueSetTime(0), 
+ theModalProperties(0),
  theModalDampingFactors(0), inclModalMatrix(false),
  lastChannel(0),paramIndex(0), paramSize(0), numParameters(0)
 {
@@ -280,6 +297,7 @@ Domain::Domain(TaggedObjectStorage &theStorage)
     theSPs      = theStorage.getEmptyCopy();
     thePCs      = theStorage.getEmptyCopy();
     theMPs      = theStorage.getEmptyCopy();
+    theEQs      = theStorage.getEmptyCopy();
     theLoadPatterns = theStorage.getEmptyCopy();    
     theParameters   = theStorage.getEmptyCopy();    
 
@@ -289,15 +307,16 @@ Domain::Domain(TaggedObjectStorage &theStorage)
     theSP_Iter = new SingleDomSP_Iter(theSPs);
     thePC_Iter = new SingleDomPC_Iter(thePCs);
     theMP_Iter = new SingleDomMP_Iter(theMPs);
+    theEQ_Iter = new SingleDomEQ_Iter(theEQs);
     theLoadPatternIter = new LoadPatternIter(theLoadPatterns);
     allSP_Iter = new SingleDomAllSP_Iter(*this);
     theParamIter = new SingleDomParamIter(theParameters);
 
     // check that there was space to create the data structures    
     if (theElements ==0 || theNodes == 0 || 
-	theSPs == 0 || theMPs == 0 || thePCs == 0 ||
+	theSPs == 0 || theMPs == 0 || thePCs == 0 || theEQs == 0 ||
 	theEleIter == 0 || theNodIter == 0 ||
-	theMP_Iter == 0 || theSP_Iter == 0 || thePC_Iter == 0 ||
+	theMP_Iter == 0 || theSP_Iter == 0 || thePC_Iter == 0 || theEQ_Iter == 0 ||
 	theLoadPatterns == 0 || theLoadPatternIter == 0 ||
 	theParameters == 0) { 
 	
@@ -311,7 +330,7 @@ Domain::Domain(TaggedObjectStorage &theStorage)
     theBounds(4) = 0;    
     theBounds(5) = 0;            
 
-    dbEle =0; dbNod =0; dbSPs =0; dbPCs = 0; dbMPs =0; dbLPs = 0; dbParam = 0;
+    dbEle =0; dbNod =0; dbSPs =0; dbPCs = 0; dbMPs =0; dbEQs = 0; dbLPs = 0; dbParam = 0;
 }
 
 
@@ -346,11 +365,17 @@ Domain::~Domain()
   if (theMPs != 0)
     delete theMPs;
   
+  if (theEQs != 0)
+    delete theEQs;
+  
   if (theLoadPatterns != 0)
     delete theLoadPatterns;
 
   if (theParameters != 0)
     delete theParameters;
+
+  if (paramIndex != 0)
+    delete [] paramIndex;
   
   if (theEleIter != 0)
     delete theEleIter;
@@ -367,6 +392,9 @@ Domain::~Domain()
   if (theMP_Iter != 0)
     delete theMP_Iter;
   
+  if (theEQ_Iter != 0)
+    delete theEQ_Iter;
+  
   if (allSP_Iter != 0)
     delete allSP_Iter;
   
@@ -375,6 +403,9 @@ Domain::~Domain()
 
   if (theEigenvalues != 0)
     delete theEigenvalues;
+
+  if (theModalProperties != 0)
+    delete theModalProperties;
 
   if (theLoadPatternIter != 0)
       delete theLoadPatternIter;
@@ -432,7 +463,7 @@ Domain::addElement(Element *element)
   // check if an Element with a similar tag already exists in the Domain
   TaggedObject *other = theElements->getComponentPtr(eleTag);
   if (other != 0) {
-    opserr << "Domain::addElement - element with tag " << eleTag << "already exists in model\n"; 
+    opserr << "Domain::addElement - element with tag " << eleTag << " already exists in model\n"; 
     return false;
   }
 
@@ -470,7 +501,7 @@ Domain::addNode(Node * node)
 
   TaggedObject *other = theNodes->getComponentPtr(nodTag);
   if (other != 0) {
-    opserr << "Domain::addNode - node with tag " << nodTag << "already exists in model\n"; 
+    opserr << "Domain::addNode - node with tag " << nodTag << " already exists in model\n"; 
     return false;
   }
   
@@ -478,27 +509,48 @@ Domain::addNode(Node * node)
   if (result == true) {
       node->setDomain(this);
       this->domainChange();
-      
-      // see if the physical bounds are changed
-      // note this assumes 0,0,0,0,0,0 as startup min,max values
-      const Vector &crds = node->getCrds();
-      int dim = crds.Size();
-      if (dim >= 1) {
-	  double x = crds(0);
-	  if (x < theBounds(0)) theBounds(0) = x;
-	  if (x > theBounds(3)) theBounds(3) = x;
-      } 
-      if (dim >= 2) {
-	  double y = crds(1);
-	  if (y < theBounds(1)) theBounds(1) = y;
-	  if (y > theBounds(4)) theBounds(4) = y;	  
-      } 
-      if (dim == 3) {
-	  double z = crds(2);
-	  if (z < theBounds(2)) theBounds(2) = z;
-	  if (z > theBounds(5)) theBounds(5) = z;	  
+
+      if (!resetBounds) {
+          // see if the physical bounds are changed
+          // note this assumes 0,0,0,0,0,0 as startup min,max values
+          const Vector& crds = node->getCrds();
+          int dim = crds.Size();
+          if (initBounds) {
+              if (dim >= 1) {
+                  double x = crds(0);
+                  theBounds(0) = x;
+                  theBounds(3) = x;
+              }
+              if (dim >= 2) {
+                  double y = crds(1);
+                  theBounds(1) = y;
+                  theBounds(4) = y;
+              }
+              if (dim == 3) {
+                  double z = crds(2);
+                  theBounds(2) = z;
+                  theBounds(5) = z;
+              }
+              initBounds = false;
+          }
+          else {
+              if (dim >= 1) {
+                  double x = crds(0);
+                  if (x < theBounds(0)) theBounds(0) = x;
+                  if (x > theBounds(3)) theBounds(3) = x;
+              }
+              if (dim >= 2) {
+                  double y = crds(1);
+                  if (y < theBounds(1)) theBounds(1) = y;
+                  if (y > theBounds(4)) theBounds(4) = y;
+              }
+              if (dim == 3) {
+                  double z = crds(2);
+                  if (z < theBounds(2)) theBounds(2) = z;
+                  if (z > theBounds(5)) theBounds(5) = z;
+              }
+          }
       }
-      
   } else
     opserr << "Domain::addNode - node with tag " << nodTag << "could not be added to container\n";
 
@@ -557,7 +609,7 @@ Domain::addSP_Constraint(SP_Constraint *spConstraint)
   TaggedObject *other = theSPs->getComponentPtr(tag);
   if (other != 0) {
     opserr << "Domain::addSP_Constraint - cannot add as constraint with tag " << 
-      tag << "already exists in model\n";             
+      tag << " already exists in model\n";             
     spConstraint->Print(opserr);
 
     return false;
@@ -599,7 +651,7 @@ Domain::addPressure_Constraint(Pressure_Constraint *pConstraint)
     TaggedObject *other = thePCs->getComponentPtr(tag);
     if (other != 0) {
         opserr << "Domain::addPressure_Constraint - cannot add as constraint with tag";
-        opserr << tag << "already exists in model\n";             
+        opserr << tag << " already exists in model\n";             
         return false;
     }
   
@@ -714,7 +766,7 @@ Domain::addMP_Constraint(MP_Constraint *mpConstraint)
   TaggedObject *other = theMPs->getComponentPtr(tag);
   if (other != 0) {
     opserr << "Domain::addMP_Constraint - cannot add as constraint with tag" <<
-      tag << "already exists in model";             
+      tag << " already exists in model";             
 			      
     return false;
   }
@@ -730,6 +782,52 @@ Domain::addMP_Constraint(MP_Constraint *mpConstraint)
   return result;
 }
 
+bool
+Domain::addEQ_Constraint(EQ_Constraint *eqConstraint)
+{
+//#ifdef _G3DEBUG
+    // perform the checks
+    int nodeConstrained = eqConstraint->getNodeConstrained();
+    Node *nodePtr = this->getNode(nodeConstrained);
+    if (nodePtr == 0) {
+      opserr << "Domain::addEQ_Constraint -cannot add as constrained node with tag" <<
+	nodeConstrained << "does not exist in model\n";       		
+      return false;
+    }
+    
+    const ID& nodeRetained = eqConstraint->getNodeRetained();      
+    for (int i = 0; i < nodeRetained.Size(); ++i) {
+      nodePtr = this->getNode(nodeRetained(i));
+      if (nodePtr == 0) {
+        opserr << "Domain::addEQ_Constraint - cannot add as retained node with tag" <<
+          nodeRetained << "does not exist in model\n"; 	
+        return false;
+      }      
+    }
+    
+//#endif
+
+  // check that no other object with similar tag exists in model
+  int tag = eqConstraint->getTag();
+  TaggedObject *other = theEQs->getComponentPtr(tag);
+  if (other != 0) {
+    opserr << "Domain::addEQ_Constraint - cannot add as constraint with tag" <<
+      tag << " already exists in model";             
+			      
+    return false;
+  }
+  
+  bool result = theEQs->addComponent(eqConstraint);
+  if (result == true) {
+      eqConstraint->setDomain(this);
+      this->domainChange();
+  } else
+    opserr << "Domain::addEQ_Constraint - cannot add constraint with tag" << 
+      tag << "to the container\n";                   
+  
+  return result;
+}
+
 bool 
 Domain::addLoadPattern(LoadPattern *load)
 {
@@ -738,21 +836,28 @@ Domain::addLoadPattern(LoadPattern *load)
     TaggedObject *other = theLoadPatterns->getComponentPtr(tag);
     if (other != 0) {
       opserr << "Domain::addLoadPattern - cannot add as LoadPattern with tag" <<
-	tag << "already exists in model\n";             
+	tag << " already exists in model\n";             
 				
       return false;
     }    
 
-    // now we add the load pattern to the container for load pattrens
+    int numSPs = 0;
+    SP_Constraint *theSP_Constraint;
+    SP_ConstraintIter &theSP_Constraints = load->getSPs();
+    while ((theSP_Constraint = theSP_Constraints()) != 0)
+      numSPs++;
+    
+    // now we add the load pattern to the container for load patterns
     bool result = theLoadPatterns->addComponent(load);
     if (result == true) {
 	load->setDomain(this);
-	this->domainChange();
+	if (numSPs > 0)
+	  this->domainChange();
     }
     else 
       opserr << "Domain::addLoadPattern - cannot add LoadPattern with tag" <<
 	tag << "to the container\n";                   	
-			      
+
     return result;
 }    
 
@@ -761,16 +866,18 @@ Domain::addParameter(Parameter *theParam)
 {
   int paramTag = theParam->getTag();
 
-  if (paramTag == 0) {
-    // don't add it .. just invoke setDomain on the parameter
-    theParam->setDomain(this);
-    return true;
-  }
+  // Commenting out bc setDomain is done below for all parameters -- MHS
+  // We need to be able to have tag=0 for parameters just like nodes, elements, etc.
+  //if (paramTag == 0) {
+  //  // don't add it .. just invoke setDomain on the parameter
+  //  theParam->setDomain(this);
+  //  return true;
+  //}
 
   // check if a Parameter with a similar tag already exists in the Domain
   TaggedObject *other = theParameters->getComponentPtr(paramTag);
   if (other != 0) {
-    opserr << "Domain::addParameter - parameter with tag " << paramTag << "already exists in model\n"; 
+    opserr << "Domain::addParameter - parameter with tag " << paramTag << " already exists in model\n"; 
     return false;
   }
 
@@ -868,30 +975,30 @@ Domain::addNodalLoad(NodalLoad *load, int pattern)
     int nodTag = load->getNodeTag();
     Node *res = this->getNode(nodTag);
     if (res == 0) {
-      opserr << "Domain::addNodalLoad() HI - no node with tag " << nodTag << 
-	"exits in  the model, not adding the nodal load"  << *load << endln;
+      opserr << "Domain::addNodalLoad() - no node with tag " << nodTag << 
+	" exists in the model, not adding the nodal load "  << *load << endln;
 	return false;
     }
 
     // now add it to the pattern
     TaggedObject *thePattern = theLoadPatterns->getComponentPtr(pattern);
     if (thePattern == 0) {
-      opserr << "Domain::addNodalLoad() - no pattern with tag" << 
-	pattern << "in  the model, not adding the nodal load"  << *load << endln;
+      opserr << "Domain::addNodalLoad() - no pattern with tag " << 
+	pattern << " in the model, not adding the nodal load "  << *load << endln;
       
 	return false;
     }
     LoadPattern *theLoadPattern = (LoadPattern *)thePattern;
     bool result = theLoadPattern->addNodalLoad(load);
     if (result == false) {
-      opserr << "Domain::addNodalLoad() - pattern with tag" << 
-	pattern << "could not add the load" << *load << endln;
+      opserr << "Domain::addNodalLoad() - pattern with tag " << 
+	pattern << " could not add the load " << *load << endln;
 				
       return false;
     }
 
     load->setDomain(this);    // done in LoadPattern::addNodalLoad()
-    this->domainChange();
+    //this->domainChange(); // a nodal load does not change the domain
 
     return result;
 }    
@@ -977,12 +1084,13 @@ Domain::clearAll(void) {
   this->setModalDampingFactors(0);
 
   // set the bounds around the origin
+  initBounds = true;
   theBounds(0) = 0;
   theBounds(1) = 0;
   theBounds(2) = 0;
   theBounds(3) = 0;
-  theBounds(4) = 0;    
-  theBounds(5) = 0;        
+  theBounds(4) = 0;
+  theBounds(5) = 0;
   
   currentGeoTag = 0;
   lastGeoSendTag = -1;
@@ -992,7 +1100,7 @@ Domain::clearAll(void) {
   nodeGraphBuiltFlag = false;
   eleGraphBuiltFlag = false;
   
-  dbEle =0; dbNod =0; dbSPs =0; dbPCs = 0; dbMPs =0; dbLPs = 0; dbParam = 0;
+  dbEle =0; dbNod =0; dbSPs =0; dbPCs = 0; dbMPs = 0; dbEQs = 0; dbLPs = 0; dbParam = 0;
 
   currentGeoTag = 0;
   lastGeoSendTag = -1;
@@ -1011,7 +1119,7 @@ Domain::clearAll(void) {
     delete theElementGraph;
   theElementGraph = 0;
   
-  dbEle =0; dbNod =0; dbSPs =0; dbPCs = 0; dbMPs =0; dbLPs = 0; dbParam = 0;
+  dbEle =0; dbNod =0; dbSPs =0; dbPCs = 0; dbMPs = 0; dbEQs = 0; dbLPs = 0; dbParam = 0;
 }
 
 
@@ -1047,11 +1155,16 @@ Domain::removeNode(int tag)
 
   // mark the domain has having changed 
   this->domainChange();
+
+  // adjust node bounds 
+  resetBounds = true;
   
   // perform a downward cast to a Node (safe as only Node added to
   // this container and return the result of the cast
   Node *result = (Node *)mc;
   // result->setDomain(0);
+  
+
   return result;
 }
 
@@ -1190,6 +1303,59 @@ Domain::removeMP_Constraints(int nodeTag)
   for (int i=0; i<sizeTags; i++) {
     int  tag = tagsToRemove(i);
     TaggedObject *mc = theMPs->removeComponent(tag);
+    if (mc != 0)
+      delete mc;
+  }
+    
+  // mark the domain as having changed    
+  this->domainChange();
+    
+  return sizeTags;
+}    
+
+
+EQ_Constraint *
+Domain::removeEQ_Constraint(int tag)
+{
+    // remove the object from the container        
+    TaggedObject *mc = theMPs->removeComponent(tag);
+    
+    // if not there return 0    
+    if (mc == 0) 
+	return 0;
+
+    // mark the domain as having changed    
+    this->domainChange();
+    
+    // perform a downward cast, set the objects domain pointer to 0
+    // and return the result of the cast        
+    EQ_Constraint *result = (EQ_Constraint *)mc;
+    // result->setDomain(0);
+    return result;
+}    
+
+
+int
+Domain::removeEQ_Constraints(int nodeTag)
+{
+  ID tagsToRemove(0); int sizeTags = 0;
+  EQ_Constraint *theEQ = 0;
+  EQ_ConstraintIter &theEQIter = this->getEQs();
+  while ((theEQ = theEQIter()) != 0) {
+    int cNode = theEQ->getNodeConstrained();
+    if (cNode == nodeTag) {
+      int eqTag = theEQ->getTag();
+      tagsToRemove[sizeTags] = eqTag;
+      sizeTags++;
+    }
+  }
+
+  if (sizeTags == 0)
+    return 0;
+
+  for (int i=0; i<sizeTags; i++) {
+    int  tag = tagsToRemove(i);
+    TaggedObject *mc = theEQs->removeComponent(tag);
     if (mc != 0)
       delete mc;
   }
@@ -1392,6 +1558,14 @@ Domain::getMPs()
 }
 
 
+EQ_ConstraintIter &
+Domain::getEQs()
+{
+    theEQ_Iter->reset();
+    return *theEQ_Iter;
+}
+
+
 LoadPatternIter &
 Domain::getLoadPatterns()
 {
@@ -1473,6 +1647,18 @@ Domain::getMP_Constraint(int tag)
   return result;
 }
 
+EQ_Constraint *
+Domain::getEQ_Constraint(int tag) 
+{
+  TaggedObject *mc = theEQs->getComponentPtr(tag);
+
+  // if not there return 0 otherwise perform a cast and return that
+  if (mc == 0) 
+      return 0;
+  EQ_Constraint *result = (EQ_Constraint *)mc;
+  return result;
+}
+
 Parameter *
 Domain::getParameter(int tag) 
 {
@@ -1535,6 +1721,12 @@ Domain::getCurrentTime(void) const
     return currentTime;
 }
 
+double
+Domain::getDT(void) const
+{
+    return dT;
+}
+
 int
 Domain::getCommitTag(void) const
 {
@@ -1572,6 +1764,12 @@ Domain::getNumMPs(void) const
 }
 
 int 
+Domain::getNumEQs(void) const
+{
+    return theEQs->getNumComponents();
+}
+
+int 
 Domain::getNumLoadPatterns(void) const
 {
     return theLoadPatterns->getNumComponents();
@@ -1586,6 +1784,63 @@ Domain::getNumParameters(void) const
 const Vector &
 Domain::getPhysicalBounds(void)
 {
+    // reset bounds if nodes were deleted
+    if (resetBounds) {
+        initBounds = true;
+        theBounds(0) = 0;
+        theBounds(1) = 0;
+        theBounds(2) = 0;
+        theBounds(3) = 0;
+        theBounds(4) = 0;
+        theBounds(5) = 0;
+        if (theNodes->getNumComponents() != 0) {
+            initBounds = false;
+            Node* nodePtr;
+            NodeIter& theNodeIter = this->getNodes();
+            // initialize with first node
+            nodePtr = theNodeIter();
+            const Vector& crds = nodePtr->getCrds();
+            int dim = crds.Size();
+            double x, y, z;
+            if (dim >= 1) {
+                x = crds(0);
+                theBounds(0) = x;
+                theBounds(3) = x;
+            }
+            if (dim >= 2) {
+                y = crds(1);
+                theBounds(1) = y;
+                theBounds(4) = y;
+            }
+            if (dim == 3) {
+                z = crds(2);
+                theBounds(2) = z;
+                theBounds(5) = z;
+            }
+            // adjust for other nodes
+            while ((nodePtr = theNodeIter()) != 0) {
+                const Vector& crds = nodePtr->getCrds();
+                dim = crds.Size();
+                if (dim >= 1) {
+                    x = crds(0);
+                    if (x < theBounds(0)) theBounds(0) = x;
+                    if (x > theBounds(3)) theBounds(3) = x;
+                }
+                if (dim >= 2) {
+                    y = crds(1);
+                    if (y < theBounds(1)) theBounds(1) = y;
+                    if (y > theBounds(4)) theBounds(4) = y;
+                }
+                if (dim == 3) {
+                    z = crds(2);
+                    if (z < theBounds(2)) theBounds(2) = z;
+                    if (z > theBounds(5)) theBounds(5) = z;
+                }
+            }
+        }
+        resetBounds = false;
+    }
+    
     return theBounds;
 }
 
@@ -1751,6 +2006,17 @@ Domain::setCommittedTime(double newTime)
     dT = currentTime - committedTime;
 }
 
+void
+Domain::setCreep(int newCreep)
+{
+  ops_Creep = newCreep;
+}
+
+int
+Domain::getCreep(void) const
+{
+  return ops_Creep;
+}
 
 void
 Domain::applyLoad(double timeStep)
@@ -1789,6 +2055,11 @@ Domain::applyLoad(double timeStep)
     MP_Constraint *theMP;
     while ((theMP = theMPs()) != 0)
       theMP->applyConstraint(timeStep);
+    
+    EQ_ConstraintIter &theEQs = this->getEQs();
+    EQ_Constraint *theEQ;
+    while ((theEQ = theEQs()) != 0)
+      theEQ->applyConstraint(timeStep);
     
     SP_ConstraintIter &theSPs = this->getSPs();
     SP_Constraint *theSP;
@@ -2102,6 +2373,36 @@ Domain::getTimeEigenvaluesSet(void)
   return theEigenvalueSetTime;
 }
 
+void Domain::setModalProperties(const DomainModalProperties& dmp)
+{
+    if (theModalProperties) {
+        *theModalProperties = dmp;
+    }
+    else {
+        theModalProperties = new DomainModalProperties(dmp);
+    }
+}
+
+void Domain::unsetModalProperties(void)
+{
+    if (theModalProperties) {
+        delete theModalProperties;
+        theModalProperties = nullptr;
+    }
+}
+
+int Domain::getModalProperties(DomainModalProperties &dmp) const
+{
+    if (theModalProperties == 0) {
+      opserr << "Domain::getModalProperties - DomainModalProperties were never set" << endln;
+      return -1;
+    }
+    else {
+      dmp = *theModalProperties;
+      return 0;
+    }
+}
+
 int
 Domain::setModalDampingFactors(Vector *theValues, bool inclMatrix)
 {
@@ -2210,8 +2511,9 @@ Domain::Print(OPS_Stream &s, int flag)
       if (numPrinted < numToPrint)
 	s << ",\n";
       else
-	s << "\n\t\t],\n";
+	s << "\n";
     }
+    s<<"\t\t],\n";
 
 
     Element *theEle;
@@ -2225,8 +2527,9 @@ Domain::Print(OPS_Stream &s, int flag)
       if (numPrinted < numToPrint)
 	s << ",\n";
       else
-	s << "\n\t\t]\n";
+	s << "\n";
       }
+	s<<"\t\t]\n";
 
 	s << "\t}\n";
 	s << "}\n";
@@ -2234,12 +2537,11 @@ Domain::Print(OPS_Stream &s, int flag)
 
 	return;
   }
-      
   
   s << "Current Domain Information\n";
-  s << "\tCurrent Time: " << currentTime;
-  s << "\ntCommitted Time: " << committedTime << endln;    
-  s << "NODE DATA: NumNodes: " << theNodes->getNumComponents() << "\n";  
+  s << "\tCurrent Time: " << currentTime << endln;
+  s << "\tCommitted Time: " << committedTime << endln;
+  s << "NODE DATA: NumNodes: " << theNodes->getNumComponents() << "\n";
   theNodes->Print(s, flag);
   
   s << "ELEMENT DATA: NumEle: " << theElements->getNumComponents() << "\n";
@@ -2252,6 +2554,9 @@ Domain::Print(OPS_Stream &s, int flag)
   thePCs->Print(s, flag);
   
   s << "\nMP_Constraints: numConstraints: " << theMPs->getNumComponents() << "\n";
+  theMPs->Print(s, flag);
+  
+  s << "\nEQ_Constraints: numConstraints: " << theEQs->getNumComponents() << "\n";
   theMPs->Print(s, flag);
   
   s << "\nLOAD PATTERNS: numPatterns: " << theLoadPatterns->getNumComponents() << "\n\n";
@@ -2339,6 +2644,15 @@ Domain::removeRecorders(void)
   
     theRecorders = 0;
     numRecorders = 0;
+    return 0;
+}
+
+int Domain::flushRecorders() {
+    for (int i = 0; i < numRecorders; i++) {
+      if (theRecorders[i] != 0) {
+      theRecorders[i]->flush();
+      }
+    }
     return 0;
 }
 
@@ -2445,7 +2759,7 @@ Domain::buildEleGraph(Graph *theEleGraph)
       if (theEleToVertexMapEle == theEleToVertexMap.end()) {
         theEleToVertexMap.insert(MAP_INT_TYPE(eleTag, count));
 
-        // check if sucessfully added
+        // check if successfully added
         theEleToVertexMapEle = theEleToVertexMap.find(eleTag);
         if (theEleToVertexMapEle == theEleToVertexMap.end()) {
           opserr << "Domain::buildEleGraph - map STL failed to add object with tag : " << eleTag << endln;
@@ -2457,11 +2771,11 @@ Domain::buildEleGraph(Graph *theEleGraph)
     }
 
     //
-    // We now need to determine which elements are asssociated with each node.
+    // We now need to determine which elements are associated with each node.
     // As this info is not in the Node interface we must build it;
     //
     // again we will use an stl map, index will be nodeTag, object will be Vertex
-    // do using vertices for each node, when we addVertex at thes nodes we
+    // do using vertices for each node, when we addVertex at these nodes we
     // will not be adding vertices but element tags.
     //
 
@@ -2488,7 +2802,7 @@ Domain::buildEleGraph(Graph *theEleGraph)
       if (theNodeEle == theNodeToVertexMap.end()) {
         theNodeToVertexMap.insert(MAP_ID_TYPE(nodeTag, eleTags));
 
-        // check if sucessfully added
+        // check if successfully added
         theNodeEle = theNodeToVertexMap.find(nodeTag);
         if (theNodeEle == theNodeToVertexMap.end()) {
           opserr << "Domain::buildEleGraph - map STL failed to add object with tag : " << nodeTag << endln;
@@ -2643,22 +2957,24 @@ Domain::sendSelf(int cTag, Channel &theChannel)
 
   // first we send info about the current domain flag and the number of
   // elements, nodes, constraints and load patterns currently in the domain
-  int numEle, numNod, numSPs, numPCs, numMPs, numLPs, numParam;
+  int numEle, numNod, numSPs, numPCs, numMPs, numEQs, numLPs, numParam;
   numNod = theNodes->getNumComponents();
   numEle = theElements->getNumComponents();
   numSPs = theSPs->getNumComponents();
   numPCs = thePCs->getNumComponents();
   numMPs = theMPs->getNumComponents();  
+  numEQs = theEQs->getNumComponents();  
   numLPs = theLoadPatterns->getNumComponents();
   numParam = theParameters->getNumComponents();
 
-  ID domainData(15);
+  ID domainData(17);
   domainData(0) = currentGeoTag;
   domainData(1) = numNod;
   domainData(2) = numEle;
   domainData(3) = numSPs;
   domainData(13) = numPCs;
   domainData(4) = numMPs;
+  domainData(15) = numEQs;
   domainData(5) = numLPs;
   domainData(11) = numParam;
 
@@ -2671,6 +2987,7 @@ Domain::sendSelf(int cTag, Channel &theChannel)
     dbSPs = theChannel.getDbTag();
     dbPCs = theChannel.getDbTag();
     dbMPs = theChannel.getDbTag();
+    dbEQs = theChannel.getDbTag();
     dbLPs = theChannel.getDbTag();
     dbParam = theChannel.getDbTag();
   } 
@@ -2680,6 +2997,7 @@ Domain::sendSelf(int cTag, Channel &theChannel)
   domainData(8) = dbSPs;
   domainData(14) = dbPCs;
   domainData(9) = dbMPs;
+  domainData(16) = dbEQs;
   domainData(10) = dbLPs;
   domainData(12) = dbParam;
 
@@ -2752,7 +3070,7 @@ Domain::sendSelf(int cTag, Channel &theChannel)
     }
 
     // we do the same for elements as we did for nodes above .. see comments
-    // for nodes if you can't figure whats going on!
+    // for nodes if you can't figure what's going on!
 
     if (numEle != 0) {
       ID elementData(numEle*2);
@@ -2782,7 +3100,7 @@ Domain::sendSelf(int cTag, Channel &theChannel)
     }
 
     // we do the same for SP_Constraints as for Nodes above .. see comments
-    // for nodes if you can't figure whats going on!    
+    // for nodes if you can't figure what's going on!    
     
     if (numSPs != 0) {
       ID spData(numSPs*2);
@@ -2811,7 +3129,7 @@ Domain::sendSelf(int cTag, Channel &theChannel)
     }
 
     // we do the same for Pressure_Constraints as for Nodes above .. see comments
-    // for nodes if you can't figure whats going on!    
+    // for nodes if you can't figure what's going on!    
     
     if (numPCs != 0) {
         ID pData(numPCs*2);
@@ -2840,7 +3158,7 @@ Domain::sendSelf(int cTag, Channel &theChannel)
     }
 
     // we do the same for MP_Constraints as for Nodes above .. see comments
-    // for nodes if you can't figure whats going on!    
+    // for nodes if you can't figure what's going on!    
     
     if (numMPs != 0) {
       ID mpData(numMPs*2);
@@ -2868,8 +3186,37 @@ Domain::sendSelf(int cTag, Channel &theChannel)
       }
     }
 
+    // we do the same for EQ_Constraints as for Nodes above .. see comments
+    // for nodes if you can't figure what's going on!    
+    
+    if (numEQs != 0) {
+      ID eqData(numEQs*2);
+      EQ_Constraint *theEQ;
+      EQ_ConstraintIter &theEQs = this->getEQs();
+      int loc = 0;
+    
+      while ((theEQ = theEQs()) != 0) {
+	eqData(loc) = theEQ->getClassTag();
+	int dbTag = theEQ->getDbTag();
+	
+	if (dbTag == 0) {// go get a new tag and setDbTag in ele if this not 0 
+	  dbTag = theChannel.getDbTag();
+	  if (dbTag != 0)
+	    theEQ->setDbTag(dbTag);
+	}
+      
+	eqData(loc+1) = dbTag;
+	loc+=2;
+      }    
+
+      if (theChannel.sendID(dbEQs, currentGeoTag, eqData) < 0) {
+	opserr << "Domain::send - channel failed to send the EQ_Constraint ID\n";
+	return -5;
+      }
+    }
+
     // we do the same for LoadPatterns as we did for Nodes above .. see comments
-    // for nodes if you can't figure whats going on!    
+    // for nodes if you can't figure what's going on!    
 
 
     if (numLPs != 0) {
@@ -2918,9 +3265,9 @@ Domain::sendSelf(int cTag, Channel &theChannel)
 	loc+=2;
       }    
 
-      if (theChannel.sendID(dbLPs, currentGeoTag, paramData) < 0) {
-	opserr << "Domain::send - channel failed to send the LoadPattern ID\n";
-	return -6;
+      if (theChannel.sendID(dbParam, currentGeoTag, paramData) < 0) {
+	opserr << "Domain::send - channel failed to send the Parameter ID\n";
+	return -7;
       }    
   }
     // now so that we don't do this next time if nothing in the domain has changed
@@ -2989,6 +3336,16 @@ Domain::sendSelf(int cTag, Channel &theChannel)
     }
   }    
 
+  // send the equation constraints
+  EQ_Constraint *theEQ;
+  EQ_ConstraintIter &theEQs = this->getEQs();
+  while ((theEQ = theEQs()) != 0) {
+    if (theEQ->sendSelf(commitTag, theChannel) < 0) {
+      opserr << "Domain::send - EQ_Constraint with tag " << theEQ->getTag() << " failed in sendSelf\n";
+      return -10;
+    }
+  }    
+
   // send the load patterns
   LoadPattern *theLP;
   LoadPatternIter &theLPs = this->getLoadPatterns();
@@ -3009,7 +3366,7 @@ Domain::sendSelf(int cTag, Channel &theChannel)
     }
   }  
 
-  // if get here we were successfull
+  // if get here we were successful
   return commitTag;
 }
 
@@ -3022,7 +3379,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
   this->hasDomainChanged();
 
   // first we get the data about the state of the domain for this commitTag
-  ID domainData(15);
+  ID domainData(17);
   if (theChannel.recvID(theDbTag, commitTag, domainData) < 0) {
     opserr << "Domain::recv - channel failed to recv the initial ID\n";
     return -1;
@@ -3039,7 +3396,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
   committedTime = currentTime;
 
   // 
-  // now if the currentGeoTag does not agree with whats in the domain
+  // now if the currentGeoTag does not agree with what's in the domain
   // we must wipe everything in the domain and recreate the domain based on the info from the channel
   //
 
@@ -3059,7 +3416,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
     int geoTag = domainData(0);
 
     int i, loc;
-    int numEle, numNod, numSPs, numPCs, numMPs, numLPs;
+    int numEle, numNod, numSPs, numPCs, numMPs, numEQs, numLPs;
 
     // if receiving set lastGeoSendTag to be equal to currentGeoTag 
     // at time all the data was sent if not we must clear out the objects and rebuild
@@ -3283,6 +3640,47 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
     }
 
     // 
+    // now we rebuild the EQ_Constraints .. same as nodes above .. see above if can't understand!!
+    //
+    
+    numEQs = domainData(15);
+    dbEQs = domainData(16);
+
+    if (numEQs != 0) {
+      ID eqData(2*numEQs);
+
+      if (theChannel.recvID(dbEQs, geoTag, eqData) < 0) {
+	opserr << "Domain::recv - channel failed to recv the EQ_Constraints ID\n";
+	return -2;
+      }
+
+      loc = 0;
+      for (i=0; i<numEQs; i++) {
+	int classTag = eqData(loc);
+	int dbTag = eqData(loc+1);
+      
+	EQ_Constraint *theEQ = theBroker.getNewEQ(classTag);
+	if (theEQ == 0) {
+	  opserr << "Domain::recv - cannot create EQ_Constraint with classTag " << classTag << endln;
+	  return -2;
+	}			
+	theEQ->setDbTag(dbTag);
+      
+	if (theEQ->recvSelf(commitTag, theChannel, theBroker) < 0) {
+	  opserr << "Domain::recv - EQ_Constraint with dbTag " << dbTag << " failed in recvSelf\n";
+	  return -2;
+	}			
+
+	if (this->addEQ_Constraint(theEQ) == false) {
+	  opserr << "Domain::recv - could not add EQ_Constraint with tag " << theEQ->getTag() << " into domain!\n";
+	  return -3;
+	}			
+	
+	loc+=2;
+      }
+    }
+
+    // 
     // now we rebuild the LoadPatterns .. same as nodes above .. see above if can't understand!!
     //
     
@@ -3293,7 +3691,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
       ID lpData(2*numLPs);
       
       if (theChannel.recvID(dbLPs, geoTag, lpData) < 0) {
-	opserr << "Domain::recv - channel failed to recv the MP_Constraints ID\n";
+	opserr << "Domain::recv - channel failed to recv the LoadPatterns ID\n";
 	return -2;
       }
 
@@ -3304,7 +3702,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 
 	LoadPattern *theLP = theBroker.getNewLoadPattern(classTag);
 	if (theLP == 0) {
-	  opserr << "Domain::recv - cannot create MP_Constraint with classTag  " << classTag << endln;
+	  opserr << "Domain::recv - cannot create LoadPattern with classTag  " << classTag << endln;
 	  return -2;
 	}			
 	theLP->setDbTag(dbTag);
@@ -3331,7 +3729,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
       ID paramData(2*numParameters);
       
       if (theChannel.recvID(dbParameters, geoTag, paramData) < 0) {
-	opserr << "Domain::recv - channel failed to recv the MP_Constraints ID\n";
+	opserr << "Domain::recv - channel failed to recv the Parameters ID\n";
 	return -2;
       }
 
@@ -3342,7 +3740,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 
 	Parameter *theParameter = theBroker.getParameter(classTag);
 	if (theParameter == 0) {
-	  opserr << "Domain::recv - cannot create MP_Constraint with classTag  " << classTag << endln;
+	  opserr << "Domain::recv - cannot create Parameter with classTag  " << classTag << endln;
 	  return -2;
 	}			
 	theParameter->setDbTag(dbTag);
@@ -3353,7 +3751,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 	}			
 
 	if (this->addParameter(theParameter) == false) {
-	  opserr << "Domain::recv - could not add LoadPattern with tag " << theParameter->getTag() <<  " into the Domain\n";
+	  opserr << "Domain::recv - could not add Parameter with tag " << theParameter->getTag() <<  " into the Domain\n";
 	  return -3;
 	}			
 
@@ -3420,6 +3818,15 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
       }
     }    
 
+    EQ_Constraint *theEQ;
+    EQ_ConstraintIter &theEQs = this->getEQs();
+    while ((theEQ = theEQs()) != 0) {
+      if (theEQ->recvSelf(commitTag, theChannel, theBroker) < 0) {
+	opserr << "Domain::recv - EQ_Constraint with tag " << theEQ->getTag() << " failed in recvSelf\n";
+	return -10;
+      }
+    }    
+
     LoadPattern *theLP;
     LoadPatternIter &theLPs = this->getLoadPatterns();
     while ((theLP = theLPs()) != 0) {
@@ -3442,7 +3849,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
   // now set the domains lastGeoSendTag and currentDomainChangedFlag
   lastGeoSendTag = currentGeoTag;  
 
-  // if get here we were successfull
+  // if get here we were successful
   return 0;
 }
 
@@ -3494,4 +3901,62 @@ Domain::calculateNodalReactions(int flag)
     if (theElement->isSubdomain() == false)
       theElement->addResistingForceToNodalReaction(flag);
   return 0;
+}
+
+//added by SAJalali
+Recorder*
+Domain::getRecorder(int tag)
+{
+	Recorder* res = 0;
+
+	// invoke record on all recorders
+	for (int i = 0; i < numRecorders; i++)
+	{
+		if (theRecorders[i] == 0)
+			break;
+		if (theRecorders[i]->getTag() == tag)
+		{
+			res = theRecorders[i];
+			break;
+		}
+	}
+
+	return res;
+}
+
+
+
+
+int Domain::activateElements(const ID& elementList)
+{
+    ElementIter& iter = getElements();
+    Element* theElement;
+    for (int i = 0; i < elementList.Size(); ++i)
+    {
+        int eleTag = elementList(i);
+        theElement = this->getElement(eleTag);
+        if (theElement != 0)
+        {
+            theElement->activate();
+        }
+    }
+    return 0;
+}
+
+
+
+int Domain::deactivateElements(const ID& elementList)
+{
+    // ElementIter& iter = getElements();
+    Element* theElement;
+    for (int i = 0; i < elementList.Size(); ++i)
+    {
+        int eleTag = elementList(i);
+        theElement = this->getElement(eleTag);
+        if (theElement != 0)
+        {
+            theElement->deactivate();
+        }
+    }
+    return 0;
 }
