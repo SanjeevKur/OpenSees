@@ -73,6 +73,7 @@
 #include <Domain.h> //Added by AMK to get current Domain time;
 #include <MaterialResponse.h>
 #include <Vector.h>
+#include <ID.h>
 
 
 	static int numTDConcrete = 0;
@@ -510,7 +511,17 @@ TDConcreteEXP::revertToStart(void)
 int 
 TDConcreteEXP::sendSelf(int commitTag, Channel &theChannel)
 {
-  static Vector data(14);
+  // the history the creep sum reads has count+1 entries: the step count goes
+  // first, so that recvSelf can size what follows
+  int numHist = (count < 5000) ? count + 1 : 5000;
+  static ID idata(1);
+  idata(0) = count;
+  if (theChannel.sendID(this->getDbTag(), commitTag, idata) < 0) {
+    opserr << "TDConcreteEXP::sendSelf() - failed to send the step count\n";
+    return -1;
+  }
+
+  Vector data(31 + 2*numHist);
   data(0) =ft;    
   data(1) =Ec; 
   data(2) =beta;   
@@ -525,6 +536,30 @@ TDConcreteEXP::sendSelf(int commitTag, Channel &theChannel)
   data(11) = fc;
   data(12) = tcast;
   data(13) = count;
+  // the stress the creep curve is based on, and the committed state (a
+  // restored material comes from the empty constructor, which sets none of it)
+  data(14) = sigCr;
+  data(15) = ecminP;
+  data(16) = ecmaxP;
+  data(17) = deptP;
+  data(18) = epsP;
+  data(19) = sigP;
+  data(20) = eP;
+  data(21) = epsP_total;
+  data(22) = epsP_sh;
+  data(23) = epsP_cr;
+  data(24) = epsP_m;
+  data(25) = crackP_flag;
+  data(26) = Et;
+  data(27) = epsInit;
+  data(28) = sigInit;
+  data(29) = t_load;
+  data(30) = phi_i;
+  // the times and stress increments of the steps, which the creep sum reads
+  for (int i = 0; i < numHist; i++) {
+    data(31 + 2*i) = TIME_i[i];
+    data(32 + 2*i) = DSIG_i[i];
+  }
 
   if (theChannel.sendVector(this->getDbTag(), commitTag, data) < 0) {
     opserr << "TDConcreteEXP::sendSelf() - failed to sendSelf\n";
@@ -537,8 +572,14 @@ int
 TDConcreteEXP::recvSelf(int commitTag, Channel &theChannel, 
 	     FEM_ObjectBroker &theBroker)
 {
+  static ID idata(1);
+  if (theChannel.recvID(this->getDbTag(), commitTag, idata) < 0) {
+    opserr << "TDConcreteEXP::recvSelf() - failed to receive the step count\n";
+    return -1;
+  }
+  int numHist = (idata(0) < 5000) ? idata(0) + 1 : 5000;
 
-  static Vector data(14);
+  Vector data(31 + 2*numHist);
 
   if (theChannel.recvVector(this->getDbTag(), commitTag, data) < 0) {
     opserr << "TDConcreteEXP::recvSelf() - failed to recvSelf\n";
@@ -559,11 +600,39 @@ TDConcreteEXP::recvSelf(int commitTag, Channel &theChannel,
   fc = data(11);
   tcast = data(12);
   count = (int)data(13);
-  
-  e = eP;
-  sig = sigP;
-  eps = epsP;
-  
+  sigCr = data(14);
+  ecminP = data(15);
+  ecmaxP = data(16);
+  deptP = data(17);
+  epsP = data(18);
+  sigP = data(19);
+  eP = data(20);
+  epsP_total = data(21);
+  epsP_sh = data(22);
+  epsP_cr = data(23);
+  epsP_m = data(24);
+  crackP_flag = (int)data(25);
+  Et = data(26);
+  epsInit = data(27);
+  sigInit = data(28);
+  t_load = data(29);
+  phi_i = data(30);
+  for (int i = 0; i < numHist; i++) {
+    TIME_i[i] = data(31 + 2*i);
+    DSIG_i[i] = data(32 + 2*i);
+  }
+
+  // the trial state as after a commit (this class's revertToLastCommit
+  // leaves the strain parts as they are)
+  iter = 0;
+  this->revertToLastCommit();
+  eps_total = epsP_total;
+  eps_sh = epsP_sh;
+  eps_cr = epsP_cr;
+  eps_m = epsP_m;
+  ecmax = ecmaxP;
+  crack_flag = crackP_flag;
+
   return 0;
 }
 
