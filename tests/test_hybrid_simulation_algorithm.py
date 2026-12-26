@@ -166,6 +166,9 @@ if earlier:
 else:
    ops.algorithm(*algorithm); ops.analysis('Transient')
 if not earlier:
+   # the set-up of the analysis, in which the _TP kind gives the elements the
+   # state at the start, is made before the detector is on
+   ops.initialize()
    # the detector: from here, every trial strain is reported
    ops.setTime(-100.0); ops.setCreep(1)
 print('MARK', flush=True)
