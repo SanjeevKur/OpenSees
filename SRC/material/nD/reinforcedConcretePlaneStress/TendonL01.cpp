@@ -21,6 +21,60 @@
 #define OPS_Export 
 #include <MaterialResponse.h>
 
+// Intersection of the line  slope*(x - xRef) + fRef  with the tension
+// envelope  Epsr*x/(1+(Epsr*x/fpur)^5)^0.2  for x >= 0, searched from
+// xStart.  The search used to step x by 0.0001 until |difference| <= 1e-2;
+// a step changes the difference by about the envelope's slope times 0.0001
+// (tens of stress units), so it stepped over the root and never stopped.
+// It now keeps the same steps and stop test, bisects the step in which the
+// difference changes sign, and starts at x = 0 when xStart is negative (the
+// line lies above the envelope there; a large negative x gave NaN).
+static double
+TendonL01_tensionEnvelopeIntersection(double slope, double xRef, double fRef,
+                                      double xStart, double Epsr, double fpur)
+{
+  struct Difference {
+    double slope, xRef, fRef, Epsr, fpur;
+    double operator()(double x) const {
+      return slope*(x-xRef) + fRef - Epsr/pow((1+pow(Epsr*x/fpur,5)),0.2)*x;
+    }
+  } g = {slope, xRef, fRef, Epsr, fpur};
+
+  const double tol = 1e-2;
+  const double step = 0.0001;
+  double x = (xStart > 0.0) ? xStart : 0.0;
+  double gx = g(x);
+  if (fabs(gx) <= tol)
+    return x;
+
+  for (int i = 0; i < 100000; i++) {
+    double xn = x + step;
+    double gn = g(xn);
+    if (fabs(gn) <= tol)
+      return xn;
+    if ((gn > 0.0) != (gx > 0.0)) {
+      double lo = x, hi = xn, glo = gx;
+      for (int j = 0; j < 200; j++) {
+        double mid = 0.5*(lo+hi);
+        double gm = g(mid);
+        if (fabs(gm) <= tol || hi - lo <= DBL_EPSILON*fabs(mid))
+          return mid;
+        if ((gm > 0.0) == (glo > 0.0)) {
+          lo = mid;
+          glo = gm;
+        } else
+          hi = mid;
+      }
+      return 0.5*(lo+hi);
+    }
+    x = xn;
+    gx = gn;
+  }
+
+  opserr << "WARNING TendonL01: no intersection with the tension envelope found up to strain " << x << endln;
+  return x;
+}
+
 OPS_Export void *
 OPS_TendonL01Material(void)
 {
@@ -1024,14 +1078,8 @@ void TendonL01::reverseFromComEnvelope( )
 	double slopeOneTwo = -0.65*fpy/(tempStrainOne-tempStrainTwo);
 	
     //If intersection occurs at pathOneTwo and tensionEnvelope, calculate intersection stress
-    double x, fx;
-	x = tempStrainOne;
-	fx = slopeOneTwo*(x-tempStrainOne) - Epsr/pow((1+pow(Epsr*x/fpur,5)),0.2)*x;
-
-	while ( fabs(fx) > 1e-2 ) {
- 	        x += 0.0001;
-	        fx = slopeOneTwo*(x-tempStrainOne) - Epsr/pow((1+pow(Epsr*x/fpur,5)),0.2)*x;
-		}
+    double x = TendonL01_tensionEnvelopeIntersection(slopeOneTwo, tempStrainOne, 0.0,
+	                                                 tempStrainOne, Epsr, fpur);
 	double tempInterOneEnvelopeStrain = x;
     double tempInterOneEnvelopeStress = slopeOneTwo*(tempInterOneEnvelopeStrain-tempStrainOne);
 	
@@ -1044,12 +1092,8 @@ void TendonL01::reverseFromComEnvelope( )
 	else // Intersection occurs at LoopPath6 and tensionEnvelope
 	{
 		double slope = 0.25*slopeOneTwo;
-		x = tempStrainTwo;
-        fx = slope*(x-tempStrainTwo) + 0.65*fpy - Epsr/pow((1+pow(Epsr*x/fpur,5)),0.2)*x;
-		while ( fabs(fx) > 1e-2 ) {
- 	        x += 0.0001;
-	        fx = slope*(x-tempStrainTwo) + 0.65*fpy - Epsr/pow((1+pow(Epsr*x/fpur,5)),0.2)*x;
-		}
+		x = TendonL01_tensionEnvelopeIntersection(slope, tempStrainTwo, 0.65*fpy,
+		                                          tempStrainTwo, Epsr, fpur);
 
 		approachToTenEnvelopeStrain = x;
 		approachToTenEnvelopeStress = slope*(approachToTenEnvelopeStrain-tempStrainTwo) + 0.65*fpy;
