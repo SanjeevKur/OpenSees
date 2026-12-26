@@ -100,7 +100,8 @@ Dodd_Restrepo::Dodd_Restrepo(int tag,
 			     double conv)
   :UniaxialMaterial(tag,0),
    Fy(fy), Fsu(fsu), ESH(eSH), ESU(eSU), Youngs(youngs), 
-   ESHI(eSHI), FSHI(fSHI), Conv(conv), OmegaFac(omegaFac)
+   ESHI(eSHI), FSHI(fSHI), Conv(conv), OmegaFac(omegaFac),
+   cStrain(0.0), Fy0(fy), tBroken(false), cBroken(false)
 {
   numDoddRestrepo++;
   myTag = numDoddRestrepo;
@@ -184,7 +185,7 @@ Dodd_Restrepo::Dodd_Restrepo(int tag,
 UniaxialMaterial *
 Dodd_Restrepo::getCopy(void)
 {
-  return new Dodd_Restrepo(this->getTag(), Fy, Fsu, ESH, ESU, Youngs, ESHI, FSHI, OmegaFac, Conv);
+  return new Dodd_Restrepo(this->getTag(), Fy0, Fsu, ESH, ESU, Youngs, ESHI, FSHI, OmegaFac, Conv);
 }
 
 #ifdef _WIN32
@@ -214,27 +215,44 @@ extern "C" int  steel_ (double *Es, double *EpsLast, double *FpsLast, double *Yp
 
 #endif
 
+void
+Dodd_Restrepo::callSteel(void)
+{
+  // the history arrays, and the values the Fortran routine writes besides
+  // them (Fy and Fpsu through Bausch1 and the rupture path; Fs, YpTan and
+  // YTan, which the rupture path leaves as they were), from the committed
+  // state
+  this->restoreCommitted();
+
+  if (cBroken == false) {
+    steel_ (&tStrain, &EpsLast, &FpsLast, &YpTanLast,
+	    &EpsOld, &Fy, &Epy,  &EpSH, &Epsu,
+	    &Fpsu, &Youngs, &SHPower, Epr, Fpr,
+	    Epa, Fpa, Epo, &EpoMax, EpsuSh,&YoungsUn, Power, BFlag, &LMR, EprM,
+	    FprM, EpaM, FpaM, YpTanM, PowerM,
+	    &Eps, &Fps, &Fs, &YpTan, &YTan, &OmegaFac);
+
+    // past the ultimate strain the routine says that the bar is fractured: it
+    // sets the true stress and the true ultimate stress to zero and returns,
+    // without the stress and the tangent it hands over
+    tBroken = (Fpsu == 0.0);
+  }
+
+  if (tBroken) {
+    tStress = 0.0;
+    tTangent = 1.0e-8*Youngs;
+  } else {
+    tStress = Fs;
+    tTangent = YTan;
+  }
+}
+
 int
 Dodd_Restrepo::setTrialStrain(double strain, double strainRate)
 {
   if (fabs(strain-tStrain) > DBL_EPSILON) {
     tStrain = strain;
-
-    // the history arrays, and the values the Fortran routine writes besides
-    // them (Fy and Fpsu through Bausch1 and the rupture path; Fs, YpTan and
-    // YTan, which the rupture path leaves as they were), from the committed
-    // state
-    this->restoreCommitted();
-    
-    steel_ (&tStrain, &EpsLast, &FpsLast, &YpTanLast, 
-	     &EpsOld, &Fy, &Epy,  &EpSH, &Epsu, 
-	     &Fpsu, &Youngs, &SHPower, Epr, Fpr, 
-	     Epa, Fpa, Epo, &EpoMax, EpsuSh,&YoungsUn, Power, BFlag, &LMR, EprM,
-	     FprM, EpaM, FpaM, YpTanM, PowerM,
-	     &Eps, &Fps, &Fs, &YpTan, &YTan, &OmegaFac);
-    
-    tStress = Fs;
-    tTangent = YTan;
+    this->callSteel();
   }
 
   return 0;
@@ -247,23 +265,7 @@ Dodd_Restrepo::setTrial(double strain, double &stress, double &stiff, double str
 
     // Store the strain
     tStrain = strain;
-
-    // the history arrays, and the values the Fortran routine writes besides
-    // them (Fy and Fpsu through Bausch1 and the rupture path; Fs, YpTan and
-    // YTan, which the rupture path leaves as they were), from the committed
-    // state
-    this->restoreCommitted();
-
-    steel_ (&tStrain, &EpsLast, &FpsLast, &YpTanLast, 
-	    &EpsOld, &Fy, &Epy,  &EpSH, &Epsu, 
-	    &Fpsu, &Youngs, &SHPower, Epr, Fpr, 
-	    Epa, Fpa, Epo, &EpoMax, EpsuSh, 
-	    &YoungsUn, Power, BFlag, &LMR, EprM, 
-	    FprM, EpaM, FpaM, YpTanM, PowerM, 
-	    &Eps, &Fps, &Fs, &YpTan, &YTan, &OmegaFac);
-    
-    tStress = Fs;
-    tTangent = YTan;
+    this->callSteel();
   }
   
   /*
@@ -357,6 +359,7 @@ Dodd_Restrepo::commitState(void)
   cStrain = tStrain;
   cStress = tStress;
   cTangent = tTangent;
+  cBroken = tBroken;
   
   cEpr[1]=Epr[1];     cEpr[0]=Epr[0];   
   cFpr[1]=Fpr[1];     cFpr[0]=Fpr[0];   
@@ -411,6 +414,7 @@ Dodd_Restrepo::restoreCommitted(void)
   Fs = cFs;
   YpTan = cYpTan;
   YTan = cYTan;
+  tBroken = cBroken;
 }
 
 int
@@ -430,11 +434,10 @@ Dodd_Restrepo::revertToStart(void)
 {
   double C1       ; // Temporary constant
   double EpSHI    ; // Intermediate strain hardening curve natural strain
-  double ESH      ; // Engineering coordinate strain hardening strain
-  double ESHI     ; // Intermediate strain hardening curve engineering strain
   double FpSH     ; // True stress at initiation of strain hardening curve
   double FpSHI    ; // Intermediate strain hardening curve true stress
 
+  Fy        = Fy0;
   Epy       = Fy/Youngs;
   EpSH      = log(1+ESH/Conv);
   Epsu      = log(1+ESU/Conv);
@@ -487,7 +490,18 @@ Dodd_Restrepo::revertToStart(void)
   tStrain = 0.0;
   tTangent = Youngs;
   tStress = 0.0;
-    
+
+  Eps = 0.0;
+  EpsOld = 0.0;
+  EpsLast = 0.0;
+  Fps = 0.0;
+  FpsLast = 0.0;
+  YpTan = Youngs;
+  YpTanLast = Youngs;
+  Fs = 0.0;
+  YTan = Youngs;
+  tBroken = false;
+
   this->commitState();
 
   return 0;
