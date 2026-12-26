@@ -472,11 +472,7 @@ TransformationConstraintHandler::enforceSPs(void)
 	theDof->enforceSPs(0);
     }
 
-    for (int j=0; j<numFE; j++) {
-      FE_Element *theEle = theFEs[j];
-      theEle->updateElement();
-    }
-
+    // the elements are updated by the AnalysisModel, see imposesDisplacements()
     return 0;
 }
 

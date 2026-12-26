@@ -83,6 +83,12 @@ ConstraintHandler::applyLoad(void)
   return 0;
 }
 
+bool
+ConstraintHandler::imposesDisplacements(void) const
+{
+  return false;
+}
+
 
 Domain *
 ConstraintHandler::getDomainPtr(void) const

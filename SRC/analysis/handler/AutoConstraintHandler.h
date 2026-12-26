@@ -66,6 +66,7 @@ public:
 
     int handle(const ID* nodesNumberedLast = 0);
     int applyLoad();
+    bool imposesDisplacements(void) const { return true; }
     void clearAll(void);
     int doneNumberingDOF(void);
 
