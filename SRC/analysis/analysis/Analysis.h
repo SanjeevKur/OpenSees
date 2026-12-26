@@ -51,9 +51,15 @@ class Analysis
     
   protected:
     Domain *getDomainPtr(void);
+
+    // true once after each return of the domain to its start
+    // (Domain::revertToStart) since the last call: the analysis then
+    // restarts its integrator from the nodes before its next step
+    bool domainRestarted(void);
     
   private:
     Domain *theDomain;
+    int domainStartStamp;   // the domain's start stamp when last seen
 };
 
 #endif

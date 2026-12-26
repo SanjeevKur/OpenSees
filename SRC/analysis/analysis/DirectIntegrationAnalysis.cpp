@@ -200,14 +200,10 @@ DirectIntegrationAnalysis::analyzeStep(double dT)
     return -2;
   }
   
-  // check if domain has undergone change
-  int stamp = the_Domain->hasDomainChanged();
-  if (stamp != domainStamp) {
-    domainStamp = stamp;	
-    if (this->domainChanged() < 0) {
-      opserr << "DirectIntegrationAnalysis::analyze() - domainChanged() failed\n";
-      return -1;
-    }	
+  // check if domain has undergone change, or was taken back to its start
+  if (this->checkDomainChange() != 0) {
+    opserr << "DirectIntegrationAnalysis::analyze() - domainChanged() failed\n";
+    return -1;
   }
   
   theIntegrator->setStepSize(dT);
@@ -400,7 +396,12 @@ DirectIntegrationAnalysis::domainChanged(void)
 {
     Domain *the_Domain = this->getDomainPtr();
     int stamp = the_Domain->hasDomainChanged();
-    domainStamp = stamp;
+
+    // domainStamp names the domain state this analysis is set up for. It is
+    // recorded only when the set-up below succeeds, so that a failed set-up
+    // (an integrator that cannot apply the load at the start, say) is redone
+    // by the next analyze() instead of being taken as done.
+    domainStamp = 0;
 
     theAnalysisModel->clearAll();    
     theConstraintHandler->clearAll();
@@ -408,20 +409,35 @@ DirectIntegrationAnalysis::domainChanged(void)
     // now we invoke handle() on the constraint handler which
     // causes the creation of FE_Element and DOF_Group objects
     // and their addition to the AnalysisModel.
-    theConstraintHandler->handle();
+    int result = theConstraintHandler->handle();
+    if (result < 0) {
+	opserr << "DirectIntegrationAnalysis::domainChanged() - ";
+	opserr << "ConstraintHandler::handle() failed\n";
+	return -1;
+    }
 
     // we now invoke number() on the numberer which causes
     // equation numbers to be assigned to all the DOFs in the
     // AnalysisModel.
-    theDOF_Numberer->numberDOF();
+    result = theDOF_Numberer->numberDOF();
+    if (result < 0) {
+	opserr << "DirectIntegrationAnalysis::domainChanged() - ";
+	opserr << "DOF_Numberer::numberDOF() failed\n";
+	return -2;
+    }
 
-    theConstraintHandler->doneNumberingDOF();
+    result = theConstraintHandler->doneNumberingDOF();
+    if (result < 0) {
+	opserr << "DirectIntegrationAnalysis::domainChanged() - ";
+	opserr << "ConstraintHandler::doneNumberingDOF() failed\n";
+	return -2;
+    }
 
     // we invoke setGraph() on the LinearSOE which
     // causes that object to determine its size
     Graph &theGraph = theAnalysisModel->getDOFGraph();
 
-    int result = theSOE->setSize(theGraph);
+    result = theSOE->setSize(theGraph);
     if (result < 0) {
 	opserr << "DirectIntegrationAnalysis::handle() - ";
 	opserr << "LinearSOE::setSize() failed";
@@ -440,9 +456,22 @@ DirectIntegrationAnalysis::domainChanged(void)
     theAnalysisModel->clearDOFGraph();
 
     // we invoke domainChange() on the integrator and algorithm
-    theIntegrator->domainChanged();
-    theAlgorithm->domainChanged();
+    result = theIntegrator->domainChanged();
+    if (result < 0) {
+	opserr << "DirectIntegrationAnalysis::domainChanged() - ";
+	opserr << "Integrator::domainChanged() failed\n";
+	return -4;
+    }
 
+    result = theAlgorithm->domainChanged();
+    if (result < 0) {
+	opserr << "DirectIntegrationAnalysis::domainChanged() - ";
+	opserr << "Algorithm::domainChanged() failed\n";
+	return -5;
+    }
+
+    // if get here successful
+    domainStamp = stamp;
     return 0;
 }    
 
@@ -478,8 +507,9 @@ DirectIntegrationAnalysis::setAlgorithm(EquiSolnAlgo &theNewAlgorithm)
     theAlgorithm->setLinks(*theAnalysisModel, *theIntegrator, *theSOE, theTest);
   // invoke domainChanged() either indirectly or directly
   // domainStamp = 0;
-  if (domainStamp != 0)
-    theAlgorithm->domainChanged();
+  // (if it fails, the next analyze sets everything up again and says so)
+  if (domainStamp != 0 && theAlgorithm->domainChanged() < 0)
+    domainStamp = 0;
 
   return 0;
 }
@@ -501,8 +531,9 @@ DirectIntegrationAnalysis::setIntegrator(TransientIntegrator &theNewIntegrator)
 
   // cause domainChanged to be invoked on next analyze
   //  domainStamp = 0;
-  if (domainStamp != 0)
-    theIntegrator->domainChanged();
+  // (if it fails, the next analyze sets everything up again and says so)
+  if (domainStamp != 0 && theIntegrator->domainChanged() < 0)
+    domainStamp = 0;
    
   return 0;
 }
@@ -581,14 +612,29 @@ DirectIntegrationAnalysis::checkDomainChange(void)
 {
   Domain *the_Domain = this->getDomainPtr();
 
+  // a return of the domain to its start (reset) leaves the model as it is:
+  // only the integrator starts again, from what the nodes hold now
+  bool restarted = this->domainRestarted();
+  if (restarted && theIntegrator->revertToStart() < 0) {
+    opserr << "DirectIntegrationAnalysis::checkDomainChange() - the integrator failed to return to its start\n";
+    return -1;
+  }
+
   // check if domain has undergone change
   int stamp = the_Domain->hasDomainChanged();
   if (stamp != domainStamp) {
-    domainStamp = stamp;	
+    domainStamp = stamp;
     if (this->domainChanged() < 0) {
-      opserr << "DirectIntegrationAnalysis::initialize() - domainChanged() failed\n";
+      opserr << "DirectIntegrationAnalysis::checkDomainChange() - domainChanged() failed\n";
       return -1;
-    }	
+    }
+  }
+  else if (restarted) {
+    if (theIntegrator->domainChanged() < 0) {
+      domainStamp = 0;   // the next analyze sets everything up again
+      opserr << "DirectIntegrationAnalysis::checkDomainChange() - the integrator failed to start again from the nodes\n";
+      return -1;
+    }
   }
 
   return 0;

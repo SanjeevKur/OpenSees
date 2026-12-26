@@ -128,6 +128,15 @@ LoadPath::update(const Vector &deltaU)
 
 
 int
+LoadPath::revertToStart(void)
+{
+    // the path is taken from its first load
+    currentStep = 0;
+    return 0;
+}
+
+
+int
 LoadPath::sendSelf(int cTag,
 		   Channel &theChannel)
 {

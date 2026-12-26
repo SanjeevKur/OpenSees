@@ -168,6 +168,16 @@ TransientDomainDecompositionAnalysis::analyze(double dT)
   // occur in a commit() in a domaindecomp with load balancing
   // this must now be inside the loop
 
+  // a return of the domain to its start (reset) leaves the model as it is:
+  // only the integrator starts again, from what the nodes hold now
+  bool restarted = this->domainRestarted();
+  int previousStamp = domainStamp;
+
+  if (restarted && theIntegrator->revertToStart() < 0) {
+    opserr << "TransientDomainDecompositionAnalysis::analyze() - the integrator failed to return to its start\n";
+    return -1;
+  }
+
   //opserr << "TransientDomainDecomp - hasDomainChanged\n";
   int stamp = the_Domain->hasDomainChanged();
 
@@ -188,6 +198,14 @@ TransientDomainDecompositionAnalysis::analyze(double dT)
     the_Domain->revertToLastCommit();
     
     return -2;
+  }
+
+  if (restarted && stamp == previousStamp) {
+    if (theIntegrator->domainChanged() < 0) {
+      domainStamp = 0;   // the next analyze sets everything up again
+      opserr << "TransientDomainDecompositionAnalysis::analyze() - the integrator failed to start again from the nodes\n";
+      return -1;
+    }
   }
 
   // opserr << "TransientDomainDecomp - integrator newStep\n";
@@ -372,6 +390,14 @@ int
 TransientDomainDecompositionAnalysis::domainChanged(void)
 {
   int result = 0;
+
+  // domainStamp names the domain state this analysis is set up for. It is
+  // recorded only when the set-up below succeeds, so that a failed set-up
+  // (an integrator that cannot apply the load at the start, say) is redone
+  // by the next analyze() instead of being taken as done.
+  int stamp = this->getDomainPtr()->hasDomainChanged();
+  domainStamp = 0;
+
   theAnalysisModel->clearAll();    
   theConstraintHandler->clearAll();
 
@@ -433,9 +459,10 @@ TransientDomainDecompositionAnalysis::domainChanged(void)
     opserr << "TransientDomainDecompositionAnalysis::setAlgorithm() - ";
     opserr << "Algorithm::domainChanged() failed";
     return -5;
-  }	        
+  }
 
   // if get here successful
+  domainStamp = stamp;
   return 0;
 }    
 
@@ -745,8 +772,9 @@ TransientDomainDecompositionAnalysis::setAlgorithm(EquiSolnAlgo &theNewAlgorithm
 
   // invoke domainChanged() either indirectly or directly
   //  domainStamp = 0;
-  if (domainStamp != 0)
-    theAlgorithm->domainChanged();  
+  // (if it fails, the next analyze sets everything up again and says so)
+  if (domainStamp != 0 && theAlgorithm->domainChanged() < 0)
+    domainStamp = 0;  
   
   return 0;
 }

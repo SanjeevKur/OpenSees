@@ -39,7 +39,7 @@
 #include <Domain.h>
 
 Analysis::Analysis(Domain &theDom)
-:theDomain(&theDom)
+:theDomain(&theDom), domainStartStamp(theDom.getStartStamp())
 {
 
 }
@@ -53,6 +53,16 @@ Domain *
 Analysis::getDomainPtr(void)
 {
     return theDomain;
+}
+
+bool
+Analysis::domainRestarted(void)
+{
+    int stamp = theDomain->getStartStamp();
+    if (stamp == domainStartStamp)
+        return false;
+    domainStartStamp = stamp;
+    return true;
 }
 
 

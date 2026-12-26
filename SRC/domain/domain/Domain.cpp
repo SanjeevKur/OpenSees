@@ -2380,6 +2380,11 @@ Domain::revertToStart(void)
     for (int i=0; i<numRecorders; i++)
       if (theRecorders[i] != 0)
 	theRecorders[i]->timeSet(0.0);
+
+    // the analyses restart their integrators from the nodes at their next
+    // step, so that a start set after this (setNodeDisp, setNodeVel) is taken
+    startStamp++;
+
     // apply load for the last committed time
     int result = this->applyLoad(currentTime);
 
@@ -2613,6 +2618,13 @@ void
 Domain::matrixDataChanged(void)
 {
     matrixDataStamp++;
+}
+
+
+int
+Domain::getStartStamp(void) const
+{
+    return startStamp;
 }
 
 

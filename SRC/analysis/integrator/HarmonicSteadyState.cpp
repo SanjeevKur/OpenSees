@@ -87,7 +87,7 @@ void* OPS_HarmonicSteadyState()
 
 HarmonicSteadyState::HarmonicSteadyState(double dLambda, double period, int numIncr, double min, double max,  int classtag)
     : StaticIntegrator(classtag),
- deltaLambda(dLambda), loadPeriod(period),
+ deltaLambda(dLambda), startDeltaLambda(dLambda), loadPeriod(period),
  specNumIncrStep(numIncr), numIncrLastStep(numIncr),
 	  dLambdaMin(min), dLambdaMax(max), gradNumber(0), sensitivityFlag(0)
 {
@@ -174,10 +174,21 @@ HarmonicSteadyState::setDeltaLambda(double newValue)
 
 
 int
+HarmonicSteadyState::revertToStart(void)
+{
+  // the first step is as long as it was given
+  deltaLambda = startDeltaLambda;
+  numIncrLastStep = specNumIncrStep;
+  return 0;
+}
+
+
+int
 HarmonicSteadyState::sendSelf(int cTag,
 		      Channel &theChannel)
 {
-  Vector data(6);
+  Vector data(7);
+  data(6) = startDeltaLambda;
   data(0) = deltaLambda;
   data(1) = loadPeriod;
   data(2) = specNumIncrStep;
@@ -196,7 +207,7 @@ int
 HarmonicSteadyState::recvSelf(int cTag,
 		      Channel &theChannel, FEM_ObjectBroker &theBroker)
 {
-  Vector data(6);
+  Vector data(7);
   if (theChannel.recvVector(this->getDbTag(), cTag, data) < 0) {
       opserr << "HarmonicSteadyState::sendSelf() - failed to send the Vector\n";
       deltaLambda = 0;
@@ -208,6 +219,7 @@ HarmonicSteadyState::recvSelf(int cTag,
   numIncrLastStep = data(3);
   dLambdaMin = data(4);
   dLambdaMax = data(5);
+  startDeltaLambda = data(6);
   return 0;
 }
 

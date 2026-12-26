@@ -244,6 +244,11 @@ class Domain
     virtual long long getMatrixDataStamp(void) const;
     virtual void matrixDataChanged(void);
 
+    // a count of the returns to the start (revertToStart): an analysis whose
+    // count is behind restarts its integrator from the nodes at its next step
+    // (the model itself has not changed)
+    int getStartStamp(void) const;
+
 
     // methods for output
     virtual int  addRecorder(Recorder &theRecorder);    	
@@ -292,6 +297,7 @@ class Domain
     int	   currentGeoTag;             // an integer used to mark if domain has changed
     bool   hasDomainChangedFlag;      // a bool flag used to indicate if GeoTag needs to be ++
     long long matrixDataStamp;        // moves when data entering the system matrices changes
+    int    startStamp = 0;            // the returns to the start (revertToStart)
     int    theDbTag;                   // the Domains unique database tag == 0
     int    lastGeoSendTag;            // the value of currentGeoTag when sendSelf was last invoked
     int dbEle, dbNod, dbSPs, dbPCs, dbMPs, dbEQs, dbLPs, dbParam; // database tags for storing info

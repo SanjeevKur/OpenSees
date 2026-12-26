@@ -435,6 +435,16 @@ int AlphaOS_TP::domainChanged()
         }
     }
     
+    // the response at t is taken at commit: take it from the nodes here, and
+    // apply the load at the present time, which the unbalance below holds
+    (*Ut) = *U;
+    (*Utdot) = *Udot;
+    (*Utdotdot) = *Udotdot;
+    if (theModel->applyLoadDomain(theModel->getCurrentDomainTime()) < 0)  {
+        opserr << "WARNING AlphaOS_TP::domainChanged() - failed to apply the load at the start\n";
+        return -1;
+    }
+
     // now get unbalance at last commit and store it
     // warning: this will use committed stiffness prop. damping
     // from current step instead of previous step

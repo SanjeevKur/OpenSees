@@ -53,7 +53,7 @@ DistributedDisplacementControl::DistributedDisplacementControl(int node, int dof
 							       double min, double max)
 :StaticIntegrator(INTEGRATOR_TAGS_DistributedDisplacementControl),
  processID(0), theChannels(0), numChannels(0), 
- theNode(node), theDof(dof), theIncrement(increment),
+ theNode(node), theDof(dof), theIncrement(increment), startIncrement(increment),
  theDofID(0), 
  deltaUhat(0), deltaUbar(0), deltaU(0), deltaUstep(0), 
  phat(0), deltaLambdaStep(0.0), currentLambda(0.0),
@@ -74,7 +74,7 @@ DistributedDisplacementControl::DistributedDisplacementControl(int node, int dof
 DistributedDisplacementControl::DistributedDisplacementControl()
 :StaticIntegrator(INTEGRATOR_TAGS_DistributedDisplacementControl),
  processID(0), theChannels(0), numChannels(0), 
- theNode(0), theDof(0), theIncrement(0),
+ theNode(0), theDof(0), theIncrement(0), startIncrement(0),
  theDofID(0), deltaUhat(0), deltaUbar(0), deltaU(0), deltaUstep(0), 
  phat(0), deltaLambdaStep(0.0), currentLambda(0.0),
  specNumIncrStep(0), numIncrLastStep(0),
@@ -404,6 +404,16 @@ DistributedDisplacementControl::domainChanged(void)
 }
 
 int
+DistributedDisplacementControl::revertToStart(void)
+{
+  // the first step is as long as it was given
+  theIncrement = startIncrement;
+  numIncrLastStep = specNumIncrStep;
+  deltaLambdaStep = 0.0;
+  return 0;
+}
+
+int
 DistributedDisplacementControl::sendSelf(int cTag, Channel &theChannel)
 {					 
   int sendID =0;
@@ -461,7 +471,8 @@ DistributedDisplacementControl::sendSelf(int cTag, Channel &theChannel)
     return -1;
   }
 
-  static Vector dData(5);
+  static Vector dData(6);
+  dData(5) = startIncrement;
   dData(0) = theIncrement;
   dData(1) = minIncrement;
   dData(2) = maxIncrement;
@@ -491,7 +502,7 @@ DistributedDisplacementControl::recvSelf(int cTag, Channel &theChannel, FEM_Obje
   theNode = idData(1);
   theDof  = idData(2);
 
-  static Vector dData(5);
+  static Vector dData(6);
   res = theChannel.recvVector(0, cTag, dData);
   if (res < 0) {
     opserr <<"WARNING DistributedDisplacementControl::recvSelf() - failed to recv vector data\n";
@@ -503,6 +514,7 @@ DistributedDisplacementControl::recvSelf(int cTag, Channel &theChannel, FEM_Obje
   maxIncrement = dData(2);
   specNumIncrStep = dData(3);
   numIncrLastStep = dData(4);
+  startIncrement = dData(5);
 
   // set the Channel & processID
   numChannels = 1;
