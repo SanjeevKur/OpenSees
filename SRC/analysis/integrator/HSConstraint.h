@@ -56,6 +56,8 @@ class HSConstraint : public StaticIntegrator
     
   protected:
     
+    bool followsPath(void) const {return true;}
+
   private:
     double arcLength2;
     double psi_u2;

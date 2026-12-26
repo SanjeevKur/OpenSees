@@ -105,7 +105,8 @@ class PartitionedDomain: public Domain
     virtual  void setLoadConstant(void);    
     virtual  int  setRayleighDampingFactors(double alphaM, double betaK, double betaK0, double betaKc);
 
-    virtual  int commit(void);    
+    virtual  bool isPartOfModel(void) const {return true;}
+    virtual  int commit(void);
     virtual  int revertToLastCommit(void);        
     virtual  int revertToStart(void);    
 

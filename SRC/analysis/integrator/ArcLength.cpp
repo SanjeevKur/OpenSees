@@ -166,7 +166,7 @@ ArcLength::newStep(void)
     
     // determine delta lambda(1) == dlambda
     double dLambda = sqrt(arcLength2/((dUhat^dUhat)+alpha2));
-    signLastDeltaLambdaStep = this->pathDirection(dUhat, deltaLambdaStep);
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, *phat);
     dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     deltaLambdaStep = dLambda;
     dLAMBDA=dLambda;
@@ -528,7 +528,7 @@ ArcLength::revertToStart(void)
 {
   // the first step loads: beyond a limit point the last load increment is
   // negative, and the next step would take its sign
-  this->forgetPathStep();
+  this->StaticIntegrator::revertToStart();
   deltaLambdaStep = 0.0;
   signLastDeltaLambdaStep = 1;
   return 0;

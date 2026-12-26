@@ -127,7 +127,9 @@ EQPath::newStep(void)
 	  sign=1;
    else
 	  sign=-1;
-    
+    if (du->Norm() == 0.0)
+	  sign=this->pathDirection(*uq0, *q);   // the first step: from the last of the domain
+
     du->Zero();
 
     double dLambda = sign*arclen/uq0->Norm();
@@ -500,6 +502,7 @@ EQPath::revertToStart(void)
 {
     // no step has been taken: the next one loads (its sign comes from du),
     // and the GDC method has no displacement of a step before
+    this->StaticIntegrator::revertToStart();
     if (du != 0)
 	du->Zero();
     if (uq0 != 0)

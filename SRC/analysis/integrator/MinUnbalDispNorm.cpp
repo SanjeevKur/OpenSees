@@ -204,8 +204,14 @@ MinUnbalDispNorm::newStep(void)
 
 
     if (signFirstStepMethod == SIGN_LAST_STEP) {
-      signLastDeltaLambdaStep = this->pathDirection(dUhat, deltaLambdaStep);
-      dLambda *= signLastDeltaLambdaStep; // go on as in the last step
+      // a negative increment decreases the load in the first step, whatever was
+      // done before; from then on its sign says no more, the steps go on from
+      // each other (it used to turn every second step back)
+      if (dLambda < 0.0 && !this->hasPathStep())
+	signLastDeltaLambdaStep = (this->lastLoadDirection() > 0) ? 1 : -1;
+      else
+	signLastDeltaLambdaStep = this->pathDirection(dUhat, *phat);
+      dLambda = fabs(dLambda)*signLastDeltaLambdaStep; // go on as in the last step
     } else {
     
       int signDeterminant = theLinSOE->getDeterminantSign();
@@ -555,8 +561,8 @@ MinUnbalDispNorm::domainChanged(void)
 int
 MinUnbalDispNorm::revertToStart(void)
 {
-  // the first step is as long as it was given, and loads
-  this->forgetPathStep();
+  // the first step is the one that was given
+  this->StaticIntegrator::revertToStart();
   dLambda1LastStep = startDLambda1;
   numIncrLastStep = specNumIncrStep;
   deltaLambdaStep = 0.0;

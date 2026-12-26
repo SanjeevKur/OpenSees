@@ -147,7 +147,7 @@ HSConstraint::newStep(void)
 // old version with fext
     double dLambda = sqrt(
                       arcLength2/( (psi_u2/u_ref2*fabs(dUhat^dUhat) ) + psi_f2*(f_ext^f_ext)  ));
-    signLastDeltaLambdaStep = this->pathDirection(dUhat, deltaLambdaStep);
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, *phat);
     dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     deltaLambdaStep = dLambda;
     currentLambda += dLambda;
@@ -391,7 +391,7 @@ HSConstraint::revertToStart(void)
 {
   // the first step loads: beyond a limit point the last load increment is
   // negative, and the next step would take its sign
-  this->forgetPathStep();
+  this->StaticIntegrator::revertToStart();
   deltaLambdaStep = 0.0;
   signLastDeltaLambdaStep = 1;
   return 0;
