@@ -277,7 +277,7 @@ Element::getResistingForceIncInertia(void)
 
   int i;
   for (i=0; i<numNodes; i++) {
-    const Vector &acc = theNodes[i]->getAccel();
+    const Vector &acc = theNodes[i]->getTrialAccel();
     for (int i=0; i<acc.Size(); i++) {
       (*theVector2)(loc++) = acc(i);
     }

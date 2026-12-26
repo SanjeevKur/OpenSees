@@ -213,8 +213,13 @@ TriSurfaceLoad::setDomain(Domain *theDomain)
 
     numDOF = SL_NUM_NODE*ndf1;
     theMatrix = (numDOF == 9) ? &tangentStiffness9 : &tangentStiffness18;
-    theVector = (numDOF == 9) ? &internalForces9 : &internalForces18;    
-      
+    theVector = (numDOF == 9) ? &internalForces9 : &internalForces18;
+    inertiaLoad.resize(numDOF);
+    inertiaLoad.Zero();
+
+    // the mass needs the area, also before the first resisting force
+    this->UpdateBase(GsPts[0][0], GsPts[0][0]);
+
     // call the base class method
     this->DomainComponent::setDomain(theDomain);
 }
@@ -292,7 +297,7 @@ TriSurfaceLoad::getInitialStiff(void)
 void 
 TriSurfaceLoad::zeroLoad(void)
 {
-    return;
+    inertiaLoad.Zero();
 }
 
 int 
@@ -316,6 +321,21 @@ TriSurfaceLoad::addLoad(ElementalLoad *theLoad, double loadFactor)
 int 
 TriSurfaceLoad::addInertiaLoadToUnbalance(const Vector &accel)
 {
+  if (rhoH == 0.0)
+    return 0;
+
+  double m = rhoH*myNhat.Norm()/3;
+  int nodeDOF = numDOF/SL_NUM_NODE;
+  for (int i = 0; i < SL_NUM_NODE; i++) {
+    const Vector &Raccel = theNodes[i]->getRV(accel);
+    if (Raccel.Size() != nodeDOF) {
+      opserr << "TriSurfaceLoad::addInertiaLoadToUnbalance() - matrix and vector sizes are incompatible" << endln;
+      return -1;
+    }
+    for (int k = 0; k < 3; k++)
+      inertiaLoad(i*nodeDOF+k) -= m*Raccel(k);
+  }
+
   return 0;
 }
 
@@ -338,35 +358,30 @@ TriSurfaceLoad::getResistingForce()
 		}
 	}
 
+	theVector->addVector(1.0, inertiaLoad, -1.0);
+
 	return *theVector;
 }
 
 const Vector &
 TriSurfaceLoad::getResistingForceIncInertia()
 {   
-    static Vector accel(SL_NUM_DOF);
-    accel.Zero();
-    
-    *theVector = getResistingForce();
-
-    int pos = 0;
-    for (int i = 0; i < SL_NUM_NODE; ++i)
-    {
-      const Vector &a = theNodes[i]->getAccel();
-      accel(pos++) = a(i);
-    }
+    this->getResistingForce();
 
     if (rhoH != 0.0) {
-      double Area = myNhat.Norm();      
-      double m = rhoH*Area/3;
-      int nodeDOF = (numDOF == 9) ? 3 : 6;
-      for (int i = 0; i < 3; i++) {
-	(*theVector)(i)           -= m*accel(i);
-	(*theVector)(i+nodeDOF)   -= m*accel(i+nodeDOF);
-	(*theVector)(i+2*nodeDOF) -= m*accel(i+2*nodeDOF);		
+      double m = rhoH*myNhat.Norm()/3;
+      int nodeDOF = numDOF/SL_NUM_NODE;
+      for (int i = 0; i < SL_NUM_NODE; i++) {
+        const Vector &a = theNodes[i]->getTrialAccel();
+        for (int k = 0; k < 3; k++)
+          (*theVector)(i*nodeDOF+k) += m*a(k);
       }
+
+      // the mass is the element's only matrix
+      if (alphaM != 0.0)
+        theVector->addVector(1.0, this->getRayleighDampingForces(), 1.0);
     }
-    
+
     return *theVector;
 }
 
