@@ -148,6 +148,12 @@
    // committed values of what the Fortran routine writes besides the arrays
    double cFy, cFpsu, cFs, cYpTan, cYTan;
 
+   double Fy0;       // the yield stress given: the Fortran routine changes Fy
+   bool   tBroken;   // the ultimate strain is passed: the bar carries nothing
+   bool   cBroken;   // for good, once that is committed
+
+   void callSteel(void);        // the Fortran routine, from the committed state
+
    void restoreCommitted(void); // the trial history from the committed one
 
    int myTag;
