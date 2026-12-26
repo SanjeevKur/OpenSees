@@ -72,12 +72,26 @@ def _let_go(integrator, test, modal, steps, tied=False):
    return u
 
 
-@pytest.mark.parametrize('tied', [False, True], ids=['one node', 'tied nodes'])
-@pytest.mark.parametrize('integrator, test', INSIDE + AT_THE_END, ids=_name)
-def test_the_same_damper_by_rayleigh(integrator, test, tied):
+def _off_rayleigh(integrator, test, tied):
    modal, rayleigh = (_let_go(integrator, test, how, 100, tied) for how in (True, False))
-   # with FixedNumIter the iterations end before the damping force has converged
-   assert max(abs(a - b) for a, b in zip(modal, rayleigh)) < (1e-8 if test is NORM else 1e-4)*U0
+   return max(abs(a - b) for a, b in zip(modal, rayleigh))/U0
+
+
+@pytest.mark.parametrize('tied', [False, True], ids=['one node', 'tied nodes'])
+@pytest.mark.parametrize('integrator, test', [case for case in INSIDE + AT_THE_END if case[1] is NORM], ids=_name)
+def test_the_same_damper_by_rayleigh(integrator, test, tied):
+   assert _off_rayleigh(integrator, test, tied) < 1e-8
+
+
+@pytest.mark.parametrize('tied', [False, True], ids=['one node', 'tied nodes'])
+@pytest.mark.parametrize('kind', ['HHTHSFixedNumIter', 'HHTHSFixedNumIter_TP'])
+def test_the_same_damper_by_rayleigh_with_more_iterations(kind, tied):
+   """Each iteration makes an equal part of the step, and the modal damping force follows one iteration behind.
+
+   What is missing at the end is in proportion to that part: it halves when the iterations are doubled."""
+   off = [_off_rayleigh((kind, 0.5), ('FixedNumIter', n), tied) for n in (8, 16, 32)]
+   assert off[0] < 1e-3
+   assert off[0]/off[1] == pytest.approx(2.0, rel=0.02) and off[1]/off[2] == pytest.approx(2.0, rel=0.02), off
 
 
 def _three_masses(integrator, algorithm, test, modal):
