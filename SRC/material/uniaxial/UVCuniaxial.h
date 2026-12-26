@@ -74,8 +74,8 @@ public:
   void Print(OPS_Stream &s, int flag = 0);
 
 private:
-  //! Determines the trial stress for the given strain increment
-  void returnMapping(double strain_inc);
+  //! Determines the trial stress for the given strain increment, returns 0 if successful
+  int returnMapping(double strain_inc);
 
   //! Sets the elastoplastic tangent modulus based on the trial state
   void calculateStiffness();
@@ -91,7 +91,7 @@ private:
   // Parameters
   //const int N_BASIC_PARAMS = 4;
   //const int N_PARAM_PER_BACK = 2;
-  //const double RETURN_MAP_TOL = 10.0e-10;
+  //const double RETURN_MAP_TOL = 1.0e-12;
   //const int MAXIMUM_ITERATIONS = 1000;
   enum {MAX_BACKSTRESSES = 8};
   

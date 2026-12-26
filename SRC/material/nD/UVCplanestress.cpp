@@ -277,7 +277,9 @@ int UVCplanestress::returnMapping() {
   yieldStress = calculateYieldStress();
   fBarSquared = 1. / 3. * pow(eta(0), 2) + pow(eta(1), 2) + 2. * pow(eta(2), 2);
   yieldFunction = 1. / 2. * fBarSquared - 1. / 3. * pow(yieldStress, 2);
-  if (yieldFunction > RETURN_MAP_TOL) {
+  const double yieldTol = RETURN_MAP_TOL *
+    (pow(initialYield, 2) + dotprod3(stressTrial, stressTrial) + dotprod3(etaTrial, etaTrial));
+  if (yieldFunction > yieldTol) {
     converged = false;
   }
 
@@ -335,7 +337,7 @@ int UVCplanestress::returnMapping() {
     strainPEqTrial = strainPEqConverged + sqrt(2. / 3.) * consistParam * fBar;
 
     // Check convergence
-    if (fabs(yieldFunction) < RETURN_MAP_TOL) {
+    if (fabs(yieldFunction) < yieldTol) {
       converged = true;
     }
   }
@@ -363,12 +365,12 @@ int UVCplanestress::returnMapping() {
   calculateStiffness(consistParam, fBar, stressRelative);
 
   // Warn the user if the algorithm did not converge and return -1
-  if (iterationNumber >= MAXIMUM_ITERATIONS && fabs(yieldFunction) > RETURN_MAP_TOL) {
+  if (!converged) {
     opserr << "UVCplanestress::returnMapping return mapping in UVCplanestress did not converge!" << endln;
     opserr << "\tDelta epsilon 11 = " << strainTrial[0] - strainConverged[0] << endln;
     opserr << "\tDelta epsilon 22 = " << strainTrial[1] - strainConverged[1] << endln;
     opserr << "\tDelta epsilon 12 = " << strainTrial[3] - strainConverged[3] << endln;
-    opserr << "\tExiting with yield function = " << yieldFunction << " > " << RETURN_MAP_TOL << endln;
+    opserr << "\tExiting with yield function = " << yieldFunction << " > " << yieldTol << endln;
     retVal = -1;
   }
 
