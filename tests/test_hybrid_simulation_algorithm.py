@@ -27,6 +27,7 @@ updated before the refusal.
 """
 
 import math
+import re
 import subprocess
 import sys
 
@@ -183,22 +184,33 @@ def run_detected(integrator, test, algorithm, earlier=False):
    lines = [l for l in p.stdout.splitlines() if l.startswith('RESULT')]
    assert lines, (p.returncode, p.stderr[-400:])
    err = p.stderr.split('MARK\n', 1)[-1]
-   return int(lines[0].split()[1]), err.count('Negative time'), err
+   return int(lines[0].split()[1]), _evaluated_at(err), err
+
+
+def _evaluated_at(err):
+   # the times at which the detector was given a trial strain
+   return [float(t) for t in re.findall(r'Negative time \(([-+0-9.eE]+)\)', err)]
+
+
+# the step from the committed time -100 to -100 + 0.02: an update of the step
+# is at its trial time; the analysis' revert after a failed step evaluates the
+# elements again at the committed time, where they already were
+TRIAL, COMMITTED = -99.98, -100.0
 
 
 def test_the_detector_sees_every_update():
-   result, updates, _ = run_detected(FIXED['NewmarkHSFixedNumIter'][0], ('FixedNumIter', 5), ('Newton',))
-   assert updates >= 1
+   result, times, _ = run_detected(FIXED['NewmarkHSFixedNumIter'][0], ('FixedNumIter', 5), ('Newton',))
+   assert any(t == pytest.approx(TRIAL) for t in times), times
    assert result < 0
 
 
 @pytest.mark.parametrize('name', sorted(FIXED))
 @pytest.mark.parametrize('algorithm', [('Linear',), ('ExpressNewton', 3)])
 def test_an_algorithm_that_does_not_run_the_test_is_refused_before_the_domain_is_updated(name, algorithm):
-   result, updates, err = run_detected(FIXED[name][0], ('FixedNumIter', 5), algorithm)
+   result, times, err = run_detected(FIXED[name][0], ('FixedNumIter', 5), algorithm)
    assert result < 0
    assert 'was not started in this step' in err
-   assert updates == 0, err[-400:]
+   assert all(t == pytest.approx(COMMITTED) for t in times), err[-400:]
 
 
 @pytest.mark.parametrize('name', sorted(FIXED))
