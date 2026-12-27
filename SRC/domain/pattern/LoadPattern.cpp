@@ -990,35 +990,53 @@ LoadPattern::getMotion(int tag)
 
 
 // AddingSensitivity:BEGIN ////////////////////////////////////
-void
-LoadPattern::applyLoadSensitivity(double pseudoTime)
+double
+LoadPattern::getFactorSensitivity(double pseudoTime)
 {
+    if (theSeries == 0)
+	return 0.0;
+
     // A pattern made constant (loadConst) keeps the load factor it had at
     // the time it was frozen. Its derivative is the factor sensitivity of
     // the time series at that time: zero for any parameter that is not a
     // parameter of the time series.
-    const double constantFactor = loadFactor;
-
-    // the series decides its limits as in applyLoad: within the domain's
+    //
+    // The series decides its limits as in applyLoad: within the domain's
     // bound on the rounding of its time (for a frozen pattern, the bound
     // when it was frozen)
     Domain *theDomain = this->getDomain();
     double timeTolerance = (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0;
 
+    double derivative = (isConstant != 0) ?
+	theSeries->getFactorSensitivityAt(pseudoTime, timeTolerance) :
+	theSeries->getFactorSensitivityAt(constantPseudoTime, constantTimeTolerance);
+
+    if (derivative != 0.0 &&
+	(theElementalLoads->getNumComponents() > 0 || theSPs->getNumComponents() > 0)) {
+	static bool warned = false;
+	if (!warned)
+	    opserr << "WARNING LoadPattern: the sensitivity to a parameter of a time series takes the nodal loads of the pattern only, not its element loads and imposed displacements" << endln;
+	warned = true;
+    }
+
+    return derivative*scaleFactor;
+}
+
+void
+LoadPattern::applyLoadSensitivity(double pseudoTime)
+{
+    const double constantFactor = loadFactor;
+    Domain *theDomain = this->getDomain();
+    double timeTolerance = (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0;
+
     // P*dfactor/dh
-    if (theSeries != 0 && isConstant != 0) {
-	loadFactor = theSeries->getFactorSensitivityAt(pseudoTime, timeTolerance);
-	loadFactor *= scaleFactor;
-    } else if (theSeries != 0) {
-	loadFactor = theSeries->getFactorSensitivityAt(constantPseudoTime, constantTimeTolerance);
-	loadFactor *= scaleFactor;
-    } else
-	loadFactor = 0.0;
+    loadFactor = this->getFactorSensitivity(pseudoTime);
 
     NodalLoad *nodLoad;
     NodalLoadIter &theNodalIter = this->getNodalLoads();
     while ((nodLoad = theNodalIter()) != 0)
-	nodLoad->applyLoad(loadFactor);
+	if (!nodLoad->isLoadConstant())
+	    nodLoad->applyLoad(loadFactor);
 
     // factor*dP/dh
     if (theSeries != 0 && isConstant != 0) {
