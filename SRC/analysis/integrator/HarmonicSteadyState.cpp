@@ -277,12 +277,7 @@ HarmonicSteadyState::formSensitivityRHS(int passedGradNumber)
     AnalysisModel* theAnalysisModel = this->getAnalysisModel();
     LinearSOE* theSOE = this->getLinearSOE();
 
-    // Loop through elements
-    FE_Element *elePtr;
-    FE_EleIter &theEles = theAnalysisModel->getFEs();
-    while((elePtr = theEles()) != 0) {
-      theSOE->addB(  elePtr->getResidual(this),  elePtr->getID()  );
-    }
+    this->addElementSensitivity(*theAnalysisModel, *theSOE);
 
     // Loop through the loadPatterns and add the dPext/dh contributions
     addLoadSensitivity(*theAnalysisModel->getDomainPtr(), *theSOE, gradNumber, true);

@@ -740,13 +740,7 @@ MinUnbalDispNorm::formSensitivityRHS(int passedGradNumber)
   LinearSOE* theSOE = this->getLinearSOE();
   //theSOE->zeroB();
 
-  // Loop through elements
-  FE_Element *elePtr;
-  FE_EleIter &theEles = theAnalysisModel->getFEs(); 
-
-  while((elePtr = theEles()) != 0) {
-    theSOE->addB(elePtr->getResidual(this) ,elePtr->getID()  );
-  }
+  this->addElementSensitivity(*theAnalysisModel, *theSOE);
 
   //  opserr<<" dKdh*deltaUbar after while loop is "<<*dUIJdh<<endln;
   (*Residual)=theSOE->getB();

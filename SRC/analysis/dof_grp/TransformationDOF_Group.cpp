@@ -1176,47 +1176,54 @@ TransformationDOF_Group::getTangForce(const Vector &Udotdot, double fact)
 
 
 // AddingSensitivity:BEGIN ////////////////////////////////////////
+
+// The sensitivities at the dofs of the group, as getCommittedDisp() gives the
+// displacements: the dofs of the node that are not tied, then those of the retained
+// node. (The transpose of T is for forces: with a rigid link it adds the displacements
+// of the tied node, times the lever arms, to the rotation.)
+const Vector &
+TransformationDOF_Group::getSensitivity(double (Node::*ofNode)(int dof, int gradNum), int gradNumber)
+{
+  const ID &retainedDOF = theMP->getRetainedDOFs();
+  const ID &constrainedDOF = theMP->getConstrainedDOFs();
+  Node *retainedNode = myNode->getDomain()->getNode(theMP->getNodeRetained());
+
+  int loc = 0;
+  for (int i=0; i<myNode->getNumberDOF(); i++)
+    if (constrainedDOF.getLocation(i) < 0)
+      (*modUnbalance)(loc++) = (myNode->*ofNode)(i+1, gradNumber);
+
+  for (int j=0; j<retainedDOF.Size(); j++)
+    (*modUnbalance)(loc++) = (retainedNode->*ofNode)(retainedDOF(j)+1, gradNumber);
+
+  return *modUnbalance;
+}
+
 const Vector &
 TransformationDOF_Group::getDispSensitivity(int gradNumber)
 {
-  const Vector &result = this->DOF_Group::getDispSensitivity(gradNumber);
+  if (theMP == 0)
+    return this->DOF_Group::getDispSensitivity(gradNumber);
 
-  Matrix *T = this->getT();
-  if (T != 0) {
-    // *modUnbalance = (*T) ^ unmodUnbalance;
-    modUnbalance->addMatrixTransposeVector(0.0, *T, result, 1.0);
-    return *modUnbalance;    
-  } else
-    return result;
-
+  return this->getSensitivity(&Node::getDispSensitivity, gradNumber);
 }
 
 const Vector &
 TransformationDOF_Group::getVelSensitivity(int gradNumber)
 {
-  const Vector &result = this->DOF_Group::getVelSensitivity(gradNumber);
+  if (theMP == 0)
+    return this->DOF_Group::getVelSensitivity(gradNumber);
 
-  Matrix *T = this->getT();
-  if (T != 0) {
-    // *modUnbalance = (*T) ^ unmodUnbalance;
-    modUnbalance->addMatrixTransposeVector(0.0, *T, result, 1.0);
-    return *modUnbalance;    
-  } else
-    return result;
+  return this->getSensitivity(&Node::getVelSensitivity, gradNumber);
 }
 
 const Vector &
 TransformationDOF_Group::getAccSensitivity(int gradNumber)
 {
-  const Vector &result = this->DOF_Group::getAccSensitivity(gradNumber);
+  if (theMP == 0)
+    return this->DOF_Group::getAccSensitivity(gradNumber);
 
-  Matrix *T = this->getT();
-  if (T != 0) {
-    // *modUnbalance = (*T) ^ unmodUnbalance;
-    modUnbalance->addMatrixTransposeVector(0.0, *T, result, 1.0);
-    return *modUnbalance;    
-  } else
-    return result;
+  return this->getSensitivity(&Node::getAccSensitivity, gradNumber);
 }
 	
 	

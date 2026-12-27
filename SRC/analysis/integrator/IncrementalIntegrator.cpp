@@ -281,7 +281,26 @@ IncrementalIntegrator::formElementResidual(void)
 	}
     }
 
-    return res;	    
+    return res;
+}
+
+int
+IncrementalIntegrator::addElementSensitivity(AnalysisModel &theModel, LinearSOE &theSystem)
+{
+    int res = 0;
+
+    FE_Element *elePtr;
+    FE_EleIter &theEles = theModel.getFEs();
+    while ((elePtr = theEles()) != 0) {
+	// those of a constraint (Lagrange, Penalty) do not depend on a parameter: what
+	// their getResidual() gives is the force of the constraint, not a derivative
+	if (elePtr->getElement() == 0)
+	    continue;
+	if (theSystem.addB(elePtr->getResidual(this), elePtr->getID()) < 0)
+	    res = -1;
+    }
+
+    return res;
 }
 
 /*

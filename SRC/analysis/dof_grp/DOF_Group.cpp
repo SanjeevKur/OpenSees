@@ -827,10 +827,19 @@ DOF_Group::addLocalM_Force(const Vector &accel, double fact)
 
 
 // AddingSensitivity:BEGIN ////////////////////////////////////////
+//
+// The sensitivities are kept by the Node. The group of a Lagrange multiplier has
+// none: its sensitivities are not kept, and those given are 0. Nothing needs them:
+// a multiplier has no mass and no damping, and each sensitivity is solved for anew.
+
 const Vector &
 DOF_Group::getDispSensitivity(int gradNumber)
 {
     Vector &result = *unbalance;
+	if (myNode == 0) {
+		result.Zero();
+		return result;
+	}
 	for (int i=0; i<numDOF; i++) {
 		result(i) = myNode->getDispSensitivity(i+1,gradNumber);
 	}
@@ -841,6 +850,10 @@ const Vector &
 DOF_Group::getVelSensitivity(int gradNumber)
 {
     Vector &result = *unbalance;
+	if (myNode == 0) {
+		result.Zero();
+		return result;
+	}
 	for (int i=0; i<numDOF; i++) {
 		result(i) = myNode->getVelSensitivity(i+1,gradNumber);
 	}
@@ -851,6 +864,10 @@ const Vector &
 DOF_Group::getAccSensitivity(int gradNumber)
 {
     Vector &result = *unbalance;
+	if (myNode == 0) {
+		result.Zero();
+		return result;
+	}
 	for (int i=0; i<numDOF; i++) {
 		result(i) = myNode->getAccSensitivity(i+1,gradNumber);
 	}
@@ -862,6 +879,9 @@ DOF_Group::getAccSensitivity(int gradNumber)
 int 
 DOF_Group::saveDispSensitivity(const Vector &v, int gradNum, int numGrads)
 {
+  if (myNode == 0)
+    return 0;
+
   Vector &dudh = *unbalance;
 
   for (int i = 0; i < numDOF; i++) {
@@ -878,6 +898,9 @@ DOF_Group::saveDispSensitivity(const Vector &v, int gradNum, int numGrads)
 int 
 DOF_Group::saveVelSensitivity(const Vector &v, int gradNum, int numGrads)
 {
+  if (myNode == 0)
+    return 0;
+
   Vector &dudh = *unbalance;
 
   for (int i = 0; i < numDOF; i++) {
@@ -894,6 +917,9 @@ DOF_Group::saveVelSensitivity(const Vector &v, int gradNum, int numGrads)
 int 
 DOF_Group::saveAccSensitivity(const Vector &v, int gradNum, int numGrads)
 {
+  if (myNode == 0)
+    return 0;
+
   Vector &dudh = *unbalance;
 
   for (int i = 0; i < numDOF; i++) {
