@@ -207,10 +207,14 @@ void Steel01::determineTrialState (double dStrain)
       double fyOneMinusB = fy * (1.0 - b);
 
       double Esh = b*E0;
-      double epsy = fy/E0;
-      
+
+      // A load reversal happens at the committed strain, at the start of
+      // the step, so the whole step lies on the band the reversal sets:
+      // update the shifts before the stress is found.
+      detectLoadReversal (dStrain);
+
       double c1 = Esh*Tstrain;
-      
+
       double c2 = TshiftN*fyOneMinusB;
 
       double c3 = TshiftP*fyOneMinusB;
@@ -247,36 +251,6 @@ void Steel01::determineTrialState (double dStrain)
 	  Ttangent = E0;
       else
 	Ttangent = Esh;
-
-      //
-      // Determine if a load reversal has occurred due to the trial strain
-      //
-
-      // Determine initial loading condition
-      if (Tloading == 0 && dStrain != 0.0) {
-	  if (dStrain > 0.0)
-	    Tloading = 1;
-	  else
-	    Tloading = -1;
-      }
-
-      // Transition from loading to unloading, i.e. positive strain increment
-      // to negative strain increment
-      if (Tloading == 1 && dStrain < 0.0) {
-	  Tloading = -1;
-	  if (Cstrain > TmaxStrain)
-	    TmaxStrain = Cstrain;
-	  TshiftN = 1 + a1*pow((TmaxStrain-TminStrain)/(2.0*a2*epsy),0.8);
-      }
-
-      // Transition from unloading to loading, i.e. negative strain increment
-      // to positive strain increment
-      if (Tloading == -1 && dStrain > 0.0) {
-	  Tloading = 1;
-	  if (Cstrain < TminStrain)
-	    TminStrain = Cstrain;
-	  TshiftP = 1 + a3*pow((TmaxStrain-TminStrain)/(2.0*a4*epsy),0.8);
-      }
 }
 
 void Steel01::detectLoadReversal (double dStrain)
@@ -678,15 +652,19 @@ Steel01::computeStressGradient(double strainSensitivity, int gradIndex)
   // Retrieve committed sensitivity-history variables
   double CstrainSensitivity = 0.0;
   double CstressSensitivity = 0.0;
-  double CshiftPSensitivity = 0.0;
-  double CshiftNSensitivity = 0.0;
 
   if (SHVs != 0) {
     CstrainSensitivity = (*SHVs)(0, gradIndex);
     CstressSensitivity = (*SHVs)(1, gradIndex);
-    CshiftPSensitivity = (*SHVs)(4, gradIndex);
-    CshiftNSensitivity = (*SHVs)(5, gradIndex);
   }
+
+  // The shifts the trial stress uses (updated at a load reversal before
+  // the stress is found, as in determineTrialState)
+  double TminStrainSensitivity, TmaxStrainSensitivity;
+  double TshiftPSensitivity, TshiftNSensitivity;
+  computeShiftSensitivities(gradIndex, TminStrainSensitivity,
+                            TmaxStrainSensitivity, TshiftPSensitivity,
+                            TshiftNSensitivity);
 
   // Direct derivatives of the active material parameter
   double fySensitivity = 0.0;
@@ -712,11 +690,11 @@ Steel01::computeStressGradient(double strainSensitivity, int gradIndex)
   double EshSensitivity =
       bSensitivity * E0 + b * E0Sensitivity;
 
-  // determineTrialState evaluates stress with the committed shifts
-  // before updating the shift at a load reversal.
+  // determineTrialState evaluates stress with the trial shifts, which a
+  // load reversal at the start of the step has already updated.
   double sigmaElastic = Cstress + E0 * dStrain;
-  double sigmaMax = Esh * Tstrain + CshiftP * fyOneMinusB;
-  double sigmaMin = Esh * Tstrain - CshiftN * fyOneMinusB;
+  double sigmaMax = Esh * Tstrain + TshiftP * fyOneMinusB;
+  double sigmaMin = Esh * Tstrain - TshiftN * fyOneMinusB;
 
   double sigmaElasticSensitivity =
       CstressSensitivity
@@ -726,14 +704,14 @@ Steel01::computeStressGradient(double strainSensitivity, int gradIndex)
   double sigmaMaxSensitivity =
       EshSensitivity * Tstrain
       + Esh * strainSensitivity
-      + CshiftPSensitivity * fyOneMinusB
-      + CshiftP * fyOneMinusBSensitivity;
+      + TshiftPSensitivity * fyOneMinusB
+      + TshiftP * fyOneMinusBSensitivity;
 
   double sigmaMinSensitivity =
       EshSensitivity * Tstrain
       + Esh * strainSensitivity
-      - CshiftNSensitivity * fyOneMinusB
-      - CshiftN * fyOneMinusBSensitivity;
+      - TshiftNSensitivity * fyOneMinusB
+      - TshiftN * fyOneMinusBSensitivity;
 
   // Use the same active branch as determineTrialState.
   double trialStress = sigmaElastic;
@@ -783,12 +761,45 @@ Steel01::commitSensitivity(double TstrainSensitivity, int gradIndex, int numGrad
   double gradient =
       computeStressGradient(TstrainSensitivity, gradIndex);
 
+  double TminStrainSensitivity, TmaxStrainSensitivity;
+  double TshiftPSensitivity, TshiftNSensitivity;
+  computeShiftSensitivities(gradIndex, TminStrainSensitivity,
+                            TmaxStrainSensitivity, TshiftPSensitivity,
+                            TshiftNSensitivity);
+
+  // Commit sensitivity-history variables.
+  (*SHVs)(0, gradIndex) = TstrainSensitivity;
+  (*SHVs)(1, gradIndex) = gradient;
+  (*SHVs)(2, gradIndex) = TminStrainSensitivity;
+  (*SHVs)(3, gradIndex) = TmaxStrainSensitivity;
+  (*SHVs)(4, gradIndex) = TshiftPSensitivity;
+  (*SHVs)(5, gradIndex) = TshiftNSensitivity;
+
+	return 0;
+}
+
+
+void
+Steel01::computeShiftSensitivities(int gradIndex,
+                                   double &TminStrainSensitivity,
+                                   double &TmaxStrainSensitivity,
+                                   double &TshiftPSensitivity,
+                                   double &TshiftNSensitivity)
+{
   // Initialize trial history sensitivities from committed values.
-  double CstrainSensitivity = (*SHVs)(0, gradIndex);
-  double TminStrainSensitivity = (*SHVs)(2, gradIndex);
-  double TmaxStrainSensitivity = (*SHVs)(3, gradIndex);
-  double TshiftPSensitivity = (*SHVs)(4, gradIndex);
-  double TshiftNSensitivity = (*SHVs)(5, gradIndex);
+  double CstrainSensitivity = 0.0;
+  TminStrainSensitivity = 0.0;
+  TmaxStrainSensitivity = 0.0;
+  TshiftPSensitivity = 0.0;
+  TshiftNSensitivity = 0.0;
+
+  if (SHVs != 0) {
+    CstrainSensitivity = (*SHVs)(0, gradIndex);
+    TminStrainSensitivity = (*SHVs)(2, gradIndex);
+    TmaxStrainSensitivity = (*SHVs)(3, gradIndex);
+    TshiftPSensitivity = (*SHVs)(4, gradIndex);
+    TshiftNSensitivity = (*SHVs)(5, gradIndex);
+  }
 
   // Direct derivatives of all Steel01 parameters.
   double fySensitivity = (parameterID == 1) ? 1.0 : 0.0;
@@ -868,17 +879,6 @@ Steel01::commitSensitivity(double TstrainSensitivity, int gradIndex, int numGrad
       }
     }
   }
-
-
-  // Commit sensitivity-history variables.
-  (*SHVs)(0, gradIndex) = TstrainSensitivity;
-  (*SHVs)(1, gradIndex) = gradient;
-  (*SHVs)(2, gradIndex) = TminStrainSensitivity;
-  (*SHVs)(3, gradIndex) = TmaxStrainSensitivity;
-  (*SHVs)(4, gradIndex) = TshiftPSensitivity;
-  (*SHVs)(5, gradIndex) = TshiftNSensitivity;
-
-	return 0;
 }
 
 // AddingSensitivity:END /////////////////////////////////////////////
