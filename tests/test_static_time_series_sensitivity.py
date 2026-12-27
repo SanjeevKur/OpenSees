@@ -169,3 +169,45 @@ def test_a_load_whatever_the_factor(kind):
    assert ops.nodeDisp(2, 1) == pytest.approx(3.0 * F * 0.5 + 7.0, rel=1e-9)
    assert ops.sensNodeDisp(2, 1, 1) == pytest.approx(3.0 * 0.5, rel=1e-9)
    ops.wipe()
+
+
+# One parameter h that is the load and also the factor of its series: u = t h h
+# on a spring of stiffness 1, so du/dh = 2 t h. Each of the two terms, dP/dh
+# times the load factor and P times its derivative, is t h and is there once.
+@pytest.mark.parametrize('integrator', [('LoadControl', 0.5), ('Newmark', 0.5, 0.25),
+                                        ('ArcLength', 1.0, 0.1)])
+def test_load_and_factor_with_the_same_parameter(integrator):
+   h = 3.0
+   ops.wipe()
+   ops.model('basic', '-ndm', 1, '-ndf', 1)
+   ops.node(1, 0.0)
+   ops.node(2, 0.0)
+   ops.fix(1, 1)
+   ops.mass(2, 1e-14)
+   ops.uniaxialMaterial('Elastic', 1, 1.0)
+   ops.element('zeroLength', 1, 1, 2, '-mat', 1, '-dir', 1)
+   series(1, 'Linear', h)
+   ops.pattern('Plain', 1, 1)
+   ops.load(2, h)
+   ops.parameter(1, 'loadPattern', 1, 'timeSeries', 'factor')
+   ops.addToParameter(1, 'loadPattern', 1, 'loadAtNode', 2, 1)
+   ops.constraints('Plain')
+   ops.numberer('Plain')
+   ops.system('FullGeneral')
+   ops.test('NormDispIncr', 1e-11, 50, 0)
+   ops.algorithm('Newton')
+   ops.integrator(*integrator)
+   ops.analysis('Transient' if integrator[0] == 'Newmark' else 'Static')
+   ops.sensitivityAlgorithm('-computeAtEachStep')
+   for _ in range(3):
+      assert (ops.analyze(1, 0.5) if integrator[0] == 'Newmark' else ops.analyze(1)) == 0
+      t = ops.getTime()
+      assert ops.nodeDisp(2, 1) == pytest.approx(t * h * h, rel=1e-9)
+      if integrator[0] == 'ArcLength':
+         # du^2 + (0.1 dt)^2 = 1 in each step, so after n steps t = n/c
+         c = (h**4 + 0.1**2)**0.5
+         expected = (t * c) * (2 * h / c - 2 * h**5 / c**3)
+      else:
+         expected = 2 * t * h
+      assert ops.sensNodeDisp(2, 1, 1) == pytest.approx(expected, rel=1e-6)
+   ops.wipe()
