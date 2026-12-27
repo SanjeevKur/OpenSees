@@ -53,6 +53,28 @@ class TimeSeries : public TaggedObject, public MovableObject
 
     // pure virtual functions
     virtual double getFactor (double pseudoTime) = 0;
+
+    // the factor at pseudoTime, a time that may be off by up to
+    // timeTolerance from the time the analysis' steps add up to (the
+    // domain's bound on the rounding of its own time, see
+    // Domain::getTimeRoundingBound). A series with a window or an end uses
+    // it to decide, with isAfter and isBefore, whether the time is at the
+    // window's limit; each keeps its own rule for a time at the limit. The
+    // default ignores the tolerance.
+    virtual double getFactorAt(double pseudoTime, double timeTolerance) {
+      return this->getFactor(pseudoTime);
+    }
+
+    // the one meaning of "equal" for a time and a limit: within the
+    // tolerance plus one ulp of the limit (its own rounding); with a
+    // tolerance of 0 the plain comparison
+    static bool isAfter(double pseudoTime, double limit, double timeTolerance);
+    static bool isBefore(double pseudoTime, double limit, double timeTolerance);
+    // the largest rounding of an addition whose result is t (half an ulp
+    // of t): what a running sum of times adds to the bound on its rounding
+    static double roundingOfSum(double t);
+    // the span from getStartTime() to the series' last point: the last point
+    // is at getStartTime() + getDuration()
     virtual double getDuration () = 0;
     virtual double getStartTime() { return 0.0; }
     virtual double getPeakFactor () = 0;
@@ -68,6 +90,11 @@ class TimeSeries : public TaggedObject, public MovableObject
 
     // AddingSensitivity:BEGIN //////////////////////////////////////////
     virtual double getFactorSensitivity(double pseudoTime) {return 0.0;}
+    // the same within the tolerance getFactorAt uses, so that a factor and
+    // its sensitivity decide a window's limits alike; the default ignores it
+    virtual double getFactorSensitivityAt(double pseudoTime, double timeTolerance) {
+      return this->getFactorSensitivity(pseudoTime);
+    }
     virtual int setParameter(const char **argv, int argc, Parameter &param) {return 0;}
     virtual int updateParameter(int parameterID, Information &info) {return 0;}
     virtual int activateParameter(int parameterID) {return 0;}

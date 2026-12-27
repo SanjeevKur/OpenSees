@@ -1598,7 +1598,7 @@ void ASDAbsorbingBoundary2D::addBaseActions(Vector& R)
             opserr << "ASDAbsorbingBoundary2D Error: cannot get domain!\n";
             exit(-1);
         }
-        double vel = m_tsx->getFactor(domain->getCurrentTime());
+        double vel = m_tsx->getFactorAt(domain->getCurrentTime(), domain->getTimeRoundingBound());
         double fx = 2.0 * vel * as;
         if (m_boundary != BND_BOTTOM) {
             // on corners only on node 1 with twice the intensity
@@ -1616,7 +1616,7 @@ void ASDAbsorbingBoundary2D::addBaseActions(Vector& R)
             opserr << "ASDAbsorbingBoundary2D Error: cannot get domain!\n";
             exit(-1);
         }
-        double vel = m_tsy->getFactor(domain->getCurrentTime());
+        double vel = m_tsy->getFactorAt(domain->getCurrentTime(), domain->getTimeRoundingBound());
         double fy = 2.0 * vel * ap;
         if (m_boundary != BND_BOTTOM) {
             // on corners only on node 1 with twice the intensity

@@ -132,8 +132,17 @@ RectangularSeries::getCopy(void) {
 
 double
 RectangularSeries::getFactor(double pseudoTime)
-{	
-  if (pseudoTime >= tStart && pseudoTime <= tFinish)
+{
+  return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double
+RectangularSeries::getFactorAt(double pseudoTime, double timeTolerance)
+{
+  // the window is closed: a time at tStart or tFinish within the tolerance
+  // is in it
+  if (!isBefore(pseudoTime, tStart, timeTolerance) &&
+      !isAfter(pseudoTime, tFinish, timeTolerance))
     return cFactor;
   else
     return 0;
@@ -188,7 +197,15 @@ RectangularSeries::Print(OPS_Stream &s, int flag)
 double
 RectangularSeries::getFactorSensitivity(double pseudoTime)
 {
-  if (pseudoTime >= tStart && pseudoTime <= tFinish) {
+  return this->getFactorSensitivityAt(pseudoTime, 0.0);
+}
+
+double
+RectangularSeries::getFactorSensitivityAt(double pseudoTime, double timeTolerance)
+{
+  // the window as in getFactorAt
+  if (!isBefore(pseudoTime, tStart, timeTolerance) &&
+      !isAfter(pseudoTime, tFinish, timeTolerance)) {
     if (parameterID == 1)
       return 1.0;
   }

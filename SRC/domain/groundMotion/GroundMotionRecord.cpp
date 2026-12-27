@@ -197,17 +197,23 @@ GroundMotionRecord::getPeakDisp(void)
 double 
 GroundMotionRecord::getAccel(double time)
 {
-    if (time < 0.0)
+    return this->getAccelAt(time, 0.0);
+}
+
+double
+GroundMotionRecord::getAccelAt(double time, double timeTolerance)
+{
+    if (TimeSeries::isBefore(time, 0.0, timeTolerance))
       return 0.0;
-  
+
     if (theAccelTimeSeries != 0)
-      return theAccelTimeSeries->getFactor(time);
+      return theAccelTimeSeries->getFactorAt(time, timeTolerance);
 
     // if theVel is not 0, differentiate vel series to get accel series
     else if (theVelTimeSeries != 0) {
       theAccelTimeSeries = this->differentiate(theVelTimeSeries, delta);
       if (theAccelTimeSeries != 0)
-        return theAccelTimeSeries->getFactor(time);
+        return theAccelTimeSeries->getFactorAt(time, timeTolerance);
       else
         return 0.0;
     }
@@ -218,7 +224,7 @@ GroundMotionRecord::getAccel(double time)
       if (theVelTimeSeries != 0) {
         theAccelTimeSeries = this->differentiate(theVelTimeSeries, delta);
         if (theAccelTimeSeries != 0)
-          return theAccelTimeSeries->getFactor(time);
+          return theAccelTimeSeries->getFactorAt(time, timeTolerance);
         else
           return 0.0;
       } else
@@ -228,20 +234,26 @@ GroundMotionRecord::getAccel(double time)
     return 0.0;
 }
 
-double 
+double
 GroundMotionRecord::getVel(double time)
 {
-    if (time < 0.0)
+    return this->getVelAt(time, 0.0);
+}
+
+double
+GroundMotionRecord::getVelAt(double time, double timeTolerance)
+{
+    if (TimeSeries::isBefore(time, 0.0, timeTolerance))
       return 0.0;
-  
+
     if (theVelTimeSeries != 0)
-      return theVelTimeSeries->getFactor(time);
+      return theVelTimeSeries->getFactorAt(time, timeTolerance);
 
     // if theAccel is not 0, integrate accel series to get a vel series
     else if (theAccelTimeSeries != 0) {
       theVelTimeSeries = this->integrate(theAccelTimeSeries, delta);
       if (theVelTimeSeries != 0)
-        return theVelTimeSeries->getFactor(time);
+        return theVelTimeSeries->getFactorAt(time, timeTolerance);
       else
         return 0.0;
     }
@@ -250,7 +262,7 @@ GroundMotionRecord::getVel(double time)
     else if (theDispTimeSeries != 0) {
       theVelTimeSeries = this->differentiate(theDispTimeSeries, delta);
       if (theVelTimeSeries != 0)
-        return theVelTimeSeries->getFactor(time);
+        return theVelTimeSeries->getFactorAt(time, timeTolerance);
       else
         return 0.0;
     }
@@ -258,20 +270,26 @@ GroundMotionRecord::getVel(double time)
     return 0.0;
 }
 
-double 
+double
 GroundMotionRecord::getDisp(double time)
 {
-  if (time < 0.0)
+  return this->getDispAt(time, 0.0);
+}
+
+double
+GroundMotionRecord::getDispAt(double time, double timeTolerance)
+{
+  if (TimeSeries::isBefore(time, 0.0, timeTolerance))
     return 0.0;
 
   if (theDispTimeSeries != 0)
-    return theDispTimeSeries->getFactor(time);
+    return theDispTimeSeries->getFactorAt(time, timeTolerance);
 
   // if theVel is not 0, integrate vel series to get disp series
   else if (theVelTimeSeries != 0) {
     theDispTimeSeries = this->integrate(theVelTimeSeries, delta);
     if (theDispTimeSeries != 0)
-      return theDispTimeSeries->getFactor(time);
+      return theDispTimeSeries->getFactorAt(time, timeTolerance);
     else
       return 0.0;
   }
@@ -282,7 +300,7 @@ GroundMotionRecord::getDisp(double time)
     if (theVelTimeSeries != 0) {
       theDispTimeSeries = this->integrate(theVelTimeSeries, delta);
       if (theDispTimeSeries != 0)
-        return theDispTimeSeries->getFactor(time);
+        return theDispTimeSeries->getFactorAt(time, timeTolerance);
       else
         return 0.0;
     } else
@@ -295,7 +313,13 @@ GroundMotionRecord::getDisp(double time)
 const Vector &
 GroundMotionRecord::getDispVelAccel(double time)
 {
-  if (time < 0.0) {
+  return this->getDispVelAccelAt(time, 0.0);
+}
+
+const Vector &
+GroundMotionRecord::getDispVelAccelAt(double time, double timeTolerance)
+{
+  if (TimeSeries::isBefore(time, 0.0, timeTolerance)) {
     data(0) = 0.0;
     data(1) = 0.0;
     data(2) = 0.0;
@@ -303,13 +327,13 @@ GroundMotionRecord::getDispVelAccel(double time)
   }
 
   if (theAccelTimeSeries != 0 && theVelTimeSeries != 0 && theDispTimeSeries != 0) {
-    data(0) = theDispTimeSeries->getFactor(time);
-    data(1) = theVelTimeSeries->getFactor(time);
-    data(2) = theAccelTimeSeries->getFactor(time);
+    data(0) = theDispTimeSeries->getFactorAt(time, timeTolerance);
+    data(1) = theVelTimeSeries->getFactorAt(time, timeTolerance);
+    data(2) = theAccelTimeSeries->getFactorAt(time, timeTolerance);
   } else {
-    data(2) = this->getAccel(time);
-    data(1) = this->getVel(time);
-    data(0) = this->getDisp(time);
+    data(2) = this->getAccelAt(time, timeTolerance);
+    data(1) = this->getVelAt(time, timeTolerance);
+    data(0) = this->getDispAt(time, timeTolerance);
   }
 
   return data;

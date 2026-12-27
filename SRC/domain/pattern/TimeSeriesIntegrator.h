@@ -53,6 +53,36 @@ class TimeSeriesIntegrator : public MovableObject
     virtual TimeSeries* differentiate(TimeSeries *theSeries, double delta) = 0;
 
   protected:
+    // The number of samples of an integration or differentiation: at the
+    // summed times start, start + delta, ... up to the series' last point
+    // (getStartTime() + getDuration()), the last one decided within the
+    // bound on the rounding of that sum (as the domain does for the
+    // analysis time). The loops sum their time the same way and read the
+    // series with getFactorAt(time, bound).
+    // A series whose samples a Vector cannot hold (an end very far away, a
+    // tiny delta) is refused before counting: 0 samples, with a message.
+    static long long numberOfSamples(TimeSeries *theSeries, double delta) {
+      double t = theSeries->getStartTime();
+      double end = t + theSeries->getDuration();
+      double estimate = (end - t)/delta + 2.0;
+      if (!(estimate < 2147483647.0)) {
+	opserr << "WARNING TimeSeriesIntegrator - the series from " << t << " to " << end
+	       << " in steps of " << delta << " has more samples than a Vector can hold;"
+	       << " it is not integrated\n";
+	return 0;
+      }
+      double bound = 0.0;
+      long long n = 0;
+      while (!TimeSeries::isAfter(t, end, bound)) {
+	n++;
+	double next = t + delta;
+	if (next == t)
+	  break;
+	bound += TimeSeries::roundingOfSum(next);
+	t = next;
+      }
+      return n;
+    }
 
   private:
 };

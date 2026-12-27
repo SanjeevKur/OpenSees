@@ -170,10 +170,26 @@ TimeSeries *PulseSeries::getCopy()
 
 
 double PulseSeries::getFactor(double pseudoTime)
-{	
-    if (tStart <= pseudoTime && pseudoTime <= tFinish)  {
+{
+    return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double PulseSeries::getFactorAt(double pseudoTime, double timeTolerance)
+{
+    // the window is closed: a time at tStart or tFinish within the
+    // tolerance is in it
+    if (!isBefore(pseudoTime, tStart, timeTolerance) &&
+        !isAfter(pseudoTime, tFinish, timeTolerance))  {
         double k = (pseudoTime+phaseShift-tStart)/period - floor((pseudoTime+phaseShift-tStart)/period);
-        if (k < pWidth)
+        // the pulse keeps its rule at its edges (off at the end of the width,
+        // on at the start of a period); the tolerance, in periods, decides
+        // what "at the edge" is
+        double kTol = 0.0;
+        if (timeTolerance > 0.0) {
+            double a = fabs(pseudoTime);
+            kTol = (timeTolerance + (nextafter(a, HUGE_VAL) - a))/period;
+        }
+        if (k < pWidth - kTol || k > 1.0 - kTol)
             return cFactor + zeroShift;
         else if (k < 1.00)
             return zeroShift;

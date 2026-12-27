@@ -2555,7 +2555,7 @@ void ASDAbsorbingBoundary3D::addBaseActions(Vector& R)
             opserr << "ASDAbsorbingBoundary3D Error: cannot get domain!\n";
             exit(-1);
         }
-        return ts->getFactor(domain->getCurrentTime());
+        return ts->getFactorAt(domain->getCurrentTime(), domain->getTimeRoundingBound());
     };
     double vx = get_vel(m_tsx);
     double vy = get_vel(m_tsy);

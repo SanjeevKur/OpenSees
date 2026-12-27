@@ -74,6 +74,7 @@ class EarthquakePattern : public LoadPattern
   private:
     Vector *uDotG, *uDotDotG;
     double currentTime;
+    double currentTimeTolerance;   // the domain's bound on the rounding of currentTime
 
 // AddingSensitivity:BEGIN //////////////////////////////////////////
     int parameterID;

@@ -62,6 +62,7 @@ public:
 
     // method to get load factor
     double getFactor(double pseudoTime);
+    double getFactorAt(double pseudoTime, double timeTolerance);
     double getDuration () {return tFinish-tStart;}
     double getPeakFactor () {return cFactor;}
     double getTimeIncr (double pseudoTime) {return tFinish-tStart;}
@@ -75,6 +76,7 @@ public:
 
     // AddingSensitivity:BEGIN //////////////////////////////////////////
     double getFactorSensitivity(double pseudoTime);
+    double getFactorSensitivityAt(double pseudoTime, double timeTolerance);
     int setParameter(const char **argv, int argc, Parameter &param);
     int updateParameter(int parameterID, Information &info);
     int activateParameter(int parameterID);

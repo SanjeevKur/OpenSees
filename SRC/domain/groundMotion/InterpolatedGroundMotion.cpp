@@ -111,14 +111,20 @@ InterpolatedGroundMotion::getDuration(void)
 double 
 InterpolatedGroundMotion::getPeakAccel(void)
 {
+  // the largest magnitude at every deltaPeak up to the last point (the end
+  // within the bound of the running sum; the loop stopped before it, and
+  // took no absolute value, so a negative peak was missed)
   double value = 0.0;
+  if (deltaPeak <= 0.0)
+    return value;
   double duration = this->getDuration();
-  double time = 0.0;
-  while (time < duration) {
-    double accel = this->getAccel(time);
+  double time = 0.0, bound = 0.0;
+  while (!TimeSeries::isAfter(time, duration, bound)) {
+    double accel = fabs(this->getAccelAt(time, bound));
     if (accel > value)
       value = accel;
     time += deltaPeak;
+    bound += TimeSeries::roundingOfSum(time);
   }
   return value;
 }
@@ -126,14 +132,18 @@ InterpolatedGroundMotion::getPeakAccel(void)
 double 
 InterpolatedGroundMotion::getPeakVel(void)
 {
+  // as getPeakAccel
   double value = 0.0;
+  if (deltaPeak <= 0.0)
+    return value;
   double duration = this->getDuration();
-  double time = 0.0;
-  while (time < duration) {
-    double accel = this->getVel(time);
+  double time = 0.0, bound = 0.0;
+  while (!TimeSeries::isAfter(time, duration, bound)) {
+    double accel = fabs(this->getVelAt(time, bound));
     if (accel > value)
       value = accel;
     time += deltaPeak;
+    bound += TimeSeries::roundingOfSum(time);
   }
   return value;
 }
@@ -141,14 +151,18 @@ InterpolatedGroundMotion::getPeakVel(void)
 double 
 InterpolatedGroundMotion::getPeakDisp(void)
 {
+  // as getPeakAccel
   double value = 0.0;
+  if (deltaPeak <= 0.0)
+    return value;
   double duration = this->getDuration();
-  double time = 0.0;
-  while (time < duration) {
-    double accel = this->getDisp(time);
+  double time = 0.0, bound = 0.0;
+  while (!TimeSeries::isAfter(time, duration, bound)) {
+    double accel = fabs(this->getDispAt(time, bound));
     if (accel > value)
       value = accel;
     time += deltaPeak;
+    bound += TimeSeries::roundingOfSum(time);
   }
   return value;
 }
@@ -156,45 +170,63 @@ InterpolatedGroundMotion::getPeakDisp(void)
 double 
 InterpolatedGroundMotion::getAccel(double time)
 {
-  if (time < 0.0)
+  return this->getAccelAt(time, 0.0);
+}
+
+double
+InterpolatedGroundMotion::getAccelAt(double time, double timeTolerance)
+{
+  if (TimeSeries::isBefore(time, 0.0, timeTolerance))
     return 0.0;
 
   double value = 0.0;
   int numMotions = factors->Size();
   for (int i=0; i<numMotions; i++) {
-      value += (*factors)(i) * theMotions[i]->getAccel(time);
+      value += (*factors)(i) * theMotions[i]->getAccelAt(time, timeTolerance);
   }
 
   return value;
 
-}     
+}
 
-double 
+double
 InterpolatedGroundMotion::getVel(double time)
 {
-  if (time < 0.0)
+  return this->getVelAt(time, 0.0);
+}
+
+double
+InterpolatedGroundMotion::getVelAt(double time, double timeTolerance)
+{
+  if (TimeSeries::isBefore(time, 0.0, timeTolerance))
     return 0.0;
 
   double value = 0.0;
   int numMotions = factors->Size();
   for (int i=0; i<numMotions; i++) {
-      value += (*factors)(i) * theMotions[i]->getVel(time);
+      value += (*factors)(i) * theMotions[i]->getVelAt(time, timeTolerance);
   }
 
 
   return value;
 }
 
-double 
+double
 InterpolatedGroundMotion::getDisp(double time)
 {
-  if (time < 0.0)
+  return this->getDispAt(time, 0.0);
+}
+
+double
+InterpolatedGroundMotion::getDispAt(double time, double timeTolerance)
+{
+  if (TimeSeries::isBefore(time, 0.0, timeTolerance))
     return 0.0;
 
   double value = 0.0;
   int numMotions = factors->Size();
   for (int i=0; i<numMotions; i++) {
-      value += (*factors)(i) * theMotions[i]->getDisp(time);
+      value += (*factors)(i) * theMotions[i]->getDispAt(time, timeTolerance);
   }
 
   return value;
@@ -203,7 +235,13 @@ InterpolatedGroundMotion::getDisp(double time)
 const Vector &
 InterpolatedGroundMotion::getDispVelAccel(double time)
 {
-  if (time < 0.0) {
+  return this->getDispVelAccelAt(time, 0.0);
+}
+
+const Vector &
+InterpolatedGroundMotion::getDispVelAccelAt(double time, double timeTolerance)
+{
+  if (TimeSeries::isBefore(time, 0.0, timeTolerance)) {
     data(0) = 0.0;
     data(1) = 0.0;
     data(2) = 0.0;
@@ -215,7 +253,7 @@ InterpolatedGroundMotion::getDispVelAccel(double time)
 
   int numMotions = factors->Size();
   for (int i=0; i<numMotions; i++) {
-      motionData = theMotions[i]->getDispVelAccel(time);
+      motionData = theMotions[i]->getDispVelAccelAt(time, timeTolerance);
       motionData *= (*factors)(i);
       data += motionData;
   }

@@ -365,9 +365,19 @@ PathSeries::getCopy(void) {
 double
 PathSeries::getFactor(double pseudoTime)
 {
+  return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double
+PathSeries::getFactorAt(double pseudoTime, double timeTolerance)
+{
   // check for a quick return
-  if (pseudoTime < startTime || thePath == 0)
+  if (thePath == 0 || isBefore(pseudoTime, startTime, timeTolerance))
     return 0.0;
+
+  // a time before the start within the tolerance is at the start
+  if (pseudoTime < startTime)
+    return cFactor*(*thePath)[0];
 
   // determine indexes into the data array whose boundary holds the time
   double incr = (pseudoTime-startTime)/pathTimeIncr; 
@@ -376,10 +386,14 @@ PathSeries::getFactor(double pseudoTime)
   int size = thePath->Size();
 
   if (incr2 >= size) {
-    if (useLast == false)
-      return 0.0;
-    else
+    // the last point itself belongs to the series (as for PathTimeSeries and
+    // the documented interpolation), and so does a time after it within the
+    // tolerance: only a time after it is outside
+    if (useLast == true || incr <= (double)(size-1) ||
+	!isAfter(pseudoTime, startTime + (size-1)*pathTimeIncr, timeTolerance))
       return cFactor*(*thePath)[size-1];
+    else
+      return 0.0;
   } else {
     double value1 = (*thePath)[incr1];
     double value2 = (*thePath)[incr2];
@@ -395,8 +409,11 @@ PathSeries::getDuration()
     opserr << "WARNING -- PathSeries::getDuration() on empty Vector" << endln;
 	return 0.0;
   }
-  return (thePath->Size()*pathTimeIncr);
-  //return (startTime + thePath->Size()*pathTimeIncr);
+  // from the first point to the last (it was one interval more, so an
+  // integration of the series sampled a point past its end)
+  if (thePath->Size() < 1)
+    return 0.0;
+  return ((thePath->Size()-1)*pathTimeIncr);
 }
 
 double
@@ -547,13 +564,23 @@ PathSeries::Print(OPS_Stream &s, int flag)
 double
 PathSeries::getFactorSensitivity(double pseudoTime)
 {
+  return this->getFactorSensitivityAt(pseudoTime, 0.0);
+}
+
+double
+PathSeries::getFactorSensitivityAt(double pseudoTime, double timeTolerance)
+{
   // check for a quick return
-  if (pseudoTime < startTime || thePath == 0)
+  if (thePath == 0 || isBefore(pseudoTime, startTime, timeTolerance))
     return 0.0;
 
   if (parameterID != 1)
     return 0.0;
-  
+
+  // a time before the start within the tolerance is at the start
+  if (pseudoTime < startTime)
+    return (*thePath)[0];
+
   // determine indexes into the data array whose boundary holds the time
   double incr = (pseudoTime-startTime)/pathTimeIncr; 
   long long incr1 = floor(incr);
@@ -561,10 +588,13 @@ PathSeries::getFactorSensitivity(double pseudoTime)
   int size = thePath->Size();
 
   if (incr2 >= size) {
-    if (useLast == false)
-      return 0.0;
-    else
+    // the last point itself belongs to the series, and a time after it
+    // within the tolerance, as in getFactorAt
+    if (useLast == true || incr <= (double)(size-1) ||
+	!isAfter(pseudoTime, startTime + (size-1)*pathTimeIncr, timeTolerance))
       return (*thePath)[size-1];
+    else
+      return 0.0;
   } else {
     double value1 = (*thePath)[incr1];
     double value2 = (*thePath)[incr2];

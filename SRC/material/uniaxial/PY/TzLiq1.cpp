@@ -359,7 +359,7 @@ TzLiq1::revertToStart(void)
 double
 TzLiq1::getEffectiveStress(TimeSeries *theSeries)
 {
-	return theSeries->getFactor(theDomain->getCurrentTime());
+	return theSeries->getFactorAt(theDomain->getCurrentTime(), theDomain->getTimeRoundingBound());
 }
 
 double 

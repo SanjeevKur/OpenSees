@@ -66,6 +66,7 @@ class PathSeries : public TimeSeries
     
     // method to get factor
     double getFactor(double pseudoTime);
+    double getFactorAt(double pseudoTime, double timeTolerance);
     double getDuration ();
     double getPeakFactor ();
     double getTimeIncr (double pseudoTime) {return pathTimeIncr;}
@@ -80,6 +81,7 @@ class PathSeries : public TimeSeries
 
     // AddingSensitivity:BEGIN //////////////////////////////////////////
     double getFactorSensitivity(double pseudoTime);
+    double getFactorSensitivityAt(double pseudoTime, double timeTolerance);
     int setParameter(const char **argv, int argc, Parameter &param);
     int updateParameter(int parameterID, Information &info);
     int activateParameter(int parameterID);

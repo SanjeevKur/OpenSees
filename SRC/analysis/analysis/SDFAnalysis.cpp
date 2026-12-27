@@ -183,11 +183,16 @@ int OPS_sdfResponse()
     double up = uresidual; double up0 = up;
     int i = 0;
     double ft, u=0, du, v, a, fs, zs, ftrial, kT, kTeff, dg, phat, R, R0, accel;
+    // the time is a running sum: its bound on rounding decides the end. The
+    // record's last point is at start + duration (Tend was the duration,
+    // compared with an absolute time) and is in; a given t_end is not.
     double time = accelSeries->getStartTime();
-    double Tend = t_end_specified ? t_end : accelSeries->getDuration();
-    while (time < Tend) {
+    double timeBound = 0.0;
+    double Tend = t_end_specified ? t_end : time + accelSeries->getDuration();
+    while (t_end_specified ? TimeSeries::isBefore(time, Tend, timeBound)
+	   : !TimeSeries::isAfter(time, Tend, timeBound)) {
 
-      ft = accelSeries->getFactor(time);
+      ft = accelSeries->getFactorAt(time, timeBound);
       
 	i++;
     
@@ -251,10 +256,11 @@ int OPS_sdfResponse()
 	}
 	if (fabs(a) > amax) {
 	    amax = fabs(a);
-	    tamax = i*dt;
+	    tamax = time;   // the time of this step's load (i*dt was one step late and knew no start time)
 	}
 
 	time += dt;
+	timeBound += TimeSeries::roundingOfSum(time);
     }
   
     double output[] = {umax, u, up, amax, tamax};

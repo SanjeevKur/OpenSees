@@ -117,6 +117,9 @@ int
 SecStifDamping::update(Vector q)
 {       
   double t = theDomain->getCurrentTime();
+  // the window (ta, td) stays open at both ends; the domain's bound on the
+  // rounding of its running time decides what "at ta" and "at td" are
+  double tol = theDomain->getTimeRoundingBound();
   double dT = theDomain->getDT();
   StaticAnalysis **theStaticAnalysis = OPS_GetStaticAnalysis();
   if (*theStaticAnalysis)
@@ -126,10 +129,10 @@ SecStifDamping::update(Vector q)
   else if (dT > 0.0)
   {
     *q0 = q;
-    if (t > ta && t < td)
+    if (TimeSeries::isAfter(t, ta, tol) && TimeSeries::isBefore(t, td, tol))
     {
       *qd = (beta / dT) * (*q0 - *q0C);
-      if (fac) *qd *= fac->getFactor(t);
+      if (fac) *qd *= fac->getFactorAt(t, tol);
     }
     else
     {
@@ -148,10 +151,14 @@ SecStifDamping::getDampingForce(void)
 double SecStifDamping::getStiffnessMultiplier(void)
 {
   double t = theDomain->getCurrentTime();
+  // the window (ta, td) stays open at both ends; the domain's bound on the
+  // rounding of its running time decides what "at ta" and "at td" are
+  double tol = theDomain->getTimeRoundingBound();
   double dT = theDomain->getDT();
   double km = 0.0;
   StaticAnalysis **theStaticAnalysis = OPS_GetStaticAnalysis();
-  if (!*theStaticAnalysis && dT > 0.0 && t > ta && t < td) km = beta / dT;
+  if (!*theStaticAnalysis && dT > 0.0 &&
+      TimeSeries::isAfter(t, ta, tol) && TimeSeries::isBefore(t, td, tol)) km = beta / dT;
   return 1.0 + km;
 }
 

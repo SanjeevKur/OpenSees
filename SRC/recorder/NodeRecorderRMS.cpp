@@ -536,8 +536,9 @@ NodeRecorderRMS::record(int commitTag, double timeStamp)
 
     if (theTimeSeries != 0) {
       for (int i=0; i<numDOF; i++) {
-	if (theTimeSeries[i] != 0) 
-	  timeSeriesValues[i] = theTimeSeries[i]->getFactor(timeStamp);
+	if (theTimeSeries[i] != 0)
+	  timeSeriesValues[i] = theTimeSeries[i]->getFactorAt(timeStamp,
+	    (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0);
       }
     }
 

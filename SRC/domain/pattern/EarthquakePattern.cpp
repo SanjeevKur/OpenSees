@@ -44,7 +44,7 @@
 #include <stdlib.h>
 
 EarthquakePattern::EarthquakePattern(int tag, int _classTag)
-  :LoadPattern(tag, _classTag), theMotions(0), numMotions(0), uDotG(0), uDotDotG(0), currentTime(0.0), parameterID(0)
+  :LoadPattern(tag, _classTag), theMotions(0), numMotions(0), uDotG(0), uDotDotG(0), currentTime(0.0), currentTimeTolerance(0.0), parameterID(0)
 {
 
 }
@@ -76,11 +76,15 @@ EarthquakePattern::applyLoad(double time)
   if (numMotions == 0)
     return;
 
-  // check if setLoadConstant() has been called
-  if (isConstant != 0)
-    currentTime = time;
-
   Domain *theDomain = this->getDomain();
+
+  // check if setLoadConstant() has been called; the time is the domain's
+  // running sum, kept with the domain's bound on its rounding
+  if (isConstant != 0) {
+    currentTime = time;
+    currentTimeTolerance = (theDomain != 0) ? theDomain->getTimeRoundingBound() : 0.0;
+  }
+
   if (theDomain == 0)
     return;
 
@@ -88,7 +92,7 @@ EarthquakePattern::applyLoad(double time)
   // set the vel and accel vector
   for (int i=0; i<numMotions; i++) {
     //    (*uDotG)(i) = theMotions[i]->getVel(currentTime);
-    (*uDotDotG)(i) = theMotions[i]->getAccel(currentTime);
+    (*uDotDotG)(i) = theMotions[i]->getAccelAt(currentTime, currentTimeTolerance);
   }
 
   NodeIter &theNodes = theDomain->getNodes();
@@ -115,14 +119,16 @@ EarthquakePattern::applyLoadSensitivity(double time)
     return;
 
 
-  // set the vel and accel vector
+  // set the vel and accel vector, at the time within the domain's bound on
+  // its rounding, as applyLoad reads them
+  double timeTolerance = theDomain->getTimeRoundingBound();
   for (int i=0; i<numMotions; i++) {
-    (*uDotG)(i) = theMotions[i]->getVel(time);
+    (*uDotG)(i) = theMotions[i]->getVelAt(time, timeTolerance);
     if (parameterID != 0) { // Something is random in the motions
-      (*uDotDotG)(i) = theMotions[i]->getAccelSensitivity(time);
+      (*uDotDotG)(i) = theMotions[i]->getAccelSensitivityAt(time, timeTolerance);
     }
     else {
-      (*uDotDotG)(i) = theMotions[i]->getAccel(time);
+      (*uDotDotG)(i) = theMotions[i]->getAccelAt(time, timeTolerance);
     }
   }
 

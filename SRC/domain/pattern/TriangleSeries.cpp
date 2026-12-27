@@ -162,7 +162,15 @@ TimeSeries *TriangleSeries::getCopy()
 
 double TriangleSeries::getFactor(double pseudoTime)
 {
-    if (tStart <= pseudoTime && pseudoTime <= tFinish)  {
+    return this->getFactorAt(pseudoTime, 0.0);
+}
+
+double TriangleSeries::getFactorAt(double pseudoTime, double timeTolerance)
+{
+    // the window is closed: a time at tStart or tFinish within the
+    // tolerance is in it
+    if (!isBefore(pseudoTime, tStart, timeTolerance) &&
+        !isAfter(pseudoTime, tFinish, timeTolerance))  {
         double slope = cFactor/(period/4);
         double phi = phaseShift - zeroShift/slope;
         double k = (pseudoTime+phi-tStart)/period - floor((pseudoTime+phi-tStart)/period);

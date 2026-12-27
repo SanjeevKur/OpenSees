@@ -64,6 +64,10 @@ class GroundMotionRecord : public GroundMotion
     virtual double getVel(double time);    
     virtual double getDisp(double time);        
     virtual const  Vector &getDispVelAccel(double time);
+    virtual double getAccelAt(double time, double timeTolerance);
+    virtual double getVelAt(double time, double timeTolerance);
+    virtual double getDispAt(double time, double timeTolerance);
+    virtual const  Vector &getDispVelAccelAt(double time, double timeTolerance);
     
     int sendSelf(int commitTag, Channel &theChannel);
     int recvSelf(int commitTag, Channel &theChannel, 

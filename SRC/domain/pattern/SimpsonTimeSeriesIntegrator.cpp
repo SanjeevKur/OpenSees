@@ -69,8 +69,8 @@ TimeSeries* SimpsonTimeSeriesIntegrator::integrate(TimeSeries *theSeries, double
     return 0;
   }
   
-  // add one to get ceiling out of type cast
-  long long numSteps = (long long)(theSeries->getDuration()/delta + 1.0);
+  // the samples from the series' start to its last point
+  long long numSteps = numberOfSamples(theSeries, delta);
   
   // create new vector for integrated values
   Vector *theInt = new Vector(numSteps);
@@ -97,9 +97,11 @@ TimeSeries* SimpsonTimeSeriesIntegrator::integrate(TimeSeries *theSeries, double
   fi = 0.0;
   fj = 0.0;
 
+  double bound = 0.0;   // on the rounding of the summed dummyTime
   for (long long i = 0; i < numSteps; i++, dummyTime += delta)  {
 
-    fk = theSeries->getFactor(dummyTime);
+    fk = theSeries->getFactorAt(dummyTime, bound);
+    bound += TimeSeries::roundingOfSum(dummyTime + delta);
     // Apply the Simpson's rule to update the integral
     Fk = Fi + delta / 3.0 * (fi + 4.0 * fj + fk);
 
@@ -140,8 +142,8 @@ TimeSeries* SimpsonTimeSeriesIntegrator::differentiate(TimeSeries *theSeries, do
     return 0;
   }
   
-  // add one to get ceiling out of type cast
-  long long numSteps = (long long)(theSeries->getDuration()/delta + 1.0);
+  // the samples from the series' start to its last point
+  long long numSteps = numberOfSamples(theSeries, delta);
   
   // create new vector for integrated values
   Vector *theDif = new Vector(numSteps);
@@ -168,9 +170,11 @@ TimeSeries* SimpsonTimeSeriesIntegrator::differentiate(TimeSeries *theSeries, do
   fi = 0.0;
   fj = 0.0;
 
+  double bound = 0.0;   // on the rounding of the summed dummyTime
   for (long long i = 0; i < numSteps; i++, dummyTime += delta)  {
 
-    Fk = theSeries->getFactor(dummyTime);
+    Fk = theSeries->getFactorAt(dummyTime, bound);
+    bound += TimeSeries::roundingOfSum(dummyTime + delta);
     // Apply the Simpson's rule to update the derivative
     fk = 3.0 * (Fk - Fi) / delta - fi - 4.0 * fj;
 

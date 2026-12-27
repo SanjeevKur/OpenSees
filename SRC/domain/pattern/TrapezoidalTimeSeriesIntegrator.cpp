@@ -72,8 +72,8 @@ TrapezoidalTimeSeriesIntegrator::integrate(TimeSeries *theSeries, double delta)
     return 0;
   }
 
-  // Add one to get ceiling out of type cast
-  long long numSteps = (long long)(theSeries->getDuration() / delta + 1.0);
+  // the samples from the series' start to its last point
+  long long numSteps = numberOfSamples(theSeries, delta);
 
   Vector *theInt = new Vector (numSteps);
 
@@ -98,8 +98,10 @@ TrapezoidalTimeSeriesIntegrator::integrate(TimeSeries *theSeries, double delta)
 
   fi = 0.0;
 
+  double bound = 0.0;   // on the rounding of the summed dummyTime
   for (long long i = 0; i < numSteps; i++, dummyTime += delta) {
-    fj = theSeries->getFactor(dummyTime);
+    fj = theSeries->getFactorAt(dummyTime, bound);
+    bound += TimeSeries::roundingOfSum(dummyTime + delta);
 
     // Apply the trapezoidal rule to update the integral
     F = F + 0.5 * delta * (fi + fj);
@@ -138,8 +140,8 @@ TrapezoidalTimeSeriesIntegrator::differentiate(TimeSeries *theSeries, double del
     return 0;
   }
 
-  // Add one to get ceiling out of type cast
-  long long numSteps = (long long)(theSeries->getDuration() / delta + 1.0);
+  // the samples from the series' start to its last point
+  long long numSteps = numberOfSamples(theSeries, delta);
 
   Vector *theDif = new Vector (numSteps);
 
@@ -164,8 +166,10 @@ TrapezoidalTimeSeriesIntegrator::differentiate(TimeSeries *theSeries, double del
   Fi = 0.0;
 
   //opserr<<"differentiate()\n";
+  double bound = 0.0;   // on the rounding of the summed dummyTime
   for (long long i = 0; i < numSteps; i++, dummyTime += delta) {
-    Fj = theSeries->getFactor(dummyTime);
+    Fj = theSeries->getFactorAt(dummyTime, bound);
+    bound += TimeSeries::roundingOfSum(dummyTime + delta);
 
     // Apply the trapezoidal rule to update the derivative
     f = 2.0 * (Fj - Fi) / delta - f;
