@@ -194,7 +194,13 @@ int pfefct(int neqns, double **penv, double *diag)
    double *ptenv ; 
    int iband, i, jj, ifirst ;
    double *work;
-   
+
+   /* the first row has nothing to its left, but its diagonal is a divisor too */
+   if ( neqns > 0 && fabs(diag[0]) < 1.0e-60 )  {
+      fprintf(stderr,"!!! pfefct(): diagonal %d is zero !!!\n", 0);
+      return (1);
+   }
+
 /*    -------------------------------------------------
       for each row i, ...
       -------------------------------------------------

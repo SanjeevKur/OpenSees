@@ -66,9 +66,11 @@ int pfordr(int neqns, int **padj, int *perm, int *invp, int *parent, int *fchild
            -------------------------------------------------------
 */
    bntree ( neqns, parent, fchild, sibling ) ;
-   zeroi(neqns, list ) ;
-   list[0] = neqns ;
-   minoni(neqns, list);
+   /* list holds neqns+1 entries (the caller's marker). At most neqns blocks
+      begin, and the entry after the last beginning must be negative to end
+      the count below: mark all neqns+1 entries, not only the first neqns
+      (with every equation a block of its own the count ran past the end) */
+   minoni(neqns + 1, list);
 
    /* set the static variables to the right values */
    initValues();
@@ -82,10 +84,14 @@ int pfordr(int neqns, int **padj, int *perm, int *invp, int *parent, int *fchild
 /* this sets parent to be the ancestor array */
    nblks = 0 ;
    i = parent ;
-   while (*list >=0 ) 
-   {  j = parent[list[1] - 1 ] ;
-      for ( ; i < parent + list[1]; i++)
-	 *i = j ;
+   while (*list >=0 )
+   {  /* the last block ends at neqns and is set after the loop: read its
+	 next beginning only when there is one (list[1] < 0 read parent[-2]) */
+      if (list[1] >= 0)
+      {  j = parent[list[1] - 1 ] ;
+         for ( ; i < parent + list[1]; i++)
+	    *i = j ;
+      }
       nblks++ ;
       list++ ;
    }
@@ -160,6 +166,14 @@ void etree(int neqns, int **padj, int *perm, int *invp, int *parent, int *ancstr
          }
       }
    }
+   /* a model of several independent parts gives one root for each; only the
+      last equation was made the root (parent neqns), the others kept -1, which
+      bntree used as an index (fchild[-1]) and the post ordering, starting at
+      the last equation, never reached. Hang every other root under the last
+      equation: a structural link only, the values are not changed */
+   for (i = 0; i < neqns - 1; i++)
+      if (parent[i] < 0)
+         parent[i] = neqns - 1 ;
    parent[neqns-1] = neqns ;
 
    return;
