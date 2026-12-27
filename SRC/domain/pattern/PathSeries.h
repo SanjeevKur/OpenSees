@@ -98,7 +98,7 @@ class PathSeries : public TimeSeries
     bool useLast;
     double startTime;
 
-  int parameterID;
+  int parameterID = 0;
 };
 
 #endif

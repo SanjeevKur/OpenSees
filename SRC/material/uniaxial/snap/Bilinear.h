@@ -113,7 +113,7 @@ class Bilinear : public UniaxialMaterial
 	FILE *OutputFile;		// For debugging
 
 	// Sensitivity related variables
-    int parameterID;
+    int parameterID = 0;
 	Matrix *SHVs;
 };
 

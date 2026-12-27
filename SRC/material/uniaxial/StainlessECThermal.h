@@ -152,7 +152,7 @@ class StainlessECThermal : public UniaxialMaterial
     void detectLoadReversal (double dStrain);
 
 // AddingSensitivity:BEGIN //////////////////////////////////////////
-    int parameterID;
+    int parameterID = 0;
 	Matrix *SHVs;
 // AddingSensitivity:END ///////////////////////////////////////////
 };
