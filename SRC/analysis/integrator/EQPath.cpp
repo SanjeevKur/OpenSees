@@ -61,10 +61,23 @@ void* OPS_EQPath()
 	opserr << "WARNING want - integrator EQPath arcLength type\n";
 	return 0;
     }
-    // of the ways in update() 8 makes the whole step as short as it can be, which
-    // is no step in a model of one dof, and 9 does not change the load factor
-    if (arcLength <= 0.0 || type < 1 || type > 7) {
-	opserr << "WARNING integrator EQPath: arcLength must be positive and type one of 1 to 7\n";
+    if (arcLength <= 0.0) {
+	opserr << "WARNING integrator EQPath: arcLength must be positive\n";
+	return 0;
+    }
+    if (type == 8) {
+	opserr << "WARNING integrator EQPath: type 8 is not offered: its iterations make the displacements ";
+	opserr << "of the whole step as small as they can be, so the step is lost (no step at all with one dof); ";
+	opserr << "use type 1 for the smallest displacements of each iteration\n";
+	return 0;
+    }
+    if (type == 9) {
+	opserr << "WARNING integrator EQPath: type 9 is not offered: it is not finished, its iterations leave ";
+	opserr << "the load factor as it is, so it does not follow the path; use one of 1 to 7\n";
+	return 0;
+    }
+    if (type < 1 || type > 7) {
+	opserr << "WARNING integrator EQPath: type must be one of 1 to 7\n";
 	return 0;
     }
     return new EQPath(arcLength, type);
