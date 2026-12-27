@@ -62,7 +62,7 @@ class LowOrderBeamIntegration : public BeamIntegration
 
   int Nc;
 
-  int parameterID;
+  int parameterID = 0;
 
   bool computed;
 };

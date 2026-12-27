@@ -78,7 +78,7 @@ class RectangularSeries : public TimeSeries
     double tStart;    // start time of the pulse
 	double tFinish;   // finish time of the pulse
     double cFactor;   // factor = cFactor for tStart <= t <= tFinish
-  int parameterID;
+  int parameterID = 0;
 };
 
 #endif
