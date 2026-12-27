@@ -54,6 +54,8 @@
 #include <DOF_GrpIter.h>
 #include <LoadPattern.h>
 #include <LoadPatternIter.h>
+#include <NodalLoad.h>
+#include <NodalLoadIter.h>
 #include <Parameter.h>
 #include <ParameterIter.h>
 
@@ -174,6 +176,34 @@ StaticIntegrator::addLoadSensitivity(Domain &theDomain, LinearSOE &theSOE,
 	equation(0) = terms[j].first;
 	value(0) = factor*terms[j].second;
 	theSOE.addB(value, equation);
+      }
+      numLoads++;
+    }
+
+    // a parameter of the time series: the loads times the derivative of the factor
+    double dFactor = withLoadFactor ? thePattern->getFactorSensitivity(theDomain.getCurrentTime()) : 0.0;
+    if (dFactor == 0.0)
+      continue;
+
+    NodalLoad *theLoad;
+    NodalLoadIter &theLoads = thePattern->getNodalLoads();
+    while ((theLoad = theLoads()) != 0) {
+      Node *theNode = theDomain.getNode(theLoad->getNodeTag());
+      const Vector *theReference = theLoad->getReferenceLoad();
+      if (theLoad->isLoadConstant() || theReference == 0 ||
+	  theNode == 0 || theNode->getDOF_GroupPtr() == 0)
+	continue;
+
+      const Vector &load = *theReference;
+      for (int dof=0; dof<load.Size(); dof++) {
+	if (load(dof) == 0.0)
+	  continue;
+	EquationTerms terms = getTerms(*theNode->getDOF_GroupPtr(), dof);
+	for (size_t j=0; j<terms.size(); j++) {
+	  equation(0) = terms[j].first;
+	  value(0) = dFactor*load(dof)*terms[j].second;
+	  theSOE.addB(value, equation);
+	}
       }
       numLoads++;
     }
