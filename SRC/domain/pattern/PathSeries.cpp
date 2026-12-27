@@ -376,10 +376,12 @@ PathSeries::getFactor(double pseudoTime)
   int size = thePath->Size();
 
   if (incr2 >= size) {
-    if (useLast == false)
-      return 0.0;
-    else
+    // the last point itself belongs to the series (as for PathTimeSeries and
+    // the documented interpolation): only a time after it is outside
+    if (useLast == true || incr <= (double)(size-1))
       return cFactor*(*thePath)[size-1];
+    else
+      return 0.0;
   } else {
     double value1 = (*thePath)[incr1];
     double value2 = (*thePath)[incr2];
@@ -561,10 +563,11 @@ PathSeries::getFactorSensitivity(double pseudoTime)
   int size = thePath->Size();
 
   if (incr2 >= size) {
-    if (useLast == false)
-      return 0.0;
-    else
+    // the last point itself belongs to the series, as in getFactor
+    if (useLast == true || incr <= (double)(size-1))
       return (*thePath)[size-1];
+    else
+      return 0.0;
   } else {
     double value1 = (*thePath)[incr1];
     double value2 = (*thePath)[incr2];
