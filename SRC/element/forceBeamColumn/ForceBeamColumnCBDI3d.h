@@ -165,7 +165,10 @@ class ForceBeamColumnCBDI3d: public Element
   void computeReactions(double *p0);
 
   // Section forces due to element loads
-  void computeSectionForces(Vector &sp, int isec);
+  void computeSectionForces(Vector &sp, int isec, int firstLoad = 0);
+
+  // Fixed-end forces of the element loads that are not in Se yet
+  void addFixedEndForces(Vector &q);
 
   // internal data
   ID     connectedExternalNodes; // tags of the end nodes
@@ -203,6 +206,9 @@ class ForceBeamColumnCBDI3d: public Element
   enum {NEBD = 6};         // number of element dof's in the basic system
 
   int numEleLoads; // Number of element load objects
+  Vector eleLoadForces; // section forces of the element loads, section after section
+  Vector stateEleLoads; // the same for the loads that are in Se
+  Vector commitEleLoads; // and for those in Secommit
   int sizeEleLoads;
   ElementalLoad **eleLoads;
   double *eleLoadFactors;

@@ -110,6 +110,9 @@ class MixedBeamColumn2d : public Element
     void getSectionStress(int sec,Vector &fSection);
     void setSectionDeformation(int sec,Vector &defSection);
 
+    // Fixed-end forces of the element loads that are not in the internal forces yet
+    void addFixedEndForces(Vector &q);
+
   void setSectionPointers(void);
   
     // private attributes - a copy for each object of the class
@@ -132,6 +135,8 @@ class MixedBeamColumn2d : public Element
 
     // Element Load Variables
     Matrix *sp;
+    Matrix stateSp;     // the same for the loads that are in the internal forces
+    Matrix committedSp; // and for those in the committed internal forces
     double p0[3]; // Reactions in the basic system due to element loads
 
 
