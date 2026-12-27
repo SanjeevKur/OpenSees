@@ -70,7 +70,7 @@ class HingeRadauTwoBeamIntegration : public BeamIntegration
   double lpI;
   double lpJ;
 
-  int parameterID;
+  int parameterID = 0;
 };
 
 #endif

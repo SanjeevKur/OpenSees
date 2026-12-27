@@ -193,7 +193,7 @@ class ConfinedConcrete01 : public UniaxialMaterial
   void envelope();
   
   // AddingSensitivity:BEGIN //////////////////////////////////////////
-  int parameterID;
+  int parameterID = 0;
   Matrix *SHVs;
   // AddingSensitivity:END ///////////////////////////////////////////
 };
