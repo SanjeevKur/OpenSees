@@ -475,6 +475,7 @@ ForceBeamColumnCBDI2d::commitState()
   // commit the element variables state
   kvcommit = kv;
   Secommit = Se;
+  commitEleLoads = stateEleLoads;
   
   //   initialFlag = 0;  fmk - commented out, see what happens to Example3.1.tcl if uncommented
   //                         - i have not a clue why, ask remo if he ever gets in contact with us again!
@@ -509,6 +510,7 @@ int ForceBeamColumnCBDI2d::revertToLastCommit()
   // revert the element state to last commit
   Se   = Secommit;
   kv   = kvcommit;
+  stateEleLoads = commitEleLoads;
   
   initialFlag = 0;
   // this->update();
@@ -543,6 +545,8 @@ int ForceBeamColumnCBDI2d::revertToStart()
   
   Se.Zero();
   kv.Zero();
+  stateEleLoads.Zero();
+  commitEleLoads.Zero();
   
   initialFlag = 0;
   // this->update();
@@ -704,7 +708,65 @@ ForceBeamColumnCBDI2d::getResistingForce(void)
   if (numEleLoads > 0)
     this->computeReactions(p0);
 
-  return crdTransf->getGlobalResistingForce(Se, p0Vec);
+  // Se has the element loads of the last update(). An integrator may have applied others
+  // since then (LoadControl does): add the fixed-end forces of the difference
+  static Vector q(NEBD);
+  q = Se;
+  this->addFixedEndForces(q);
+
+  return crdTransf->getGlobalResistingForce(q, p0Vec);
+}
+
+// Adds the change of the basic forces at fixed ends when the element loads change from
+// stateEleLoads to eleLoadForces, with the present stiffness of the element and without the
+// effect of its deflection. The state of the element does not change; update() finds the rest.
+void
+ForceBeamColumnCBDI2d::addFixedEndForces(Vector &q)
+{
+  if (eleLoadForces == stateEleLoads)
+    return;
+
+  double L = crdTransf->getInitialLength();
+  double xi[maxNumSections];
+  beamIntegr->getSectionLocations(numSections, L, xi);
+  double wt[maxNumSections];
+  beamIntegr->getSectionWeights(numSections, L, wt);
+
+  // v0: the deformations of the free element
+  static Vector v0(NEBD);
+  v0.Zero();
+
+  int start = 0;
+  for (int i = 0; i < numSections; i++) {
+    int order = sections[i]->getOrder();
+    const ID &code = sections[i]->getType();
+    for (int ii = 0; ii < order; ii++) {
+      double de = 0.0;
+      for (int jj = 0; jj < order; jj++)
+	de += fs[i](ii,jj)*(eleLoadForces(start+jj) - stateEleLoads(start+jj));
+      de *= wt[i]*L;
+
+      // the interpolation of update()
+      switch (code(ii)) {
+      case SECTION_RESPONSE_P:
+	v0(0) += de;
+	break;
+      case SECTION_RESPONSE_MZ:
+	v0(1) += (xi[i]-1.0)*de;
+	v0(2) += xi[i]*de;
+	break;
+      case SECTION_RESPONSE_VY:
+	v0(1) -= de/L;
+	v0(2) -= de/L;
+	break;
+      default:
+	break;
+      }
+    }
+    start += order;
+  }
+
+  q.addMatrixVector(1.0, kv, v0, -1.0);
 }
 
 void
@@ -741,7 +803,8 @@ ForceBeamColumnCBDI2d::update()
 
   dv = crdTransf->getBasicIncrDeltaDisp();    
 
-  if (initialFlag != 0 && dv.Norm() <= DBL_EPSILON && numEleLoads == 0)
+  // the removal of element loads needs a new state determination even when dv = 0
+  if (initialFlag != 0 && dv.Norm() <= DBL_EPSILON && numEleLoads == 0 && eleLoadForces == stateEleLoads)
     return 0;
 
   static Vector vin(NEBD);
@@ -910,7 +973,11 @@ ForceBeamColumnCBDI2d::update()
         index++;
       }
     }
-    
+
+    // section forces of the element loads
+    if (numEleLoads > 0)
+      dstilde += eleLoadForces;
+
     kEtilde.Zero();
     for (int i = 0; i < numSections; i++) {
       int orderi = order*i;
@@ -1009,9 +1076,12 @@ ForceBeamColumnCBDI2d::update()
         for (int jj = 0; jj < order; jj++)
           kEtilde(orderi+ii,orderi+jj) -= ks(ii,jj);
     }
-    
+
+    if (numEleLoads > 0)
+      dstilde += eleLoadForces;
+
     kEtilde.Solve(dstilde, detilde);
-    
+
     for (int i = 0; i < numSections; i++) {
       int orderi = order*i;
       for (int j = 0; j < order; j++)
@@ -1053,6 +1123,9 @@ ForceBeamColumnCBDI2d::update()
         index++;
       }
     }
+
+    if (numEleLoads > 0)
+      stilde += eleLoadForces;
 
     Matrix dwidq(2*numSections,NEBD);
     this->computedwdq(dwidq, SeTrial, w, wp, ls, lsg, lskp, lsgp);
@@ -1159,6 +1232,10 @@ ForceBeamColumnCBDI2d::update()
 
     // dv.addVector(1.0, vr, -1.0);
     
+    // after revertToStart() there is no stiffness yet, and dW would be zero for any dv
+    if (kvTrial(0,0) == 0.0)
+      f.Solve(I, kvTrial);
+
     // dSe = kv * dv;
     dSe.addMatrixVector(0.0, kvTrial, dv, 1.0);
     
@@ -1188,7 +1265,10 @@ ForceBeamColumnCBDI2d::update()
     fs[k] = fsSubdivide[k];
     Ssr[k] = SsrSubdivide[k];
   }
-  
+
+  // Se is that of the present loads now
+  stateEleLoads = eleLoadForces;
+
   initialFlag = 1;
 
   return 0;
@@ -1256,6 +1336,7 @@ ForceBeamColumnCBDI2d::zeroLoad(void)
 {
   // This is a semi-hack -- MHS
   numEleLoads = 0;
+  eleLoadForces.Zero();
 
   return;
 }
@@ -1288,11 +1369,34 @@ ForceBeamColumnCBDI2d::addLoad(ElementalLoad *theLoad, double loadFactor)
   eleLoads[numEleLoads] = theLoad;
   numEleLoads++;
 
+  // the section forces are kept, because the load may be deleted before they are used
+  if (eleLoadForces.Size() == 0) {
+    int size = 0;
+    for (int i = 0; i < numSections; i++)
+      size += sections[i]->getOrder();
+    eleLoadForces.resize(size);
+    eleLoadForces.Zero();
+    stateEleLoads = eleLoadForces;
+    commitEleLoads = eleLoadForces;
+  }
+
+  int start = 0;
+  for (int i = 0; i < numSections; i++) {
+    int order = sections[i]->getOrder();
+    const ID &code = sections[i]->getType();
+    Vector sp(order);
+    this->computeSectionForces(sp, i, numEleLoads-1);
+    // update() has the shear force -(q1+q2)/L, i.e. with the opposite sign
+    for (int ii = 0; ii < order; ii++)
+      eleLoadForces(start+ii) += (code(ii) == SECTION_RESPONSE_VY) ? -sp(ii) : sp(ii);
+    start += order;
+  }
+
   return 0;
 }
 
 void
-ForceBeamColumnCBDI2d::computeSectionForces(Vector &sp, int isec)
+ForceBeamColumnCBDI2d::computeSectionForces(Vector &sp, int isec, int firstLoad)
 {
   int type;
 
@@ -1305,7 +1409,7 @@ ForceBeamColumnCBDI2d::computeSectionForces(Vector &sp, int isec)
   int order = sections[isec]->getOrder();
   const ID &code = sections[isec]->getType();
 
-  for (int i = 0; i < numEleLoads; i++) {
+  for (int i = firstLoad; i < numEleLoads; i++) {
 
     double loadFactor = eleLoadFactors[i];
     const Vector &data = eleLoads[i]->getData(type, loadFactor);
@@ -1500,6 +1604,11 @@ ForceBeamColumnCBDI2d::computeSectionForceSensitivity(Vector &dspdh, int isec,
 	this->getTag() << endln;
     }
   }
+
+  // the sign of the shear force in update(), see addLoad()
+  for (int ii = 0; ii < order; ii++)
+    if (code(ii) == SECTION_RESPONSE_VY)
+      dspdh(ii) = -dspdh(ii);
 }
 
 int 

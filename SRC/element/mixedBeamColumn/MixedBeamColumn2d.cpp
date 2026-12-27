@@ -644,6 +644,8 @@ int MixedBeamColumn2d::commitState() {
     committedSectionDefFibers[i] = sectionDefFibers[i];
     committedSectionFlexibility[i] = sectionFlexibility[i];
   }
+  if (sp != 0)
+    committedSp = stateSp;
 
   // Reset iteration counter
   itr = 0;
@@ -681,6 +683,8 @@ int MixedBeamColumn2d::revertToLastCommit() {
     sectionDefFibers[i] = committedSectionDefFibers[i];
     sectionFlexibility[i] = committedSectionFlexibility[i];
   }
+  if (sp != 0)
+    stateSp = committedSp;
 
   // Reset iteration counter
   itr = 0;
@@ -803,6 +807,12 @@ int MixedBeamColumn2d::revertToStart() {
   lastNaturalDisp.Zero();
   committedLastNaturalDisp.Zero();
 
+  // The state has no element loads in it now
+  if (sp != 0) {
+    stateSp.Zero();
+    committedSp.Zero();
+  }
+
   // Reset iteration counter
   itr = 0;
 
@@ -832,7 +842,54 @@ const Matrix & MixedBeamColumn2d::getTangentStiff(void) {
 const Vector & MixedBeamColumn2d::getResistingForce(void) {
   crdTransf->update();  // Will remove once we clean up the corotational 3d transformation -- MHS
   Vector p0Vec(p0, NDM_NATURAL);
-  return crdTransf->getGlobalResistingForce(internalForce, p0Vec);
+
+  // internalForce has the element loads of the last update(). An integrator may have applied
+  // others since then (LoadControl does): add the fixed-end forces of the difference
+  static Vector q(NDM_NATURAL);
+  q = internalForce;
+  this->addFixedEndForces(q);
+
+  return crdTransf->getGlobalResistingForce(q, p0Vec);
+}
+
+// Adds the change of the internal forces at fixed ends when the element loads change from
+// stateSp to sp, to first order with the present state of the element. The state of the element does
+// not change; update() finds the rest.
+void MixedBeamColumn2d::addFixedEndForces(Vector &q) {
+  if (sp == 0 || initialFlag == 0)
+    return;
+
+  bool changed = false;
+  for (int i = 0; i < numSections; i++)
+    for (int j = 0; j < NDM_SECTION; j++)
+      if ((*sp)(j,i) != stateSp(j,i))
+        changed = true;
+  if (!changed)
+    return;
+
+  double L = geomLinear ? initialLength : crdTransf->getDeformedLength();
+  double wt[MAX_NUM_SECTIONS];
+  beamIntegr->getSectionWeights(numSections, initialLength, wt);
+
+  static Vector dSp(NDM_SECTION);
+  static Vector dDef(NDM_SECTION);
+  static Vector dV(NDM_NATURAL);
+  static Vector dV2(NDM_NATURAL);
+  dV.Zero();
+  dV2.Zero();
+
+  for (int i = 0; i < numSections; i++) {
+    for (int j = 0; j < NDM_SECTION; j++)
+      dSp(j) = (*sp)(j,i) - stateSp(j,i);
+    dDef.addMatrixVector(0.0, sectionFlexibility[i], dSp, 1.0);
+    dV.addMatrixTransposeVector(1.0, this->getNd1(i, lastNaturalDisp, L, geomLinear), dDef, -initialLength*wt[i]);
+    if (!geomLinear)
+      dV2.addMatrixTransposeVector(1.0, this->getNd2(i, internalForce(0), L), dDef, -initialLength*wt[i]);
+  }
+
+  // as internalForce in update(): V2 + GMHT * Hinv * V
+  q.addVector(1.0, dV2, 1.0);
+  q.addMatrixTransposeVector(1.0, GMH, Hinv * dV, 1.0);
 }
 
 int MixedBeamColumn2d::update() {
@@ -895,6 +952,18 @@ int MixedBeamColumn2d::update() {
   static Vector Vtmp(NDM_NATURAL);
   Vtmp = V;
   Vtmp.addMatrixVector(1.0, GMH, naturalIncrDeltaDisp, 1.0);
+
+  // V has the element loads of the last update(): add the change since then
+  if (sp != 0) {
+    static Vector dSp(NDM_SECTION);
+    static Vector dDef(NDM_SECTION);
+    for ( i = 0; i < numSections; i++ ) {
+      for ( j = 0; j < NDM_SECTION; j++ )
+        dSp(j) = (*sp)(j,i) - stateSp(j,i);
+      dDef.addMatrixVector(0.0, sectionFlexibility[i], dSp, 1.0);
+      Vtmp.addMatrixTransposeVector(1.0, nd1[i], dDef, -initialLength*wt[i]);
+    }
+  }
   
   // Update natural force
   if (geomLinear) {
@@ -1047,8 +1116,12 @@ int MixedBeamColumn2d::update() {
     kv.addMatrix(1.0, G2, 1.0);
     kv.addMatrixTranspose(1.0, G2, 1.0);
     kv.addMatrixTranspose(1.0, H22, -1.0);
-    kv.addMatrixTripleProduct(1.0, GMH, Hinv, 1.0);        
+    kv.addMatrixTripleProduct(1.0, GMH, Hinv, 1.0);
   }
+
+  // The internal forces are those of the present element loads now
+  if (sp != 0)
+    stateSp = *sp;
 
   return 0;
 }
@@ -1095,6 +1168,8 @@ int MixedBeamColumn2d::addLoad(ElementalLoad *theLoad, double loadFactor) {
       opserr << "MixedBeamColumn2d::addLoad -- out of memory\n";
       exit(-1);
     }
+    stateSp = *sp;
+    committedSp = *sp;
   }
 
   double L = crdTransf->getInitialLength();
