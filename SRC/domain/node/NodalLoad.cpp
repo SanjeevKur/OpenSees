@@ -142,6 +142,8 @@ NodalLoad::applyLoad(double loadFactor)
 void
 NodalLoad::applyLoadSensitivity(double loadFactor)
 {
+    if(parameterID == 0) return;
+
     if (myNodePtr == 0) {
 	Domain *theDomain=this->getDomain();
 	if ((theDomain == 0) || 
@@ -154,7 +156,6 @@ NodalLoad::applyLoadSensitivity(double loadFactor)
 
     // load sensitivity
     Vector loadsens(load->Size());
-    if(parameterID == 0) return;
     if(parameterID > loadsens.Size()) return;
     loadsens(parameterID-1) = 1;
 

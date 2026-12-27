@@ -48,7 +48,6 @@ class NodalLoad : public Load
     virtual void setDomain(Domain *newDomain);
     virtual int getNodeTag(void) const;
     bool isLoadConstant(void) const {return konstant;}   // whatever the load factor
-    const Vector *getReferenceLoad(void) const {return load;}   // 0 if it has none
     virtual int applyLoad(double loadFactor);
     virtual void applyLoadSensitivity(double loadFactor);
     

@@ -93,7 +93,7 @@ StaticSensitivityIntegrator::formSensitivityRHS(int passedGradNumber)
 	this->addElementSensitivity(*theAnalysisModel, *theSOE);
 
 	// Loop through the loadPatterns and add the dPext/dh contributions
-	addLoadSensitivity(*theAnalysisModel->getDomainPtr(), *theSOE, gradNumber, true);
+	this->addLoadSensitivity(*theAnalysisModel, *theSOE);
 
 	return 0;
 }

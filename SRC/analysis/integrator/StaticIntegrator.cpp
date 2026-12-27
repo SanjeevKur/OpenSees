@@ -54,8 +54,6 @@
 #include <DOF_GrpIter.h>
 #include <LoadPattern.h>
 #include <LoadPatternIter.h>
-#include <NodalLoad.h>
-#include <NodalLoadIter.h>
 #include <Parameter.h>
 #include <ParameterIter.h>
 
@@ -151,65 +149,25 @@ StaticIntegrator::sumTerms(const EquationTerms &terms, const Vector &x)
   return sum;
 }
 
-int
-StaticIntegrator::addLoadSensitivity(Domain &theDomain, LinearSOE &theSOE,
-				     int gradNumber, bool withLoadFactor)
+void
+StaticIntegrator::addLoadSensitivity(AnalysisModel &theModel, LinearSOE &theSystem)
 {
-  int numLoads = 0;
-  Vector value(1);
-  ID equation(1);
+  Domain *theDomain = theModel.getDomainPtr();
+
+  Node *theNode;
+  NodeIter &theNodes = theDomain->getNodes();
+  while ((theNode = theNodes()) != 0)
+    theNode->zeroUnbalancedLoad();
 
   LoadPattern *thePattern;
-  LoadPatternIter &thePatterns = theDomain.getLoadPatterns();
-  while ((thePattern = thePatterns()) != 0) {
-    // pairs of node and dof, counted from 1; a single entry if there is none
-    const Vector &loads = thePattern->getExternalForceSensitivity(gradNumber);
-    double factor = withLoadFactor ? thePattern->getLoadFactor() : 1.0;
+  LoadPatternIter &thePatterns = theDomain->getLoadPatterns();
+  while ((thePattern = thePatterns()) != 0)
+    thePattern->applyLoadSensitivity(theDomain->getCurrentTime());
 
-    for (int i=0; i+1<loads.Size(); i+=2) {
-      Node *theNode = theDomain.getNode((int)loads(i));
-      if (theNode == 0 || theNode->getDOF_GroupPtr() == 0)
-	continue;
-
-      EquationTerms terms = getTerms(*theNode->getDOF_GroupPtr(), (int)loads(i+1)-1);
-      for (size_t j=0; j<terms.size(); j++) {
-	equation(0) = terms[j].first;
-	value(0) = factor*terms[j].second;
-	theSOE.addB(value, equation);
-      }
-      numLoads++;
-    }
-
-    // a parameter of the time series: the loads times the derivative of the factor
-    double dFactor = withLoadFactor ? thePattern->getFactorSensitivity(theDomain.getCurrentTime()) : 0.0;
-    if (dFactor == 0.0)
-      continue;
-
-    NodalLoad *theLoad;
-    NodalLoadIter &theLoads = thePattern->getNodalLoads();
-    while ((theLoad = theLoads()) != 0) {
-      Node *theNode = theDomain.getNode(theLoad->getNodeTag());
-      const Vector *theReference = theLoad->getReferenceLoad();
-      if (theLoad->isLoadConstant() || theReference == 0 ||
-	  theNode == 0 || theNode->getDOF_GroupPtr() == 0)
-	continue;
-
-      const Vector &load = *theReference;
-      for (int dof=0; dof<load.Size(); dof++) {
-	if (load(dof) == 0.0)
-	  continue;
-	EquationTerms terms = getTerms(*theNode->getDOF_GroupPtr(), dof);
-	for (size_t j=0; j<terms.size(); j++) {
-	  equation(0) = terms[j].first;
-	  value(0) = dFactor*load(dof)*terms[j].second;
-	  theSOE.addB(value, equation);
-	}
-      }
-      numLoads++;
-    }
-  }
-
-  return numLoads;
+  DOF_Group *theGroup;
+  DOF_GrpIter &theGroups = theModel.getDOFs();
+  while ((theGroup = theGroups()) != 0)
+    theSystem.addB(theGroup->getUnbalance(this), theGroup->getID());
 }
 
 void
@@ -321,6 +279,7 @@ StaticIntegrator::computePathSensitivities(const Vector &phat)
   while ((theParam = allParams()) != 0)
     theParam->activate(false);
 
+  int failed = 0;
   ParameterIter &theParams = theDomain->getParameters();
   while ((theParam = theParams()) != 0) {
     int grad = theParam->getGradIndex();
@@ -334,7 +293,7 @@ StaticIntegrator::computePathSensitivities(const Vector &phat)
     sensitivityOf = grad;
     int result = this->addElementSensitivity(*theModel, *theSOE);
     sensitivityOf = -1;
-    addLoadSensitivity(*theDomain, *theSOE, grad, true);
+    this->addLoadSensitivity(*theModel, *theSOE);
     if (result == 0)
       result = theSOE->solve();
 
@@ -372,11 +331,16 @@ StaticIntegrator::computePathSensitivities(const Vector &phat)
       opserr << "WARNING StaticIntegrator::computePathSensitivities() - failed for parameter ";
       opserr << theParam->getTag() << endln;
       atEnd = StateSensitivity();
-      return -1;
+      failed = -1;
+      break;
     }
   }
 
-  return 0;
+  // put the loads back on the nodes, see addLoadSensitivity()
+  if (theDomain->applyLoad(theDomain->getCurrentTime()) < 0)
+    failed = -1;
+
+  return failed;
 }
 
 int

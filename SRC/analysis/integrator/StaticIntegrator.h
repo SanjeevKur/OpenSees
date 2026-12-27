@@ -100,12 +100,11 @@ class StaticIntegrator : public IncrementalIntegrator
     static EquationTerms getTerms(DOF_Group &theGroup, int dof);
     static double sumTerms(const EquationTerms &terms, const Vector &x);
 
-    // Adds the derivative of the nodal loads with respect to a parameter to the
-    // right-hand side: of the loads as they act now, with the load factors of
-    // their patterns, or of the reference loads. Returns the number of loads
-    // that depend on the parameter.
-    static int addLoadSensitivity(Domain &theDomain, LinearSOE &theSOE,
-				  int gradNumber, bool withLoadFactor);
+    // Adds the derivative of the loads with respect to the active parameter to the
+    // right-hand side, as LoadControl and Newmark do: the patterns put it on the
+    // nodes, in place of the loads. They are to be put back after the last
+    // parameter, with Domain::applyLoad().
+    void addLoadSensitivity(AnalysisModel &theModel, LinearSOE &theSystem);
 
     // Sensitivities where the load factor is an unknown. In the converged state
     //     K du/dh = dP/dh - dR/dh + phat dlambda/dh ,

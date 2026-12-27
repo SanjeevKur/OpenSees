@@ -296,7 +296,7 @@ HarmonicSteadyState::formSensitivityRHS(int passedGradNumber)
     this->addElementSensitivity(*theAnalysisModel, *theSOE);
 
     // Loop through the loadPatterns and add the dPext/dh contributions
-    addLoadSensitivity(*theAnalysisModel->getDomainPtr(), *theSOE, gradNumber, true);
+    this->addLoadSensitivity(*theAnalysisModel, *theSOE);
 
     // reset sensitivity flag
     sensitivityFlag = 0;
@@ -447,5 +447,6 @@ HarmonicSteadyState::computeSensitivities(void)
 	//  opserr<<"HarmonicSteadyState::..........ComputeSensitivities. end"<<endln;
 	}
 
-	return 0;
+	// put the loads back on the nodes, see addLoadSensitivity()
+	return theDomain->applyLoad(theDomain->getCurrentTime());
 }

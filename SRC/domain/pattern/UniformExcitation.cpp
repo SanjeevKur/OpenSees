@@ -304,12 +304,12 @@ UniformExcitation::setDomain(Domain *theDomain)
   }
 }
 
-int
-UniformExcitation::applyLoad(double time)
+void
+UniformExcitation::setInfluence(void)
 {
     Domain *theDomain = this->getDomain();
     if (theDomain == 0)
-        return 0;
+        return;
     
     NodeIter &theNodes = theDomain->getNodes();
     Node *theNode;
@@ -362,7 +362,16 @@ UniformExcitation::applyLoad(double time)
             }
         }
     }
-    
+}
+
+
+int
+UniformExcitation::applyLoad(double time)
+{
+    if (this->getDomain() == 0)
+        return 0;
+
+    this->setInfluence();
     return this->EarthquakePattern::applyLoad(time);
 }
 
@@ -370,19 +379,11 @@ UniformExcitation::applyLoad(double time)
 void
 UniformExcitation::applyLoadSensitivity(double time)
 {
-  Domain *theDomain = this->getDomain();
-  if (theDomain == 0)
+  if (this->getDomain() == 0)
     return;
 
-//  if (numNodes != theDomain->getNumNodes()) {
-    NodeIter &theNodes = theDomain->getNodes();
-    Node *theNode;
-    while ((theNode = theNodes()) != 0) {
-      theNode->setNumColR(1);
-      theNode->setR(theDof, 0, 1.0);
-    }
-//  }
-
+  // with several excitations R is that of the last one
+  this->setInfluence();
   this->EarthquakePattern::applyLoadSensitivity(time);
 
   return;
