@@ -87,7 +87,7 @@ class ElasticSection2d: public SectionForceDeformation
   static Matrix ks;
   static ID code;
   
-  int parameterID;
+  int parameterID = 0;
 };
 
 #endif
