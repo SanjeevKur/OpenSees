@@ -40,6 +40,7 @@
 // What: "@(#) StaticIntegrator.h, revA"
 
 #include <IncrementalIntegrator.h>
+#include <Vector.h>
 #include <utility>
 #include <vector>
 
@@ -106,13 +107,45 @@ class StaticIntegrator : public IncrementalIntegrator
     static int addLoadSensitivity(Domain &theDomain, LinearSOE &theSOE,
 				  int gradNumber, bool withLoadFactor);
 
+    // Sensitivities where the load factor is an unknown. In the converged state
+    //     K du/dh = dP/dh - dR/dh + phat dlambda/dh ,
+    // so du/dh = v + uhat dlambda/dh, with v the derivative at a constant load
+    // factor and uhat = K^-1 phat; the equation of the integrator gives
+    // dlambda/dh. An integrator calls startSensitivityStep() in its newStep(),
+    // and computePathSensitivities() in its computeSensitivities().
+    void startSensitivityStep(void);
+    void forgetSensitivities(void);   // the equations have changed
+    int computePathSensitivities(const Vector &phat);
+    // dlambda/dh from v and uhat, and from the derivatives of the displacements
+    // and of the load factor at the start of the step. Here: the change of the
+    // load factor in the step does not depend on the parameter.
+    virtual int getLoadFactorSensitivity(const Vector &v, const Vector &uhat,
+					 const Vector &startU, double startLambda,
+					 double &dLambda);
+    // whether a step since the first has been left without sensitivities
+    bool hasMissedSensitivities(void) const;
+
   private:
+    // derivatives with respect to each parameter, at one state
+    struct StateSensitivity {
+      std::vector<Vector> disp;
+      std::vector<double> lambda;
+      double time;                    // of the domain in this state
+    };
+    void getSensitivityFromDomain(StateSensitivity &theState, int numGrads);
+
     int directionFromDomain(const Vector &deltaUhat, const Vector &phat);  // +1, -1, or 0: no step
     StaticIntegrator(const StaticIntegrator &);
     StaticIntegrator &operator=(const StaticIntegrator &);
 
     Vector *lastPathStep;             // displacements of the last accepted step, or 0
     int loadDirection;                // sign of the load increment of the last committed step
+
+    StateSensitivity atStart, atEnd;  // of the step; empty if not known
+    bool stepCommitted;               // since the last newStep
+    double commitTime;                // time of the domain after it
+    bool missedSensitivities;         // a step was committed without atEnd
+    int sensitivityOf;                // parameter whose residual derivative is formed, or -1
 };
 
 #endif

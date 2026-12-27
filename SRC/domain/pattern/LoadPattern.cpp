@@ -1349,6 +1349,13 @@ LoadPattern::saveLoadFactorSensitivity(double dlambdadh, int gradIndex, int numG
   }
 }
 
+void
+LoadPattern::zeroLoadFactorSensitivity(void)
+{
+  if (dLambdadh != 0)
+    dLambdadh->Zero();
+}
+
 double
 LoadPattern::getLoadFactorSensitivity(int gradIndex)
 {

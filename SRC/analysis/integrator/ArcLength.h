@@ -69,40 +69,23 @@ class ArcLength : public StaticIntegrator
 
     void Print(OPS_Stream &s, int flag =0);    
 
-   //////////////////////////Sensitivity Begin/////////////////
-      void formTangDispSensitivity(int gradNumber);
-      double formdLambdaDh(int gradNumber);
-      double getLambdaSensitivity(int gradNumber);
-      int formSensitivityRHS(int gradNum);// it's been modified to compute dLambdadh and dUdh
-      int formIndependentSensitivityRHS();
-      int saveSensitivity(const Vector &v, int gradNum, int numGrads);
-      int saveLambdaSensitivity(double dlambdadh, int gradNum, int numGrads);
-      int commitSensitivity(int gradNum, int numGrads);
-      int computeSensitivities(void);// this function is modified to obtain both dLambdadh and dUdh 
-      int formEleResidual(FE_Element *theEle);
-  bool computeSensitivityAtEachIteration();// A key that return 1 for loadControl and 2 for DisplacementControl
- void formResidualDispSensitivity( int gradNumber);
-
+    int computeSensitivities(void);
 
   protected:
-    
+
     bool followsPath(void) const {return true;}
+    int getLoadFactorSensitivity(const Vector &v, const Vector &uhat,
+				 const Vector &startU, double startLambda,
+				 double &dLambda);
 
   private:
     double arcLength2;
     double alpha2;
     double a,b,c,b24ac;
-        Vector *deltaUhat, *deltaUbar, *deltaU, *deltaUstep;
-	Vector *deltaUstep2; // will be in the sensitivity part
+    Vector *deltaUhat, *deltaUbar, *deltaU, *deltaUstep;
     Vector *phat; // the reference load vector
-    Vector *dUhatdh, *dphatdh,*dLAMBDAdh, *dUIJdh,*dDeltaUstepdh,*sensU,*Residual;
-    double deltaLambdaStep,dDeltaLambdaStepdh, currentLambda, dlambdaJdh;
+    double deltaLambdaStep, currentLambda;
     int signLastDeltaLambdaStep;
-    
-    double dLAMBDA, dLAMBDA2; // Need it to be called when deriving dLambda1dh.
-    double dlambda1dh;
-    int gradNumber;
-   int sensitivityFlag;
 };
 
 #endif
