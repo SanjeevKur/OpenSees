@@ -7,9 +7,9 @@ back a vector of the wrong size: it was refused with a warning, the solution of
 another right hand side was used, and analyze returned 0 at a state that is not
 in equilibrium. printA gave a matrix of the old size, in the wrong order.
 
-What was right: more equations, the first size again, a new system, LoadControl,
-and the other systems. BandGeneral is the oracle, with the closed form of the
-chain of springs.
+What was right: more equations, the first size again, a new system, LoadControl
+with any algorithm but KrylovNewton, and the other systems. BandGeneral is the
+oracle, with the closed form of the chain of springs.
 """
 
 import pytest
@@ -62,6 +62,23 @@ def test_a_node_is_fixed(kind, held):
          assert [ops.nodeDisp(n, 1) - u[n - 1] for n in range(1, 6)] == pytest.approx(want, abs=1e-9)
       states.append([ops.getTime()] + [ops.nodeDisp(n, 1) for n in range(1, 6)])
    assert states[0] == pytest.approx(states[1], rel=1e-10, abs=1e-12)
+
+
+# The step was refused with the test NormUnbalance and accepted out of equilibrium
+# with the others. KrylovNewton ended the program, with LoadControl too.
+@pytest.mark.parametrize('test', ['NormDispIncr', 'NormUnbalance', 'EnergyIncr'])
+@pytest.mark.parametrize('algorithm', ['Linear', 'Newton', 'KrylovNewton'])
+@pytest.mark.parametrize('kind', KINDS, ids=[k[0] for k in KINDS])
+def test_in_equilibrium_with_every_algorithm(kind, algorithm, test):
+   _chain('FullGeneral')
+   ops.test(test, 1e-10, 20); ops.algorithm(algorithm)
+   assert ops.analyze(1) == 0             # the algorithm has seen the larger system
+   before = ops.getTime()
+   ops.fix(3, 1); ops.integrator(*kind)
+   assert ops.analyze(2) == 0
+   assert ops.getTime() > before
+   ops.reactions()
+   assert [ops.nodeReaction(n, 1) for n in (2, 4, 5)] == pytest.approx([0.0]*3, abs=1e-8)
 
 
 def test_the_matrix_has_the_size_of_the_system():
