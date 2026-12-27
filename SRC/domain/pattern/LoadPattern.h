@@ -108,6 +108,9 @@ class LoadPattern : public DomainComponent
 
     virtual int saveLoadFactorSensitivity(double dlambdadh, int gradIndex, int numGrads);
     virtual double getLoadFactorSensitivity(int gradIndex);
+    void zeroLoadFactorSensitivity(void); // the domain is set back to its start
+    // whether the load factor is kept, so that it does not follow the load factor of the analysis
+    bool isLoadConstant(void) const {return isConstant == 0;}
     // AddingSensitivity:END ///////////////////////////////////////////
 
   protected:
