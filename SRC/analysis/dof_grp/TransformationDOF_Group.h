@@ -122,7 +122,9 @@ class TransformationDOF_Group: public DOF_Group
   protected:
     
   private:
-    // private variables - a copy for each object of the class            
+    const Vector &getSensitivity(double (Node::*ofNode)(int dof, int gradNum), int gradNumber);
+
+    // private variables - a copy for each object of the class
     MP_Constraint *theMP;
     Matrix *Trans;
     Matrix *modTangent;

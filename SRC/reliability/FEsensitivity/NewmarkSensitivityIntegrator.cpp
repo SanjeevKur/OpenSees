@@ -304,12 +304,7 @@ NewmarkSensitivityIntegrator::formSensitivityRHS(int passedGradNumber)
 
 
 	// Randomness in element/material contributions
-	// Loop through FE elements
-	FE_Element *elePtr;
-	FE_EleIter &theEles = theModel->getFEs();    
-	while((elePtr = theEles()) != 0) {
-		theSOE->addB(  elePtr->getResidual(this),  elePtr->getID()  );
-	}
+	this->addElementSensitivity(*theModel, *theSOE);
 
 
 	// Loop through DOF groups (IT IS IMPORTANT THAT THIS IS DONE LAST!)
