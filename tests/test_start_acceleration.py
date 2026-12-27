@@ -325,6 +325,50 @@ def test_without_the_command_a_sudden_load_is_of_first_order(integrator):
    assert errors[1]/errors[2] < 2.5, errors
 
 
+def _tied_mass_error(integrator, steps, command):
+   """The largest error of the rotation theta of a rigid bar, relative to its peak.
+
+   The lower end of the bar, on a rotational spring k, is moved by
+   A (1 - cos wt), which starts with an acceleration; a mass m is at the upper
+   end, tied to the lower one by the rigid link:
+      m L^2 theta'' + k theta = m L A w^2 cos wt .
+   """
+   length, m, k, amplitude, w, end = 2.0, 3.0, 2700.0, 2.0e-3, 20.0, 0.3
+   p = math.sqrt(k/m)/length
+   dt = end/steps
+   ops.wipe(); ops.model('basic', '-ndm', 2, '-ndf', 3)
+   ops.node(1, 0.0, 0.0); ops.node(2, 0.0, length); ops.node(3, 0.0, 0.0)
+   ops.fix(3, 1, 1, 1); ops.fix(1, 0, 1, 0); ops.mass(2, m, 0.0, 0.0)
+   ops.uniaxialMaterial('Elastic', 1, k); ops.element('zeroLength', 1, 3, 1, '-mat', 1, '-dir', 6)
+   ops.rigidLink('beam', 1, 2)
+   times = [i*dt for i in range(steps + 10)]
+   for tag, values in enumerate(([amplitude*(1.0 - math.cos(w*t)) for t in times],
+                                 [amplitude*w*math.sin(w*t) for t in times],
+                                 [amplitude*w*w*math.cos(w*t) for t in times]), 1):
+      ops.timeSeries('Path', tag, '-dt', dt, '-values', *values)
+   ops.pattern('MultipleSupport', 1)
+   ops.groundMotion(1, 'Plain', '-disp', 1, '-vel', 2, '-accel', 3); ops.imposedMotion(1, 1, 1)
+   _analysis(('Transformation',), integrator=integrator)
+   if command:
+      assert ops.startAcceleration() == 0
+   worst = peak = 0.0
+   for i in range(1, steps + 1):
+      assert ops.analyze(1, dt) == 0
+      exact = amplitude*w*w/length/(p*p - w*w)*(math.cos(w*i*dt) - math.cos(p*i*dt))
+      worst, peak = max(worst, abs(ops.nodeDisp(1, 3) - exact)), max(peak, abs(exact))
+   return worst/peak
+
+
+@pytest.mark.parametrize('integrator', [('Newmark', 0.5, 0.25), ('HHT', 0.9), ('TRBDF2',)], ids=_name)
+def test_a_mass_tied_to_a_support_that_starts_with_an_acceleration(integrator):
+   """Without the command the tied mass is taken to start without inertia: first order."""
+   errors = [_tied_mass_error(integrator, n, True) for n in (75, 150, 300)]
+   assert errors[0] < 1.0e-2
+   assert errors[0]/errors[1] > 3.5 and errors[1]/errors[2] > 3.5, errors
+   without = [_tied_mass_error(integrator, n, False) for n in (150, 300)]
+   assert without[0]/without[1] < 2.5 and without[1] > 20.0*errors[2], (without, errors)
+
+
 def _forced(command, handler=('Plain',)):
    """Two masses with a node without mass between, a load that starts at 0."""
    _model(1.0, 0.0, 2.0)
