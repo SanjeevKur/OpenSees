@@ -2195,13 +2195,12 @@ namespace mpco {
 				for (size_t i = 0; i < nodes.size(); i++) {
 					size_t j = i * m_ndim;
 					const Matrix &inode_eigenvec = nodes[i]->getEigenvectors();
-					buffer[j] = inode_eigenvec(0, m_current_mode_to_buffer);
-					if (m_ndim > 1) {
-						buffer[j + 1] = inode_eigenvec(1, m_current_mode_to_buffer);
-						if (m_ndim > 2) {
-							buffer[j + 2] = inode_eigenvec(2, m_current_mode_to_buffer);
-						}
-					}
+					// no eigenvector for this mode at this node: no data, NaN
+					bool has = m_current_mode_to_buffer < inode_eigenvec.noCols();
+					for (int k = 0; k < m_ndim && k < 3; k++)
+						buffer[j + k] = (has && k < inode_eigenvec.noRows())
+							? inode_eigenvec(k, m_current_mode_to_buffer)
+							: std::numeric_limits<double>::quiet_NaN();
 				}
 			}
 		protected:
