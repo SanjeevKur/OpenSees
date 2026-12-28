@@ -89,10 +89,10 @@ SymSparseLinSolver::solve(void)
     if (neq == 0)
 	return 0;
 
-    // first copy B into X
+    // first copy B into X, in the order of the factorization (P*B)
 
     for (int i=0; i<neq; i++) {
-        theSOE->X[i] = theSOE->B[i];
+        theSOE->X[invp[i]] = theSOE->B[i];
     }
     double *Xptr = theSOE->X;
 
