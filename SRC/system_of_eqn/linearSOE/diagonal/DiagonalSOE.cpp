@@ -137,7 +137,10 @@ DiagonalSOE::setSize(Graph &theGraph)
     }
   }
 
-  if (size != oldSize && size != 0) {
+  // also for size 0 and when there are none yet: with no equations at all
+  // (every DOF constrained) no Vector was made and getX() ended the program;
+  // going from some equations to none kept the old Vectors
+  if (size != oldSize || vectX == 0) {
     if (vectX != 0) delete vectX; vectX = 0;
     if (vectB != 0) delete vectB; vectB = 0;
     if (matA  != 0) delete matA;  matA = 0;

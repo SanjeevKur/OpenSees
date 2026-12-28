@@ -101,6 +101,12 @@ int FullGenEigenSolver::solve(int nEigen, bool generalized, bool findSmallest)
 
     // get the number of equations
     int n = theSOE->size;
+    if (n < 1) {
+        // LAPACK ends the program for a matrix of size 0
+        opserr << "FullGenEigenSolver::solve() - there are no equations\n";
+        numEigen = 0;
+        return -1;
+    }
 
     // set the number of eigenvalues
     numEigen = nEigen;

@@ -65,7 +65,7 @@ SymSparseLinSOE::~SymSparseLinSOE()
     OFFDBLK *tempBlk;
     int curRow = -1;
 
-    while (1) {
+    while (blkPtr != 0) {
       if (blkPtr->next == blkPtr) {
 	if (blkPtr != NULL) {
 	  free(blkPtr);
@@ -177,7 +177,7 @@ int SymSparseLinSOE::setSize(Graph &theGraph)
     }
     
     // create new Vectors objects
-    if (size != oldSize) {
+    if (size != oldSize || vectX == 0) {
 	 if (vectX != 0)
 	       	delete vectX;
 
@@ -232,6 +232,10 @@ int SymSparseLinSOE::setSize(Graph &theGraph)
 	}
     }
     
+    // without equations there is nothing to factor
+    if (size == 0)
+        return result;
+
     // call "C" function to form elimination tree and to do the symbolic factorization.
     nblks = symFactorization(rowStartA, colA, size, this->LSPARSE,
 			     &xblk, &invp, &rowblks, &begblk, &first, &penv, &diag);
@@ -509,6 +513,9 @@ SymSparseLinSOE::setB(const Vector &v, double fact)
  */
 void SymSparseLinSOE::zeroA(void)
 {
+    if (size == 0)
+        return;
+
     memset(diag, 0, size*sizeof(double));
 
     int profileSize = penv[size] - penv[0];
