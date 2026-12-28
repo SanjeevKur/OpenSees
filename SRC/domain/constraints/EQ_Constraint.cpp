@@ -321,7 +321,6 @@ int
 EQ_Constraint::sendSelf(int cTag, Channel &theChannel)
 {
     static ID data(10);
-    static Vector dataUc0(1);
     int dataTag = this->getDbTag();
 
     data(0) = this->getTag(); 
@@ -348,21 +347,20 @@ EQ_Constraint::sendSelf(int cTag, Channel &theChannel)
         return result;
     }
     
-    dataUc0(0) = Uc0;
+    // the initial value Uc0 and then the factors, as one Vector: sent as two
+    // Vectors under the same tag, a constraint of one term sent two Vectors of
+    // size 1, and a database kept only the second (the factor came back as
+    // the initial value)
+    int numFactors = (constraint == 0) ? 0 : constraint->Size();
+    Vector uc0AndFactors(1 + numFactors);
+    uc0AndFactors(0) = Uc0;
+    for (int i = 0; i < numFactors; i++)
+        uc0AndFactors(1 + i) = (*constraint)(i);
 
-    result = theChannel.sendVector(dataTag, cTag, dataUc0);
+    result = theChannel.sendVector(dataTag, cTag, uc0AndFactors);
     if (result < 0) {
         opserr << "WARNING EQ_Constraint::sendSelf - error sending Vector data\n";
         return result;
-    }
-
-    if (constraint != 0 && constraint->Size() != 0) {
-        int result = theChannel.sendVector(dataTag, cTag, *constraint);
-        if (result < 0) {
-            opserr << "WARNING EQ_Constraint::sendSelf ";
-            opserr << "- error sending Vector data\n"; 
-            return result;  
-        }
     }
 
     if (nodeRetained != 0 && nodeRetained->Size() != 0) {
@@ -402,7 +400,6 @@ EQ_Constraint::recvSelf(int cTag, Channel &theChannel,
 {
     int dataTag = this->getDbTag();
     static ID data(10);
-    static Vector dataUc0(1);
     int result = theChannel.recvID(dataTag, cTag, data);
     if (result < 0) {
         opserr << "WARNING EQ_Constraint::recvSelf - error receiving ID data\n";
@@ -417,19 +414,23 @@ EQ_Constraint::recvSelf(int cTag, Channel &theChannel,
     nextTag = data(8);
     initialized = static_cast<bool>(data(9));
 
-    result = theChannel.recvVector(dataTag, cTag, dataUc0);
+    // the initial value Uc0 and then the factors, as one Vector (see sendSelf)
+    Vector uc0AndFactors(1 + data(3));
+    result = theChannel.recvVector(dataTag, cTag, uc0AndFactors);
     if (result < 0) {
         opserr << "WARNING EQ_Constraint::recvSelf - error receiving Vector data\n";
         return result;  
     }
 
-    Uc0 = dataUc0(0);
+    Uc0 = uc0AndFactors(0);
 
     int size = data(3); 
     if (size != 0) {
         constraint = new Vector(size);
         
-        int result = theChannel.recvVector(dataTag, cTag, *constraint);
+        int result = 0;
+        for (int i = 0; i < size; i++)
+            (*constraint)(i) = uc0AndFactors(1 + i);
         if (result < 0) {
             opserr << "WARNING EQ_Constraint::recvSelf ";
             opserr << "- error receiving Vector data\n"; 
