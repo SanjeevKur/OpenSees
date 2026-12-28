@@ -67,6 +67,8 @@ class TransientIntegrator : public IncrementalIntegrator
     virtual int initialize(void) {return 0;};
 
   protected:
+    // the unbalance at the end of a step that a _TP kind keeps for the next one
+    int formUnbalanceToKeep(double modalFactor);
     
   private:
 };

@@ -221,7 +221,7 @@ int HHT_TP::formUnbalance()
     // do modal damping
     const Vector *modalValues = theModel->getModalDampingFactors();
     if (modalValues != 0)  {
-        this->addModalDampingForce(modalValues);
+        this->addModalDampingForce(modalValues, alphaD);
     }
     
     if (this->formElementResidual() < 0)  {
@@ -402,18 +402,32 @@ int HHT_TP::domainChanged()
         }
     }
     
+    // the response at t is taken at commit: take it from the nodes here, and
+    // apply the load at the present time, which the unbalance below holds
+    (*Ut) = *U;
+    (*Utdot) = *Udot;
+    (*Utdotdot) = *Udotdot;
+    theModel->applyLoadDomain(theModel->getCurrentDomainTime());
+    if (theModel->updateDomain() < 0)  {  // the elements take a start velocity too
+        opserr << "WARNING HHT_TP::domainChanged() - failed to update the domain\n";
+        return -1;
+    }
+
     // now get unbalance at last commit and store it
     // warning: this will use committed stiffness prop. damping
     // from current step instead of previous step
     alphaM = 0.0;
     alphaD = alphaR = alphaP = (1.0 - alpha);
     if (alpha < 1.0)  {
-        this->TransientIntegrator::formUnbalance();
+        if (this->formUnbalanceToKeep(alphaD) < 0)  {
+            opserr << "WARNING HHT_TP::domainChanged() - failed to form the unbalance\n";
+            return -1;
+        }
         (*Put) = theLinSOE->getB();
     } else {
         Put->Zero();
     }
-    
+
     return 0;
 }
 
@@ -468,20 +482,23 @@ int HHT_TP::commit(void)
         return -1;
     }
     
-    // set response at t of next step to be that at t+deltaT
-    (*Ut) = *U;
-    (*Utdot) = *Udot;
-    (*Utdotdot) = *Udotdot;
-    
     // get unbalance Put and store it for next step
     alphaM = 0.0;
     alphaD = alphaR = alphaP = (1.0 - alpha);
     if (alpha < 1.0)  {
-        this->TransientIntegrator::formUnbalance();
+        if (this->formUnbalanceToKeep(alphaD) < 0)  {
+            opserr << "WARNING HHT_TP::commit() - failed to form the unbalance\n";
+            return -1;
+        }
         (*Put) = theLinSOE->getB();
     } else {
         Put->Zero();
     }
+
+    // set response at t of next step to be that at t+deltaT
+    (*Ut) = *U;
+    (*Utdot) = *Udot;
+    (*Utdotdot) = *Udotdot;
     
     return theModel->commitDomain();
 }

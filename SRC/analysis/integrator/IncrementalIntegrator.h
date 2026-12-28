@@ -89,7 +89,8 @@ class IncrementalIntegrator : public Integrator
 
     //    int setModalDampingFactors(const Vector &);
     int setupModal(const Vector *modalDampingValues);
-    int addModalDampingForce(const Vector *modalDampingValues);
+    // adds fact times the modal damping forces to B
+    int addModalDampingForce(const Vector *modalDampingValues, double fact = 1.0);
     int addModalDampingMatrix(const Vector *modalDampingValues);
     virtual double getCFactor(void);
     

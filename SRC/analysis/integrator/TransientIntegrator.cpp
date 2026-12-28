@@ -152,6 +152,42 @@ TransientIntegrator::formUnbalance(void) {
     return 0;
 }
     
+// The _TP kinds weight the forces at both ends of a step, and keep those at its
+// end for the next step. The constraints of the penalty and Lagrange handlers
+// have no part in this: they must hold at the end of each step, and what is kept
+// of one that did not hold would come back with the opposite sign step after step.
+int
+TransientIntegrator::formUnbalanceToKeep(double modalFactor)
+{
+    LinearSOE *theLinSOE = this->getLinearSOE();
+    AnalysisModel *theModel = this->getAnalysisModel();
+
+    if (theModel == 0 || theLinSOE == 0) {
+	opserr << "WARNING TransientIntegrator::formUnbalanceToKeep -";
+	opserr << " no AnalysisModel or LinearSOE has been set\n";
+	return -1;
+    }
+
+    theLinSOE->zeroB();
+
+    const Vector *modalValues = theModel->getModalDampingFactors();
+    if (modalValues != 0 && this->addModalDampingForce(modalValues, modalFactor) < 0)
+	return -1;
+
+    if (this->formElementResidual() < 0 || this->formNodalUnbalance() < 0)
+	return -2;
+
+    FE_Element *elePtr;
+    FE_EleIter &theEles = theModel->getFEs();
+    while ((elePtr = theEles()) != 0) {
+	if (elePtr->getElement() == 0 &&
+	    theLinSOE->addB(elePtr->getResidual(this), elePtr->getID(), -1.0) < 0)
+	    return -3;
+    }
+
+    return 0;
+}
+
 int
 TransientIntegrator::formEleResidual(FE_Element *theEle)
 {
