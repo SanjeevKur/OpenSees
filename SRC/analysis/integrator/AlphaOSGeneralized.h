@@ -35,10 +35,10 @@
 // The parameters alpha correspond to 1+alpha_{HHT}.
 
 #include <TransientIntegrator.h>
+#include <Vector.h>
 
 class DOF_Group;
 class FE_Element;
-class Vector;
 
 class AlphaOSGeneralized : public TransientIntegrator
 {
