@@ -48,6 +48,27 @@
 #include "Domain.h"
 #include "Node.h"
 #include "Element.h"
+#include <elementAPI.h>
+
+void* OPS_EQPath()
+{
+    double arcLength;
+    int type;
+    int numdata = 1;
+    if (OPS_GetNumRemainingInputArgs() != 2 ||
+	OPS_GetDoubleInput(&numdata, &arcLength) < 0 ||
+	OPS_GetIntInput(&numdata, &type) < 0) {
+	opserr << "WARNING want - integrator EQPath arcLength type\n";
+	return 0;
+    }
+    // of the ways in update() 8 makes the whole step as short as it can be, which
+    // is no step in a model of one dof, and 9 does not change the load factor
+    if (arcLength <= 0.0 || type < 1 || type > 7) {
+	opserr << "WARNING integrator EQPath: arcLength must be positive and type one of 1 to 7\n";
+	return 0;
+    }
+    return new EQPath(arcLength, type);
+}
 
 EQPath::EQPath(double arcLen,int method)
 :StaticIntegrator(INTEGRATOR_TAGS_EQPath),
