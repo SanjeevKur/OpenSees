@@ -147,7 +147,10 @@ int
 
 ASD_SMA_3K::setTrialStrain(double strain, double strainRate)
 {
-
+  // every trial starts from the committed state: the branches below set only
+  // part of the trial history and flags, and the early return keeps the rest,
+  // so a rejected trial must leave nothing behind
+  this->revertToLastCommit();
 
   double diffStrain = strain - Cstrain;
 

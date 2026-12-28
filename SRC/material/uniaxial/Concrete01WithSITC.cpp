@@ -153,15 +153,12 @@ Concrete01WithSITC::~Concrete01WithSITC ()
 
 int Concrete01WithSITC::setTrialStrain (double strain, double strainRate)
 {
+  // every trial starts from the committed state (TendStrain, Tstress and
+  // Ttangent included: a rejected trial reaching the envelope moved them)
+  this->revertToLastCommit();
+
   // Set trial strain
   Tstrain = strain;
-
-  TminStrain = CminStrain;
-  //TmaxStrain = CmaxStrain;
-  Tindex = Cindex;
-  
-  TslopeSITC = CslopeSITC;
-  TunloadSlope = CunloadSlope;
 
   // Determine change in strain from last converged state
   double dStrain = Tstrain - Cstrain;
@@ -266,17 +263,11 @@ int Concrete01WithSITC::setTrialStrain (double strain, double strainRate)
 int 
 Concrete01WithSITC::setTrial (double strain, double &stress, double &tangent, double strainRate)
 {
-  TminStrain = CminStrain;
-  //TmaxStrain = CmaxStrain;
-  Tindex = Cindex;
-  
-  
+  // every trial starts from the committed state, as in setTrialStrain
+  this->revertToLastCommit();
+
   // Set trial strain
   Tstrain = strain;
-
-  TslopeSITC = CslopeSITC;
-  TunloadSlope = CunloadSlope;
-
 
   // Determine change in strain from last converged state
   double dStrain = Tstrain - Cstrain;
