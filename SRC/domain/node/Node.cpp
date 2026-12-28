@@ -1491,7 +1491,16 @@ Node::sendSelf(int cTag, Channel &theChannel)
       return res;
     }
 
-    res = theChannel.sendVector(dataTag, cTag, *Crd);
+    // the coordinates, and after them the Rayleigh mass factor alphaM (it was
+    // not sent: a restored node had no mass-proportional damping). They go
+    // together as the only Vector under dataTag, so that no record of another
+    // size and tag can be confused with it.
+    int numberCrd = Crd->Size();
+    Vector crdAndAlphaM(numberCrd + 1);
+    for (int i = 0; i < numberCrd; i++)
+      crdAndAlphaM(i) = (*Crd)(i);
+    crdAndAlphaM(numberCrd) = alphaM;
+    res = theChannel.sendVector(dataTag, cTag, crdAndAlphaM);
     if (res < 0) {
       opserr << " Node::sendSelf() - failed to send Vecor data\n";
       return res;
@@ -1585,10 +1594,30 @@ Node::recvSelf(int cTag, Channel &theChannel,
       return -1;
     }
 
-    if (theChannel.recvVector(dataTag, cTag, *Crd) < 0) {
-      opserr << "Node::recvSelf() - failed to receive the Coordinate vector\n";
-      return -2;
+    // the coordinates and the Rayleigh mass factor (see sendSelf)
+    Vector crdAndAlphaM(numberCrd + 1);
+    if (theChannel.recvVector(dataTag, cTag, crdAndAlphaM) < 0) {
+      // a database written before alphaM was saved holds the coordinates
+      // alone: read them, with no Rayleigh mass factor, as before
+      Vector crdOnly(numberCrd);
+      if (theChannel.isDatastore() == 0 ||
+	  theChannel.recvVector(dataTag, cTag, crdOnly) < 0) {
+	opserr << "Node::recvSelf() - failed to receive the Coordinate vector\n";
+	return -2;
+      }
+      for (int i = 0; i < numberCrd; i++)
+	crdAndAlphaM(i) = crdOnly(i);
+      crdAndAlphaM(numberCrd) = 0.0;
+      static bool warned = false;
+      if (warned == false) {
+	opserr << "WARNING Node::recvSelf() - the database holds no Rayleigh mass factor of the nodes;"
+	       << " it is 0 in the restored model (set it again with the rayleigh command)\n";
+	warned = true;
+      }
     }
+    for (int i = 0; i < numberCrd; i++)
+      (*Crd)(i) = crdAndAlphaM(i);
+    alphaM = crdAndAlphaM(numberCrd);
 
     if (data(2) == 0) {
       // create the disp vectors if node is a total blank
