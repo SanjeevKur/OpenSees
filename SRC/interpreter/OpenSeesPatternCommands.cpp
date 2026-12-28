@@ -145,8 +145,7 @@ int OPS_NodalLoad()
 	return -1;
     }
 
-    int ndf = OPS_GetNumRemainingInputArgs()-1;
-    if(ndf < 1) {
+    if(OPS_GetNumRemainingInputArgs() < 2) {
 	opserr<<"insufficient number of args\n";
 	return -1;
     }
@@ -159,12 +158,21 @@ int OPS_NodalLoad()
 	return -1;
     }
 
-    // get load vector
-    Vector forces(ndf);
-    if(OPS_GetDoubleInput(&ndf, &forces(0)) < 0) {
+    // get load vector: the numbers before the first option
+    std::vector<double> values;
+    while(OPS_GetNumRemainingInputArgs() > 0) {
+	double value;
+	if(OPS_GetDoubleInput(&numData, &value) < 0) {
+	    OPS_ResetCurrentInputArg(-1);
+	    break;
+	}
+	values.push_back(value);
+    }
+    if(values.empty()) {
 	opserr << "WARNING invalid load vector\n";
 	return -1;
     }
+    Vector forces(&values[0], (int)values.size());
 
     // get options
     bool isLoadConst = false;
@@ -175,11 +183,14 @@ int OPS_NodalLoad()
 	if(strcmp(type,"-const") == 0) {
 	    isLoadConst = true;
 	} else if(strcmp(type,"-pattern") == 0) {
-	    int numData = 1;
-	    if(OPS_GetIntInput(&numData, &loadPatternTag) < 0) {
+	    if(OPS_GetNumRemainingInputArgs() < 1 || OPS_GetIntInput(&numData, &loadPatternTag) < 0) {
+		opserr << "WARNING invalid pattern tag - load " << ndtag << "\n";
 		return -1;
 	    }
 	    userPattern = true;
+	} else {
+	    opserr << "WARNING invalid load vector or option " << type << " - load " << ndtag << "\n";
+	    return -1;
 	}
     }
 
