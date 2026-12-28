@@ -166,29 +166,10 @@ Masonryt::setTrialStrain(double strain, double strainRate)
   double Ko = Area1*Emo;
   double  DeltaU, Kfactor; 
   
-  // retrieve history variables 
-  Uun    = cUun; 
-  Sun    = cSun; 
-  Eun    = cEun; 
-  Ure    = cUre; 
-  Sre    = cSre; 
-  Ere    = cEre; 
-  Uch    = cUch; 
-  Sch    = cSch; 
-  Ech    = cEch; 
-  U1     = cU1; 
-  S1     = cS1; 
-  E1     = cE1; 
-  U2     = cU2; 
-  S2     = cS2;  
-  E2     = cE2; 
-  UunInt = cUunInt; 
-  UreInt = cUreInt; 
-  Upl    = cUpl; 
-  FtRed  = cFtRed; 
-  RuleNo = cRuleNo; 
-  IVIR   = cIVIR; 
-  InnerCycleNo = cInnerCycleNo; 
+  // every trial starts from the committed state: the history variables, the
+  // tension history (UMAXIMA, INDIC) and the stress and tangent, which two
+  // cases of Stress_Tangent leave unset
+  this->revertToLastCommit(); 
   double Uma = Ft / Emo;
    
   // calculate current deformation etc 
@@ -234,7 +215,6 @@ else
     Area = Area1-(Area1-Area2)*(D1-D)/(D1-D2); 
     } 
 } 
-cArea = Area; 
 Kfactor = Et*Area/Emo/Area1;    // stiffness coefficient factor 
 K = Kfactor*Ko;                               // current stiffness 
 F = S*Area;                                      // current force 
