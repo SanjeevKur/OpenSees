@@ -4583,10 +4583,10 @@ ForceBeamColumnCBDI3d::computedqdh(int gradNumber)
 	dvdh(0) += 0.5*wi[i]*dei;
 	break;
       case SECTION_RESPONSE_VY:
-	dei = oneOverL*dei;
-	dvdh(1) -= dei;
-	dvdh(2) -= dei;
+	dvdh(1) -= oneOverL*dei;
+	dvdh(2) -= oneOverL*dei;
 	dvdh(0) -= 0.5*wpi[i]*dei;
+	break;
       default:
 	break;
       }
