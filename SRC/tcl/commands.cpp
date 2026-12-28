@@ -4534,13 +4534,14 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
   
   else if (strcmp(argv[1],"HSConstraint") == 0) {
       double arcLength;
-      double psi_u;
-      double psi_f;
-      double u_ref;
-      if (argc < 3) {
+      // the optional arguments default to HSConstraint's own defaults
+      double psi_u = 1.0;
+      double psi_f = 1.0;
+      double u_ref = 1.0;
+      if (argc < 3 || argc > 6) {
 	opserr << "WARNING integrator HSConstraint <arcLength> <psi_u> <psi_f> <u_ref> \n";
 	return TCL_ERROR;
-      }    
+      }
       if (argc >= 3 && Tcl_GetDouble(interp, argv[2], &arcLength) != TCL_OK)	
 	return TCL_ERROR;	
       if (argc>=4 && Tcl_GetDouble(interp, argv[3], &psi_u) != TCL_OK)	
@@ -4550,17 +4551,7 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
       if (argc==6 && Tcl_GetDouble(interp, argv[5], &u_ref) != TCL_OK)	
 	return TCL_ERROR;	
 
-      switch(argc)
-	{
-		case 3:
-		    	theStaticIntegrator = new HSConstraint(arcLength);       
-		case 4:
-		      	theStaticIntegrator = new HSConstraint(arcLength, psi_u);       
-		case 5:
-		      	theStaticIntegrator = new HSConstraint(arcLength, psi_u, psi_f);       
-		case 6:
-		      	theStaticIntegrator = new HSConstraint(arcLength, psi_u, psi_f, u_ref);       
-	}
+      theStaticIntegrator = new HSConstraint(arcLength, psi_u, psi_f, u_ref);
   }
   /*********************************************************************************/
   
