@@ -171,6 +171,18 @@ CollocationHSFixedNumIter::~CollocationHSFixedNumIter()
 
 int CollocationHSFixedNumIter::newStep(double _deltaT)
 {
+    // move the history on and take the committed response as the one at t
+    // before any check that can refuse the step: revertToLastStep(), which
+    // the analysis calls when newStep fails, moves it back, and did so also
+    // when a refused step (e.g. dT = 0) had not moved it
+    if (U != 0) {
+        (*Utm2) = *Utm1;
+        (*Utm1) = *Ut;
+        (*Ut) = *U;
+        (*Utdot) = *Udot;
+        (*Utdotdot) = *Udotdot;
+    }
+
     if (theta <= 0.0 )  {
         opserr << "CollocationHSFixedNumIter::newStep() - error in variable\n";
         opserr << "theta: " << theta << " <= 0.0\n";
@@ -197,12 +209,7 @@ int CollocationHSFixedNumIter::newStep(double _deltaT)
         return -3;
     }
     
-    // set response at t to be that at t+deltaT of previous step
-    (*Utm2) = *Utm1;
-    (*Utm1) = *Ut;
-    (*Ut) = *U;
-    (*Utdot) = *Udot;
-    (*Utdotdot) = *Udotdot;
+    // (the history was moved and the response at t taken at the start)
     
     // determine new velocities and accelerations at t+theta*deltaT
     double a1 = (1.0 - gamma/beta);
