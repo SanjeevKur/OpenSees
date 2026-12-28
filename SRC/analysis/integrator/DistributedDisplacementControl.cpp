@@ -151,6 +151,7 @@ DistributedDisplacementControl::newStep(void)
     double dLambda = theIncrement/dUahat;
 
     deltaLambdaStep = dLambda;
+    this->setPredictorLoad(dLambda, *phat);
     currentLambda += dLambda;
     //    opserr << "DistributedDisplacementControl:newStep " << dUahat  << " " << theDofID << endln;
     //opserr << "DistributedDisplacementControl:newStep " << *phat << endln;

@@ -96,6 +96,10 @@ class IncrementalIntegrator : public Integrator
     virtual const Vector &getVel(void);
     int doMv(const Vector &v, Vector &res);
 
+    // the norm of the load that newStep() has already solved for, in the
+    // integrators whose first increment comes from a solution (the predictor)
+    virtual double getPredictorLoadNorm(int /*normType*/) const {return 0.0;}
+
 // AddingSensitivity:BEGIN //////////////////////////////////
     virtual int revertToStart();
     virtual int formIndependentSensitivityLHS(int statusFlag = CURRENT_TANGENT);

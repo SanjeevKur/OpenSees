@@ -222,6 +222,7 @@ MinUnbalDispNorm::newStep(void)
     */
 
     deltaLambdaStep = dLambda;
+    this->setPredictorLoad(dLambda, *phat);
     currentLambda += dLambda;
     numIncrLastStep = 0;
 

@@ -111,6 +111,19 @@ StaticIntegrator::sumTerms(const EquationTerms &terms, const Vector &x)
   return sum;
 }
 
+void
+StaticIntegrator::setPredictorLoad(double dLambda, const Vector &phat)
+{
+  predictorLoad = phat;
+  predictorLoad *= dLambda;
+}
+
+double
+StaticIntegrator::getPredictorLoadNorm(int normType) const
+{
+  return predictorLoad.Size() > 0 ? predictorLoad.pNorm(normType) : 0.0;
+}
+
 int
 StaticIntegrator::formEleTangent(FE_Element *theEle)
 {

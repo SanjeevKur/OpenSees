@@ -149,6 +149,7 @@ EQPath::newStep(void)
     du->Zero();
 
     double dLambda = sign*arclen/uq0->Norm();
+    this->setPredictorLoad(dLambda, *q);
 
     (*du)=dLambda*(*uq0);
 

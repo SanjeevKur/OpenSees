@@ -251,6 +251,7 @@ DisplacementControl::newStep(void)
 
   // calldLambda1dh=theIncrement;
    deltaLambdaStep = dlambda;
+   this->setPredictorLoad(dlambda, *phat);
    currentLambda += dlambda;
 
    // determine delta U(1) == dU

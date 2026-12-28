@@ -40,6 +40,7 @@
 // What: "@(#) StaticIntegrator.h, revA"
 
 #include <IncrementalIntegrator.h>
+#include <Vector.h>
 #include <utility>
 #include <vector>
 
@@ -68,7 +69,12 @@ class StaticIntegrator : public IncrementalIntegrator
    
    virtual int newStep(void) =0;    
 
+    double getPredictorLoadNorm(int normType) const;
+
   protected:
+    // for getPredictorLoadNorm(), called in newStep()
+    void setPredictorLoad(double dLambda, const Vector &phat);
+
     // The displacement of a dof of a node as a sum over the unknowns of the
     // equations: pairs of equation and factor, none if the dof is fixed. With
     // the transformation handler a tied dof has no equation of its own, and the
@@ -82,6 +88,7 @@ class StaticIntegrator : public IncrementalIntegrator
 
  
   private:
+    Vector predictorLoad;             // the load of the first increment of this step
 };
 
 #endif

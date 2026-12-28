@@ -167,6 +167,7 @@ ArcLength::newStep(void)
     deltaLambdaStep = dLambda;
     dLAMBDA=dLambda;
   //  opserr<<"newStep:   dLAMBDA= "<<dLAMBDA<<endln;
+    this->setPredictorLoad(dLambda, *phat);
     currentLambda += dLambda;
 
     // determine delta U(1) == dU

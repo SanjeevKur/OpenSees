@@ -130,6 +130,7 @@ ArcLength1::newStep(void)
     dLambda *= signLastDeltaLambdaStep; // base sign of load change
                                         // on what was happening last step
     deltaLambdaStep = dLambda;
+    this->setPredictorLoad(dLambda, *phat);
     currentLambda += dLambda;
 
     // determine delta U(1) == dU

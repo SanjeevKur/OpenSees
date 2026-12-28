@@ -38,6 +38,7 @@
 #include <ConvergenceTest.h>
 #include <bool.h>
 class EquiSolnAlgo;
+class IncrementalIntegrator;
 class LinearSOE;
 
 
@@ -71,6 +72,7 @@ protected:
     
 private:
     LinearSOE *theSOE;
+    IncrementalIntegrator *theIntegrator = 0;
     double tol;         // the tol on the norm used to test for convergence
     
     int maxNumIter;     // max number of iterations

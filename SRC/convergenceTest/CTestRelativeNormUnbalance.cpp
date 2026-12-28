@@ -27,6 +27,7 @@
 #include <Vector.h>
 #include <Channel.h>
 #include <EquiSolnAlgo.h>
+#include <IncrementalIntegrator.h>
 #include <LinearSOE.h>
 #include <elementAPI.h>
 
@@ -102,6 +103,7 @@ void CTestRelativeNormUnbalance::setTolerance(double newTol)
 int CTestRelativeNormUnbalance::setEquiSolnAlgo(EquiSolnAlgo &theAlgo)
 {
     theSOE = theAlgo.getLinearSOEptr();
+    theIntegrator = theAlgo.getIncrementalIntegratorPtr();
     
     return 0;
 }
@@ -209,6 +211,15 @@ int CTestRelativeNormUnbalance::start(void)
     if (currentIter <= maxNumIter) 
         norms(0) = norm;
     norm0 = norm;
+    
+    // DisplacementControl, ArcLength, ... have solved a first increment of the
+    // load before the algorithm starts. What it leaves can be rounding only,
+    // which is no measure for the step: that load is
+    if (theIntegrator != 0) {
+        double predictorNorm = theIntegrator->getPredictorLoadNorm(nType);
+        if (predictorNorm > norm0)
+            norm0 = predictorNorm;
+    }
     
     return 0;
 }
