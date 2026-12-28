@@ -107,6 +107,12 @@ void *OPS_TrigSeries(void)
         numRemainingArgs -= 2;
     }
 
+    if (fabs(dData[5]) > fabs(dData[4])) {
+        opserr << "WARNING zero shift larger than the factor in Trig Series with tag: " << tag;
+        opserr << ": a sine about it does not pass through zero" << endln;
+        return 0;
+    }
+
     theSeries = new TrigSeries(tag, dData[0], dData[1], dData[2], dData[3], dData[4], dData[5]);
 
     if (theSeries == 0) {
@@ -159,14 +165,21 @@ TimeSeries *TrigSeries::getCopy()
 }
 
 
+double TrigSeries::getPhase(void) const
+{
+    // a sine about the zero shift starts where it passes through zero; the
+    // phase shift, an angle too, is added to that
+    return (zeroShift == 0.0) ? phaseShift : phaseShift - asin(zeroShift/cFactor);
+}
+
+
 double TrigSeries::getFactor(double pseudoTime)
 {
     static double twopi = 4*asin(1.0);
 
     pseudoTime = atEnds(pseudoTime, tStart, tFinish, period);
     if (pseudoTime >= tStart && pseudoTime <= tFinish)  {
-        double phi = phaseShift - period/twopi*asin(zeroShift/cFactor);
-        return cFactor*sin(twopi*(pseudoTime-tStart)/period + phi) + zeroShift;
+        return cFactor*sin(twopi*(pseudoTime-tStart)/period + this->getPhase()) + zeroShift;
     }
     else
         return 0.0;
@@ -240,9 +253,23 @@ TrigSeries::getFactorSensitivity(double pseudoTime)
 
   pseudoTime = atEnds(pseudoTime, tStart, tFinish, period);
   if (pseudoTime >= tStart && pseudoTime <= tFinish)  {
-    double phi = phaseShift - period/twopi*asin(zeroShift/cFactor);
-    if (parameterID == 1)
-      return sin(twopi*(pseudoTime-tStart)/period + phi);
+    double phi = this->getPhase();
+    if (parameterID == 1) {
+      double angle = twopi*(pseudoTime-tStart)/period + phi;
+      // the phase depends on the factor through the zero shift
+      double ratio = (zeroShift == 0.0) ? 0.0 : zeroShift/cFactor;
+      double root = sqrt((1.0-ratio)*(1.0+ratio));
+      if (root == 0.0) {
+	// zero shift as large as the factor: a smaller factor has no phase and
+	// the phase has no derivative
+	static bool warned = false;
+	if (!warned)
+	  opserr << "WARNING TrigSeries: no sensitivity to the factor when the zero shift is as large; that at a constant phase is given" << endln;
+	warned = true;
+	return sin(angle);
+      }
+      return sin(angle) + cos(angle)*ratio/root;
+    }
     if (parameterID == 2)
       return cFactor*cos(twopi*(pseudoTime-tStart)/period + phi)*(-twopi*(pseudoTime-tStart)/(period*period));
 
@@ -271,6 +298,10 @@ int
 TrigSeries::updateParameter(int parameterID, Information &info)
 {
   if (parameterID == 1) {
+    if (fabs(zeroShift) > fabs(info.theDouble)) {
+      opserr << "WARNING TrigSeries::updateParameter() - factor smaller than the zero shift: not changed" << endln;
+      return -1;
+    }
     cFactor = info.theDouble;
     return 0;
   }

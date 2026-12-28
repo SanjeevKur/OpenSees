@@ -89,6 +89,7 @@ private:
     double phaseShift;  // phase shift of trig series (rad)
     double cFactor;     // amplitude of trig series
     double zeroShift;   // zero shift of trig series
+    double getPhase(void) const;  // at tStart (rad)
   int parameterID;
 };
 
