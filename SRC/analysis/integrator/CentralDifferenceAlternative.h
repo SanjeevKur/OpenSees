@@ -36,10 +36,10 @@
 // and Applications of Finite Element Analysis' by Cook, Malkus & Plesha.
 
 #include <TransientIntegrator.h>
+#include <Vector.h>
 
 class DOF_Group;
 class FE_Element;
-class Vector;
 
 class CentralDifferenceAlternative : public TransientIntegrator
 {
@@ -57,6 +57,7 @@ class CentralDifferenceAlternative : public TransientIntegrator
     int update(const Vector &deltaU);
 
     int commit(void);
+    int revertToLastStep(void);
 
     const Vector &getVel(void);
     
@@ -72,6 +73,7 @@ class CentralDifferenceAlternative : public TransientIntegrator
     int updateCount;    // method should only have one update per step
     Vector *Ut, *Utp1;  // disp response quantities at time t and t + deltaT
     Vector *Udot;      // vel response quantity at time t-1/2 delta t
+    Vector lastU, lastUdot; // Ut and Udot before update(), for a step that fails
     double deltaT;
 };
 

@@ -77,6 +77,19 @@ CentralDifferenceNoDamping::~CentralDifferenceNoDamping()
 }
 
 int
+CentralDifferenceNoDamping::revertToLastStep(void)
+{
+  // update() has moved them to the end of the step that failed
+  if (U != 0 && updateCount > 0) {
+    (*U) = lastU;
+    (*Udot) = lastUdot;
+  }
+  updateCount = 0;
+
+  return 0;
+}
+
+int
 CentralDifferenceNoDamping::newStep(double _deltaT)
 {
   updateCount = 0;
@@ -208,8 +221,7 @@ CentralDifferenceNoDamping::domainChanged()
 int
 CentralDifferenceNoDamping::update(const Vector &X)
 {
-  updateCount++;
-  if (updateCount > 1) {
+  if (updateCount > 0) {
     opserr << "ERROR CentralDifferenceNoDamping::update() - called more than once -";
     opserr << " Central Difference integraion schemes require a LINEAR solution algorithm\n";
     return -1;
@@ -235,6 +247,10 @@ CentralDifferenceNoDamping::update(const Vector &X)
     return -3;
   }
 
+  updateCount++;
+  lastU = *U;
+  lastUdot = *Udot;
+
   //  determine the acceleration at time t 
   (*Udotdot) = X;
 
@@ -246,7 +262,10 @@ CentralDifferenceNoDamping::update(const Vector &X)
 
   // update the disp & responses at the DOFs
   theModel->setDisp(*U);
-  theModel->updateDomain();
+  if (theModel->updateDomain() < 0) {
+    opserr << "WARNING CentralDifferenceNoDamping::update() - failed to update the domain\n";
+    return -4;
+  }
 
   return 0;
 }    

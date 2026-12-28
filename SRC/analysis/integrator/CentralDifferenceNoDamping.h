@@ -40,10 +40,10 @@
 // Hydrocode Technology", Journal of Computer Methods in Applied Mechanics and Engineering, 30, 1982.
 
 #include <TransientIntegrator.h>
+#include <Vector.h>
 
 class DOF_Group;
 class FE_Element;
-class Vector;
 
 class CentralDifferenceNoDamping : public TransientIntegrator
 {
@@ -63,6 +63,7 @@ class CentralDifferenceNoDamping : public TransientIntegrator
     int update(const Vector &deltaU);
 
     int commit(void);
+    int revertToLastStep(void);
 
     const Vector &getVel(void);
     
@@ -79,6 +80,7 @@ class CentralDifferenceNoDamping : public TransientIntegrator
     Vector *U;          // disp response quantities at time t + deltaT
     Vector *Udot;       // vel response quantity at time t-1/2 delta t
     Vector *Udotdot;    // accel response at time t
+    Vector lastU, lastUdot; // U and Udot before update(), for a step that fails
     double deltaT;
 };
 

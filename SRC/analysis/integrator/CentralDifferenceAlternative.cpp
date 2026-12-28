@@ -77,6 +77,19 @@ CentralDifferenceAlternative::~CentralDifferenceAlternative()
 }
 
 int
+CentralDifferenceAlternative::revertToLastStep(void)
+{
+  // update() and commit() have moved them to the end of the step that failed
+  if (Ut != 0 && updateCount > 0) {
+    (*Ut) = lastU;
+    (*Udot) = lastUdot;
+  }
+  updateCount = 0;
+
+  return 0;
+}
+
+int
 CentralDifferenceAlternative::newStep(double _deltaT)
 {
   updateCount = 0;
@@ -191,8 +204,7 @@ CentralDifferenceAlternative::domainChanged()
 int
 CentralDifferenceAlternative::update(const Vector &X)
 {
-  updateCount++;
-  if (updateCount > 1) {
+  if (updateCount > 0) {
     opserr << "ERROR CentralDifferenceAlternative::update() - called more than once -";
     opserr << " Central Difference integraion schemes require a LINEAR solution algorithm\n";
     return -1;
@@ -219,6 +231,10 @@ CentralDifferenceAlternative::update(const Vector &X)
   }
 
 
+  updateCount++;
+  lastU = *Ut;
+  lastUdot = *Udot;
+
   //  determine the displacement at t+delta t 
   Utp1->addVector(0.0, X, deltaT * deltaT);
   (*Utp1) += *Ut;
@@ -232,7 +248,10 @@ CentralDifferenceAlternative::update(const Vector &X)
   // update the disp & responses at the DOFs
   theModel->setDisp(*Utp1);
   theModel->setVel(*Udot);
-  theModel->updateDomain();
+  if (theModel->updateDomain() < 0) {
+    opserr << "WARNING CentralDifferenceAlternative::update() - failed to update the domain\n";
+    return -4;
+  }
 
   return 0;
   }    

@@ -444,6 +444,7 @@ void computeCriticalTimestep(AnalysisModel *theModel,
 // Then solve: M*a_{t+p*dt} = R_{t+p*dt} - C*v_{t+p*dt} - K*u_{t+p*dt}
 int ExplicitBathe::newStep(double _deltaT) {
     deltaT = _deltaT;
+    updateCount = 0;  // also after a step that failed
 
     if (!U_t || !V_t || !A_t) {
         opserr << "ExplicitBathe::newStep() - state variables not initialized\n";
@@ -584,8 +585,10 @@ int ExplicitBathe::update(const Vector &U) {
     }
 
     // Solve for acceleration at t + dt
-    this->formUnbalance();
-    theLinSOE->solve();
+    if (this->formUnbalance() < 0 || theLinSOE->solve() < 0) {
+        opserr << "ExplicitBathe::update() - failed to solve for the acceleration at t + dt\n";
+        return -4;
+    }
     *A_tdt = theLinSOE->getX();
     this->applyLocalDamping(*A_tdt, *V_fake);    // V_fake: predicted velocity of sub-step 2
 

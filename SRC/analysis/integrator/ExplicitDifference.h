@@ -4,10 +4,10 @@
 
 
 #include<TransientIntegrator.h>
+#include <Vector.h>
 
 class DOF_Group;
 class FE_Element;
-class Vector;
 
 class ExplicitDifference : public TransientIntegrator
 {
@@ -29,6 +29,7 @@ public:
 	int update(const Vector &U);
 
 	int commit(void);
+	int revertToLastStep(void);
 
 	virtual int sendSelf(int commitTag, Channel &theChannel);
 	virtual int recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBroker);
@@ -50,6 +51,8 @@ private:
 	Vector *U, *Ut;
 	Vector  *Utdotdot, *Utdotdot1;
 	Vector *Udot, *Utdot, *Utdot1;
+	Vector lastU, lastUdot, lastUdotdot, lastUdotdot1;	// before newStep(), for a step that fails
+	bool stepBegun = false;
 
 };
 

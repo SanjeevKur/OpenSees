@@ -72,9 +72,24 @@ ExplicitDifference::~ExplicitDifference()
 }
 
 
+int ExplicitDifference::revertToLastStep(void)
+{
+	if (Ut != 0 && stepBegun)  {
+		(*Ut) = lastU;
+		(*Utdot) = lastUdot;
+		(*Utdotdot) = lastUdotdot;
+		(*Utdotdot1) = lastUdotdot1;
+	}
+	stepBegun = false;
+
+	return 0;
+}
+
+
 int ExplicitDifference::newStep(double _deltaT)
 {
 	updateCount = 0;
+	stepBegun = false;
 
 	deltaT = _deltaT;
 
@@ -87,16 +102,20 @@ int ExplicitDifference::newStep(double _deltaT)
 	// get a pointer to the AnalysisModel
 	AnalysisModel *theModel = this->getAnalysisModel();
 
-	//calculate vel at t+0.5deltaT and U at t+delatT
-	Utdot->addVector(1.0, *Utdotdot, deltaT);
-	Ut->addVector(1.0, *Utdot, deltaT);
-
-	int size = Utdotdot->Size();
-
 	if (Ut == 0)  {
 		opserr << "ExplicitDifference::newStep() - domainChange() failed or hasn't been called\n";
 		return -2;
 	}
+
+	lastU = *Ut;
+	lastUdot = *Utdot;
+	lastUdotdot = *Utdotdot;
+	lastUdotdot1 = *Utdotdot1;
+	stepBegun = true;
+
+	//calculate vel at t+0.5deltaT and U at t+delatT
+	Utdot->addVector(1.0, *Utdotdot, deltaT);
+	Ut->addVector(1.0, *Utdot, deltaT);
 
 	// for leap-frog method Ma=f-ku-cv, on the right side there is no Ma
 	(*Utdotdot) *= 0;

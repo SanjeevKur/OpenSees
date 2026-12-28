@@ -141,7 +141,10 @@ ArcLength1::newStep(void)
     // update model with delta lambda and delta U
     theModel->incrDisp(*deltaU);    
     theModel->applyLoadDomain(currentLambda);    
-    theModel->updateDomain();
+    if (theModel->updateDomain() < 0) {
+      opserr << "ArcLength1::newStep - model failed to update for new dU\n";
+      return -1;
+    }
 
     return 0;
 }
@@ -186,8 +189,11 @@ ArcLength1::update(const Vector &dU)
     // update the model
     theModel->incrDisp(*deltaU);    
     theModel->applyLoadDomain(currentLambda);    
-    theModel->updateDomain();
-    
+    if (theModel->updateDomain() < 0) {
+      opserr << "ArcLength1::update - model failed to update for new dU\n";
+      return -1;
+    }
+
     // set the X soln in linearSOE to be deltaU for convergence Test
     theLinSOE->setX(*deltaU);
 

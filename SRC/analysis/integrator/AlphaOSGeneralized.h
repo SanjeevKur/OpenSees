@@ -89,6 +89,7 @@ private:
     Vector *U, *Udot, *Udotdot;                 // response quantities at time t+deltaT
     Vector *Ualpha, *Ualphadot, *Ualphadotdot;  // response quantities at time t+alpha*deltaT
     Vector *Upt;                                // predictor displacements at time t
+    Vector lastUpt;                             // Upt before update(), for a step that fails
 };
 
 #endif

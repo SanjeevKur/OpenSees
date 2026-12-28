@@ -183,6 +183,7 @@ int AlphaOS::newStep(double _deltaT)
     (*Ut) = *U;
     (*Utdot) = *Udot;
     (*Utdotdot) = *Udotdot;
+    lastUpt = *Upt;
     
     // determine new displacements and velocities at time t+deltaT
     U->addVector(1.0, *Utdot, deltaT);
@@ -228,6 +229,8 @@ int AlphaOS::revertToLastStep()
         (*U) = *Ut;
         (*Udot) = *Utdot;
         (*Udotdot) = *Utdotdot;
+        if (lastUpt.Size() == Upt->Size())
+            (*Upt) = lastUpt;
     }
     
     return 0;
@@ -453,8 +456,10 @@ int AlphaOS::commit(void)
     theModel->setCurrentDomainTime(time);
     
     // update the displacements in the elements
-    if (updElemDisp == true)
-        theModel->updateDomain();
+    if (updElemDisp == true && theModel->updateDomain() < 0)  {
+        opserr << "WARNING AlphaOS::commit() - failed to update the domain\n";
+        return -1;
+    }
     
     return theModel->commitDomain();
 }
