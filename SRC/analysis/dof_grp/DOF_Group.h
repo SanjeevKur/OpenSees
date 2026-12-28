@@ -132,7 +132,11 @@ class DOF_Group: public TaggedObject
     virtual void resetNodePtr(void);
   
    protected:
-    void  addLocalM_Force(const Vector &Udotdot, double fact = 1.0);     
+    // as the methods without Local, from the response at the node's own dofs
+    void  addLocalM_Force(const Vector &Udotdot, double fact = 1.0);
+    void  addLocalD_Force(const Vector &Udot, double fact = 1.0);
+    void  addLocalM_ForceSensitivity(const Vector &Udotdot, double fact = 1.0);
+    void  addLocalD_ForceSensitivity(const Vector &Udot, double fact = 1.0);
 
     // protected variables - a copy for each object of the class            
     Vector *unbalance;

@@ -1261,7 +1261,7 @@ Node::getDampSensitivity(void)
       result = this->getMassSensitivity();
       result *= alphaM;
       return result;
-    } 
+    }
 }
 
 
