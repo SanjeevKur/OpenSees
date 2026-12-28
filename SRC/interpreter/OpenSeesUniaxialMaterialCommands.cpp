@@ -907,11 +907,11 @@ int OPS_commitState() {
     UniaxialMaterial* material = theTestingUniaxialMaterial;
 
     if (material == 0) {
-        opserr << "setStrain WARNING no active UniaxialMaterial - "
+        opserr << "commitState WARNING no active UniaxialMaterial - "
             "use testUniaxialMaterial command.\n";
         return -1;
     }
-    material->commitState();
+    return material->commitState();
 }
 
 int OPS_getStrain() {
