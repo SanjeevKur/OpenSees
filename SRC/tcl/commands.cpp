@@ -7885,6 +7885,10 @@ sensSectionForce(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char *
     theParam->activate(false);
 
   theParam = theDomain.getParameter(paramTag);
+  if (theParam == 0) {
+    opserr << "sensSectionForce: parameter " << paramTag << " not found" << endln;
+    return TCL_ERROR;
+  }
   int gradIndex = theParam->getGradIndex();
   theParam->activate(true);
 
@@ -7924,7 +7928,10 @@ sensSectionForce(ClientData clientData, Tcl_Interp *interp, int argc, TCL_Char *
   const Vector &theVec = *(info.theVector);
 
   char buffer[40];
-  sprintf(buffer,"%12.8g",theVec(dof-1));
+  double value = 0.0;
+  if (dof > 0 && dof <= theVec.Size())
+    value = theVec(dof-1);
+  sprintf(buffer,"%12.8g",value);
 
   Tcl_SetResult(interp, buffer, TCL_VOLATILE);
 

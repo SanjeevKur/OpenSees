@@ -3543,6 +3543,10 @@ int OPS_sensSectionForce()
     }
 
     theParam = domain->getParameter(paramTag);
+    if (theParam == 0) {
+	opserr << "sensSectionForce: parameter " << paramTag << " not found" << "\n";
+	return -1;
+    }
     int gradIndex = theParam->getGradIndex();
     theParam->activate(true);
 
@@ -3584,8 +3588,15 @@ int OPS_sensSectionForce()
 
     Vector theVec = *(info.theVector);
 
-    numdata = theVec.Size();
-    if (OPS_SetDoubleOutput(&numdata, &theVec(dof-1), false) < 0) {
+    // from the asked dof to the end of the vector
+    double zero = 0.0;
+    double *values = &zero;
+    numdata = 1;
+    if (dof > 0 && dof <= theVec.Size()) {
+	values = &theVec(dof-1);
+	numdata = theVec.Size() - dof + 1;
+    }
+    if (OPS_SetDoubleOutput(&numdata, values, false) < 0) {
 	opserr<<"WARNING failed to set output\n";
 	return -1;
     }

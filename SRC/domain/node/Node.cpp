@@ -2138,7 +2138,8 @@ Node::saveAccelSensitivity(const Vector &vdotdot, int gradIndex, int numGrads)
 double 
 Node::getDispSensitivity(int dof, int gradIndex)
 {
-  if (dispSensitivity != 0 && gradIndex < dispSensitivity->noCols())
+  if (dispSensitivity != 0 && gradIndex < dispSensitivity->noCols()
+      && dof > 0 && dof <= dispSensitivity->noRows())
     return (*dispSensitivity)(dof-1,gradIndex);
   else 
     return 0.0;
@@ -2147,7 +2148,8 @@ Node::getDispSensitivity(int dof, int gradIndex)
 double 
 Node::getVelSensitivity(int dof, int gradIndex)
 {
-  if (velSensitivity != 0 && gradIndex < velSensitivity->noCols())
+  if (velSensitivity != 0 && gradIndex < velSensitivity->noCols()
+      && dof > 0 && dof <= velSensitivity->noRows())
     return (*velSensitivity)(dof-1,gradIndex);
   else
     return 0.0;
@@ -2156,7 +2158,8 @@ Node::getVelSensitivity(int dof, int gradIndex)
 double 
 Node::getAccSensitivity(int dof, int gradIndex)
 {
-  if (accSensitivity != 0 && gradIndex < accSensitivity->noCols())
+  if (accSensitivity != 0 && gradIndex < accSensitivity->noCols()
+      && dof > 0 && dof <= accSensitivity->noRows())
     return (*accSensitivity)(dof-1,gradIndex);
   else
     return 0.0;
