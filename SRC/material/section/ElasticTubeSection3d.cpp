@@ -66,7 +66,7 @@ void* OPS_ElasticTubeSection3d()
     if (OPS_GetNumRemainingInputArgs() > 0) {
       double shape;
       numdata = 1;
-      if (OPS_GetDoubleInput(&numdata, data) < 0) {
+      if (OPS_GetDoubleInput(&numdata, &shape) < 0) {
 	opserr << "WARNING invalid shape factor input" << endln;
 	opserr << "ElasticTube section: " << tag << endln;	    
 	return 0;
