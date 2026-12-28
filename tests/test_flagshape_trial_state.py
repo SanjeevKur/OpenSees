@@ -1,0 +1,67 @@
+try:
+   import opensees as ops
+except ModuleNotFoundError:
+   import openseespy.opensees as ops
+import pytest
+
+# FlagShape's elastic branch set neither the trial plastic strain nor the trial
+# back stress, and revertToLastCommit did nothing: after a trial that yielded,
+# an elastic trial within the same step kept the yielded trial's plastic
+# strain and back stress, and commitState committed them. Its early return on
+# a strain equal to the previous trial's also kept the whole trial state.
+# Every trial now starts from the committed state (strain, stress and tangent
+# are committed too).
+#
+# The check: a committed cyclic strain path gives the same stress and tangent
+# at every step with and without rejected trials before each step (an
+# overshoot of 1.2 and 1.5 times the step followed by a trial on the other
+# side, and far trials at 3 times the amplitude followed by the committed
+# strain).
+
+MATERIALS = [
+   ([2.0e5, 420.0, 4000.0, 0.5], 0.01),
+   ([2.0e5, 350.0, 2000.0, 0.8], 0.01),
+]
+
+
+def _path(amp, n=12):
+   pts = []
+   for a in (0.3, -0.6, 1.0, -1.0, 0.5, 1.4, -1.4, 0.2):
+      start = pts[-1] if pts else 0.0
+      pts += [start + (a * amp - start) * i / n for i in range(1, n + 1)]
+   return pts
+
+
+def _run(params, strains, rejected=None):
+   ops.wipe()
+   ops.uniaxialMaterial('FlagShape', 1, *params)
+   ops.testUniaxialMaterial(1)
+   out, committed = [], 0.0
+   for e in strains:
+      d = e - committed
+      if rejected == 'far':
+         trials = (3.0 * max(abs(x) for x in strains), -3.0 * max(abs(x) for x in strains), committed)
+      elif rejected is not None:
+         trials = (committed + rejected * d, committed - 0.5 * d)
+      else:
+         trials = ()
+      for r in trials:
+         ops.setTrialStrain(r)
+      ops.setStrain(e)   # the converged trial and its commit
+      out.append((ops.getStress(), ops.getTangent()))
+      committed = e
+   ops.wipe()
+   return out
+
+
+@pytest.mark.parametrize('rejected', [1.2, 1.5, 'far'])
+@pytest.mark.parametrize('params,amp', MATERIALS)
+def test_rejected_trials_leave_no_trace(params, amp, rejected):
+   strains = _path(amp)
+   plain = _run(params, strains)
+   tried = _run(params, strains, rejected)
+   scale = max(abs(s) for s, _ in plain)
+   tscale = max(abs(t) for _, t in plain)
+   for step, ((s0, t0), (s1, t1)) in enumerate(zip(plain, tried)):
+      assert abs(s1 - s0) <= 1e-9 * scale, (step, s0, s1)
+      assert abs(t1 - t0) <= 1e-9 * tscale, (step, t0, t1)

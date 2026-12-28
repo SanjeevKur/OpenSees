@@ -77,6 +77,11 @@ private:
     double CplasticStrain;	// Committed plastic strain
     double CbackStress;		// Committed back stress
 
+    // Committed state variables
+    double Cstrain;		// Committed strain
+    double Cstress;		// Committed stress
+    double Ctangent;	// Committed tangent
+
     // Trial history variables
     double TplasticStrain;	// Trial plastic strain
     double TbackStress;		// Trial internal hardening variable
