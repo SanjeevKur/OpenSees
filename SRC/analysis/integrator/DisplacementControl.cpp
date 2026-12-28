@@ -135,7 +135,7 @@ DisplacementControl::DisplacementControl(int node, int dof,
 					 int numIncr,
 					 double min, double max, int tang) 
 :StaticIntegrator(INTEGRATOR_TAGS_DisplacementControl),
-   theNode(node), theDof(dof), theIncrement(increment), theDomain(domain),
+   theNode(node), theDof(dof), theIncrement(increment), startIncrement(increment), theDomain(domain),
    imposed(false), target(0.0),
    deltaUhat(0), deltaUbar(0), deltaU(0), deltaUstep(0),dUhatdh(0),
    phat(0), deltaLambdaStep(0.0), currentLambda(0.0), dLambdaStepDh(0.0),dUIJdh(0),Dlambdadh(0.0),
@@ -525,17 +525,8 @@ DisplacementControl::domainChanged(void)
    } 
    
    // now we have to determine phat
-   // do this by incrementing lambda by 1, applying load
-   // and getting phat from unbalance.
    currentLambda = theModel->getCurrentDomainTime();
-   currentLambda += 1.0;
-   theModel->applyLoadDomain(currentLambda);    
-   this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
-   (*phat) = theLinSOE->getB();
-
-   currentLambda -= 1.0;
-   theModel->setCurrentDomainTime(currentLambda);    
-
+   this->formReferenceLoad(*phat);
 
    // check there is a reference load
    int haveLoad = 0;
@@ -576,10 +567,21 @@ DisplacementControl::findTerms(Domain *domain)
 }
 
 int
+DisplacementControl::revertToStart(void)
+{
+  // the first step is as long as it was given
+  theIncrement = startIncrement;
+  numIncrLastStep = specNumIncrStep;
+  deltaLambdaStep = 0.0;
+  return 0;
+}
+
+int
 DisplacementControl::sendSelf(int cTag,
       Channel &theChannel)
 {
-  Vector data(10);
+  Vector data(11);
+  data(10) = startIncrement;
   data(0) = theNode;
   data(1) = theDof;
   data(2) = theIncrement;
@@ -604,7 +606,7 @@ int
 DisplacementControl::recvSelf(int cTag,
       Channel &theChannel, FEM_ObjectBroker &theBroker)
 {
-  Vector data(10);
+  Vector data(11);
   if (theChannel.recvVector(this->getDbTag(), cTag, data) < 0) {
     opserr << "DisplacementControl::sendSelf() - failed to send the Vector\n";
     return -1;
@@ -619,6 +621,7 @@ DisplacementControl::recvSelf(int cTag,
   numIncrLastStep = (int)data(7);
   minIncrement = data(8);
   maxIncrement = data(9);
+  startIncrement = data(10);
   
   return 0;
 }

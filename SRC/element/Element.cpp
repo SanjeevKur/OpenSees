@@ -91,6 +91,13 @@ Element::commitState(void)
   return 0;
 }
 
+void
+Element::restartCommittedStiff(void)
+{
+  if (Kc != 0)
+    *Kc = this->getTangentStiff();
+}
+
 int
 Element::update(void)
 {

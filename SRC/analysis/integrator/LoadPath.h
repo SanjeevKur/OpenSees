@@ -55,6 +55,7 @@ class LoadPath : public StaticIntegrator
 
     int newStep(void);    
     int update(const Vector &deltaU);
+    int revertToStart(void);
 
     // Public methods for Output
     int sendSelf(int commitTag, Channel &theChannel);

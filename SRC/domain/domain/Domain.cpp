@@ -2310,10 +2310,22 @@ Domain::revertToStart(void)
     for (int i=0; i<numRecorders; i++)
       if (theRecorders[i] != 0)
 	theRecorders[i]->timeSet(0.0);
+
+    // the analyses restart their integrators from the nodes at their next
+    // step, so that a start set after this (setNodeDisp, setNodeVel) is taken
+    startStamp++;
+
     // apply load for the last committed time
     this->applyLoad(currentTime);
 
-    return this->update();
+    int result = this->update();
+
+    // the stiffness of the last commit, for the damping of betaKcomm
+    ElementIter &theElements2 = this->getElements();
+    while ((elePtr = theElements2()) != 0)
+	elePtr->restartCommittedStiff();
+
+    return result;
 }
 
 int
@@ -2515,6 +2527,13 @@ void
 Domain::setDomainChangeStamp(int newStamp)
 {
     currentGeoTag = newStamp;
+}
+
+
+int
+Domain::getStartStamp(void) const
+{
+    return startStamp;
 }
 
 

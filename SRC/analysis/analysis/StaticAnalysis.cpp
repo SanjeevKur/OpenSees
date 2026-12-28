@@ -145,6 +145,12 @@ StaticAnalysis::analyze(int numSteps, bool flush)
 	// occur in a commit() in a domaindecomp with load balancing
 	// this must now be inside the loop
 
+	if (this->checkRestart() < 0) {
+	    opserr << "StaticAnalysis::analyze() - the integrator failed to return to its start";
+	    opserr << " at step " << i << " of " << numSteps << endln;
+	    return -1;
+	}
+
 	int stamp = the_Domain->hasDomainChanged();
 
 	
@@ -340,6 +346,9 @@ StaticAnalysis::initialize(void)
 {
     Domain *the_Domain = this->getDomainPtr();
 
+    if (this->checkRestart() < 0)
+	return -1;
+
     // check if domain has undergone change
     int stamp = the_Domain->hasDomainChanged();
     if (stamp != domainStamp) {
@@ -354,6 +363,17 @@ StaticAnalysis::initialize(void)
     } else
       theIntegrator->commit();
     
+    return 0;
+}
+
+int
+StaticAnalysis::checkRestart(void)
+{
+    if (theIntegrator->domainRestarted()) {
+	if (theIntegrator->revertToStart() < 0)
+	    return -1;
+	domainStamp = 0;   // the DOF_Groups start again too: they hold displacements and multipliers
+    }
     return 0;
 }
 
@@ -504,7 +524,8 @@ StaticAnalysis::setIntegrator(StaticIntegrator &theNewIntegrator)
     // invoke the destructor on the old one
     if (theIntegrator != 0) {
 	// a new step length, say, does not turn the path back
-	theNewIntegrator.continuePath(*theIntegrator);
+	if (!theIntegrator->domainRestarted())
+	    theNewIntegrator.continuePath(*theIntegrator);
 	delete theIntegrator;
     }
     // set the links needed by the other objects in the aggregation

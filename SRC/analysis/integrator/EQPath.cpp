@@ -478,16 +478,7 @@ EQPath::domainChanged(void)
     }
 
     // now we have to determine phat
-    // do this by incrementing lambda by 1, applying load
-    // and getting phat from unbalance.
-    double currentLambda = theModel->getCurrentDomainTime();
-    currentLambda += 1.0;
-    theModel->applyLoadDomain(currentLambda);    
-    this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
-    (*q) = theLinSOE->getB();
-    currentLambda -= 1.0;
-    theModel->setCurrentDomainTime(currentLambda);    
-
+    this->formReferenceLoad(*q);
 
     // check there is a reference load
     int haveLoad = 0;
@@ -503,6 +494,28 @@ EQPath::domainChanged(void)
     }
 
     
+    return 0;
+}
+
+int
+EQPath::revertToStart(void)
+{
+    // no step has been taken: the next one loads (its sign comes from du),
+    // and the GDC method has no displacement of a step before
+    this->StaticIntegrator::revertToStart();
+    if (du != 0)
+	du->Zero();
+    if (uq0 != 0)
+	delete uq0;
+    uq0 = 0;
+    if (uqn != 0)
+	delete uqn;
+    uqn = 0;
+    sign = 1;
+    m = 1;
+    dl = 0;
+    changed = 0;
+    nitr = 0;
     return 0;
 }
 

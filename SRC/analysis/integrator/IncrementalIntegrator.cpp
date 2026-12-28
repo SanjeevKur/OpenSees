@@ -34,6 +34,7 @@
 #include <FE_Element.h>
 #include <LinearSOE.h>
 #include <AnalysisModel.h>
+#include <Domain.h>
 #include <Vector.h>
 #include <ID.h>
 #include <DOF_Group.h>
@@ -48,9 +49,18 @@ IncrementalIntegrator::IncrementalIntegrator(int clasTag)
  eigenVectors(0), eigenValues(0), dampingForces(0),isDiagonal(false),diagMass(0),
  mV(0),tmpV1(0),tmpV2(0),
  theSOE(0), theAnalysisModel(0), theTest(0),
- tangentRevision(0), lastStepSize(0.0)
+ tangentRevision(0), lastStepSize(0.0), domainStartStamp(-1)
 {
 
+}
+
+bool
+IncrementalIntegrator::domainRestarted(void)
+{
+  int stamp = theAnalysisModel->getDomainPtr()->getStartStamp();
+  bool restarted = (domainStartStamp != -1 && stamp != domainStartStamp);  // -1: no domain so far
+  domainStartStamp = stamp;
+  return restarted;
 }
 
 long long
@@ -98,6 +108,11 @@ IncrementalIntegrator::setLinks(AnalysisModel &theModel, LinearSOE &theLinSOE, C
     theAnalysisModel = &theModel;
     theSOE = &theLinSOE;
     theTest = theConvergenceTest;
+
+    // the returns of the domain to its start count from here on; another
+    // analysis that takes over the integrator does not start the count again
+    if (domainStartStamp == -1 && theModel.getDomainPtr() != 0)
+      domainStartStamp = theModel.getDomainPtr()->getStartStamp();
 }
 
 
@@ -243,8 +258,12 @@ IncrementalIntegrator::revertToLastStep(void)
 int
 IncrementalIntegrator::revertToStart()
 {
-  opserr << "ERROR: revertToStart() method not yet implemented " << endln
-	 << " for the chosen type of integrator. " << endln;
+  // called by the analysis at its first step after Domain::revertToStart(),
+  // before domainChanged(), which takes the response from the nodes.
+  // An integrator that keeps more than that from step to step (an adapted
+  // step length, the sign of the last load increment) sets it here to what
+  // it was created with; domainChanged() must leave it, as a model changed
+  // in the middle of an analysis keeps the step reached
   
   return 0;
 }    

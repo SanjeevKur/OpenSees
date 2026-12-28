@@ -168,6 +168,16 @@ TransientDomainDecompositionAnalysis::analyze(double dT)
   // occur in a commit() in a domaindecomp with load balancing
   // this must now be inside the loop
 
+  // after a return of the domain to its start (reset) the integrator starts
+  // again, and so do the DOF_Groups, which hold displacements and multipliers
+  if (theIntegrator->domainRestarted()) {
+    if (theIntegrator->revertToStart() < 0) {
+      opserr << "TransientDomainDecompositionAnalysis::analyze() - the integrator failed to return to its start\n";
+      return -1;
+    }
+    domainStamp = 0;
+  }
+
   //opserr << "TransientDomainDecomp - hasDomainChanged\n";
   int stamp = the_Domain->hasDomainChanged();
 
@@ -362,8 +372,13 @@ TransientDomainDecompositionAnalysis::initialize(void)
     if (theIntegrator->initialize() < 0) {
 	opserr << "DirectIntegrationAnalysis::initialize() - integrator initialize() failed\n";
 	return -2;
-    } else
-      theIntegrator->commit();
+    }
+
+    // the domain only, see DirectIntegrationAnalysis::initialize()
+    if (theAnalysisModel->commitDomain() < 0) {
+	opserr << "DirectIntegrationAnalysis::initialize() - the domain failed to commit\n";
+	return -3;
+    }
     
     return 0;
 }

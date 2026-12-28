@@ -58,6 +58,7 @@ class LoadControl : public StaticIntegrator
 
     int newStep(void);    
     int update(const Vector &deltaU);
+    int revertToStart(void);
     int setDeltaLambda(double newDeltaLambda);
 
     // Public methods for Output
@@ -84,6 +85,7 @@ protected:
     
   private:
     double deltaLambda;  // dlambda at step (i-1)
+    double startDeltaLambda;  // dlambda given for the first step
     
     double specNumIncrStep, numIncrLastStep; // Jd & J(i-1) 
     double dLambdaMin, dLambdaMax; // min & max values for dlambda at step (i)

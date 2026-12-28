@@ -53,6 +53,7 @@ class HarmonicSteadyState : public StaticIntegrator
 
     int newStep(void);
     int update(const Vector &deltaU);
+    int revertToStart(void);
     int setDeltaLambda(double newDeltaLambda);
 
     // Public methods for Output
@@ -80,6 +81,7 @@ protected:
 
   private:
     double deltaLambda;  // dlambda at step (i-1)
+    double startDeltaLambda;  // dlambda given for the first step
     double loadPeriod; // load period in seconds (p = 2pi/T)
 
     double specNumIncrStep, numIncrLastStep; // Jd & J(i-1)

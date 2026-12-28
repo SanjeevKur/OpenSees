@@ -81,6 +81,11 @@ class StaticIntegrator : public IncrementalIntegrator
     // for getPredictorLoadNorm(), called in newStep()
     void setPredictorLoad(double dLambda, const Vector &phat);
 
+    // The load of a load factor of 1: what the unbalance changes by when the
+    // factor grows by 1. The unbalance itself is not the same where the model
+    // is not in balance, as after a reset under a constant load.
+    void formReferenceLoad(Vector &phat);
+
     // For the integrators that follow a path: whether the first increment of a
     // step loads (+1) or unloads (-1). The displacements go on through a limit
     // point of the load, so the step goes to the side on which they continue

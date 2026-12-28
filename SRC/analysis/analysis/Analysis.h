@@ -51,7 +51,7 @@ class Analysis
     
   protected:
     Domain *getDomainPtr(void);
-    
+
   private:
     Domain *theDomain;
 };

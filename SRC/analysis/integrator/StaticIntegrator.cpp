@@ -148,6 +148,22 @@ StaticIntegrator::getPredictorLoadNorm(int normType) const
   return predictorLoad.Size() > 0 ? predictorLoad.pNorm(normType) : 0.0;
 }
 
+void
+StaticIntegrator::formReferenceLoad(Vector &phat)
+{
+  AnalysisModel *theModel = this->getAnalysisModel();
+  LinearSOE *theSystem = this->getLinearSOE();
+  double lambda = theModel->getCurrentDomainTime();
+
+  theModel->applyLoadDomain(lambda + 1.0);
+  this->formUnbalance();
+  phat = theSystem->getB();
+
+  theModel->applyLoadDomain(lambda);
+  this->formUnbalance();
+  phat.addVector(1.0, theSystem->getB(), -1.0);
+}
+
 int
 StaticIntegrator::commitPathStep(const Vector *deltaUstep)
 {

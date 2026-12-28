@@ -344,15 +344,8 @@ HSConstraint::domainChanged(void)
     }
 
     // now we have to determine phat
-    // do this by incrementing lambda by 1, applying load
-    // and getting phat from unbalance.
     currentLambda = theModel->getCurrentDomainTime();
-    currentLambda += 1.0;
-    theModel->applyLoadDomain(currentLambda);
-    this->formUnbalance(); // NOTE: this assumes unbalance at last was 0
-    (*phat) = theLinSOE->getB();
-    currentLambda -= 1.0;
-    theModel->setCurrentDomainTime(currentLambda);
+    this->formReferenceLoad(*phat);
     this->startPath(*phat);
 
     // check there is a reference load
@@ -370,6 +363,17 @@ HSConstraint::domainChanged(void)
     }
 
     return 0;
+}
+
+int
+HSConstraint::revertToStart(void)
+{
+  // the first step loads: beyond a limit point the last load increment is
+  // negative, and the next step would take its sign
+  this->StaticIntegrator::revertToStart();
+  deltaLambdaStep = 0.0;
+  signLastDeltaLambdaStep = 1;
+  return 0;
 }
 
 int

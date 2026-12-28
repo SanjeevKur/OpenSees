@@ -83,7 +83,6 @@ public:
     virtual int recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBroker);
     
     void Print(OPS_Stream &s, int flag = 0);
-    int revertToStart();
 
 protected:
     

@@ -163,6 +163,16 @@ StaticDomainDecompositionAnalysis::analyze(double dT)
 
    //opserr << " StaticDomainDecompositionAnalysis::analyze() - 1\n";
 
+  // after a return of the domain to its start (reset) the integrator starts
+  // again, and so do the DOF_Groups, which hold displacements and multipliers
+  if (theIntegrator->domainRestarted()) {
+    if (theIntegrator->revertToStart() < 0) {
+      opserr << "StaticDomainDecompositionAnalysis::analyze() - the integrator failed to return to its start\n";
+      return -1;
+    }
+    domainStamp = 0;
+  }
+
   // check for change in Domain since last step. As a change can
   // occur in a commit() in a domaindecomp with load balancing
   // this must now be inside the loop

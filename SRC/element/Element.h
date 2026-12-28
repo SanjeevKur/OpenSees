@@ -63,6 +63,7 @@ class Element : public DomainComponent
 
     // methods dealing with committed state and update
     virtual int commitState(void);    
+    void restartCommittedStiff(void);  // the domain is back at its start: Kc as well
     virtual int revertToLastCommit(void) = 0;        
     virtual int revertToStart(void);                
     virtual int update(void);

@@ -61,6 +61,7 @@ class MinUnbalDispNorm : public StaticIntegrator
     int update(const Vector &deltaU);
     int domainChanged(void);
     int commit(void);
+    int revertToStart(void);
     
     int sendSelf(int commitTag, Channel &theChannel);
     int recvSelf(int commitTag, Channel &theChannel, 
@@ -98,6 +99,7 @@ class MinUnbalDispNorm : public StaticIntegrator
     double specNumIncrStep, numIncrLastStep;    // Jd & J(i-1) 
    double dLambdaj; //for J>1
  
+    double startDLambda1;                     // dLambda1 given for the first step
     Vector *deltaUhat, *deltaUbar, *deltaU, *deltaUstep; // vectors for disp measures
     Vector *phat; 	                                 // the reference load vector
 

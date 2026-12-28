@@ -63,6 +63,7 @@ class DisplacementControl : public StaticIntegrator
       int newStep(void);    
       int update(const Vector &deltaU);
       int domainChanged(void);
+      int revertToStart(void);
 
       int sendSelf(int commitTag, Channel &theChannel);
       int recvSelf(int commitTag, Channel &theChannel, 
@@ -104,6 +105,7 @@ class DisplacementControl : public StaticIntegrator
       int theNode;          // the node that is being followed
       int theDof;           // the dof at the node being followed
       double theIncrement;  // deltaU at step (i)
+      double startIncrement;  // deltaU given for the first step
       Domain *theDomain;    // the domain containing the node being followed
       EquationTerms theTerms; // the dof being followed in terms of the equations
       bool imposed;         // it follows a support too, which the equations do not have

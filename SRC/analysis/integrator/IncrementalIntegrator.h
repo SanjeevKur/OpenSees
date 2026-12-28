@@ -103,6 +103,9 @@ class IncrementalIntegrator : public Integrator
 
 // AddingSensitivity:BEGIN //////////////////////////////////
     virtual int revertToStart();
+    // true once after each return of the domain to its start: the analysis
+    // then calls revertToStart() and sets up the model again
+    bool domainRestarted(void);
     virtual int formIndependentSensitivityLHS(int statusFlag = CURRENT_TANGENT);
 // AddingSensitivity:END ////////////////////////////////////
     
@@ -152,6 +155,7 @@ class IncrementalIntegrator : public Integrator
 
     long long tangentRevision;         // 64-bit: a parameter study can move it every step
     double lastStepSize;
+    int domainStartStamp;              // the domain's start stamp when last seen, -1 before
 };
 
 #endif

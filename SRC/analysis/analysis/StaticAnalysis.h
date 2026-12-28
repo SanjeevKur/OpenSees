@@ -67,6 +67,7 @@ class StaticAnalysis: public Analysis
     int eigen(int numMode, bool generlzed = true, bool findSmallest = true);
     int initialize(void);
     int domainChanged(void);
+    int checkRestart(void);   // after a return of the domain to its start
 
     int setNumberer(DOF_Numberer &theNumberer);
     int setAlgorithm(EquiSolnAlgo &theAlgorithm);
