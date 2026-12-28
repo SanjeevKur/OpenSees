@@ -65,6 +65,7 @@ class NormElementRecorder: public Recorder
     ~NormElementRecorder();
 
     int record(int commitTag, double timeStamp);
+    int timeSet(double newTime) {nextTimeStampToRecord = newTime; return 0;}
     int restart(void);    
     int flush(void);    
 

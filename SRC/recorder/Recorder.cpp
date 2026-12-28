@@ -33,13 +33,35 @@
 
 #include <Recorder.h>
 #include <OPS_Globals.h>
+#include <math.h>
 
 int Recorder::lastRecorderTag(0);
 
 Recorder::Recorder(int classTag)
-  :MovableObject(classTag), TaggedObject(lastRecorderTag)
+  :MovableObject(classTag), TaggedObject(lastRecorderTag), stepsSinceDue(0)
 {
   lastRecorderTag++;
+}
+
+bool
+Recorder::isDue(double timeStamp, double deltaT, double relDeltaTTol,
+		double &nextTimeStampToRecord)
+{
+  if (deltaT == 0.0)
+    return true;
+
+  // every step rounds the time by up to one unit in its last place, and so
+  // does the sum that gave the next time
+  stepsSinceDue++;
+  double time = fabs(timeStamp);
+  double rounding = (stepsSinceDue + 1)*(nextafter(time, HUGE_VAL) - time);
+
+  if (timeStamp - nextTimeStampToRecord < -(deltaT*relDeltaTTol + rounding))
+    return false;
+
+  nextTimeStampToRecord = timeStamp + deltaT;
+  stepsSinceDue = 0;
+  return true;
 }
 
 Recorder::~Recorder() 
@@ -49,6 +71,12 @@ Recorder::~Recorder()
 
 int 
 Recorder::restart(void)
+{
+  return 0;
+}
+
+int
+Recorder::timeSet(double newTime)
 {
   return 0;
 }

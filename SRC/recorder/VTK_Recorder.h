@@ -77,6 +77,7 @@ public:
   ~VTK_Recorder();
   
   int record(int commitTag, double timeStamp);
+  int timeSet(double newTime) {nextTimeStampToRecord = newTime; return 0;}
   int restart();
   int flush();
   int domainChanged();

@@ -12,6 +12,15 @@ There is also a third important precision error that is related to analyses in g
 Since the line is called for every recorder for every analysis step, it has been kept it as a single 
 line with minimal calculation steps.
 
+## What the recorders do now
+
+`Recorder::isDue()` is the one place of the check. Its tolerance is the option chosen below,
+`deltaT * relDeltaTTol`, plus the rounding that the time can have gathered since
+`nextTimeStampToRecord` was set: one unit in the last place of the time for each step, which the
+recorder counts. The first alone was less than the rounding at large times (1.7e9 s with steps of
+0.001 s), where each record came one step late. The count starts again with each record, so the
+tolerance does not grow with the run.
+
 ## Precision errors
 
 tolerance check: `timeStamp - nextTimeStampToRecord >= -tol`

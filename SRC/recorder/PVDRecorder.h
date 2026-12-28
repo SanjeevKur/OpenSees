@@ -59,6 +59,7 @@ public:
     ~PVDRecorder();
 
     int record(int commitTag, double timeStamp);
+    int timeSet(double newTime) {nextTime = newTime; return 0;}
     int restart();
     int flush();
     int domainChanged();    

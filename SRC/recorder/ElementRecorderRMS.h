@@ -58,6 +58,7 @@ class ElementRecorderRMS: public Recorder
     ~ElementRecorderRMS();
 
     int record(int commitTag, double timeStamp);
+    int timeSet(double newTime) {nextTimeStampToRecord = newTime; return 0;}
     int restart(void);    
     int flush(void);    
 
