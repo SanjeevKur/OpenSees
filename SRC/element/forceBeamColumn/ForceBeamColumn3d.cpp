@@ -873,7 +873,7 @@ ForceBeamColumn3d::computeReactionSensitivity(double *dp0dh, int gradNumber)
       double dVdh = 0.5*(wy*dLdh + dwydh*L);
       dp0dh[1] -= dVdh;
       dp0dh[2] -= dVdh;
-      dVdh = 0.5*(wz*L + dwzdh*L);
+      dVdh = 0.5*(wz*dLdh + dwzdh*L);
       dp0dh[3] -= dVdh;
       dp0dh[4] -= dVdh;
     }
@@ -1766,7 +1766,7 @@ ForceBeamColumn3d::computeSectionForces(Vector &sp, int isec, int firstLoad)
         sp(ii) += -VyI + wy * (x - a) + 0.5 * (wyy - wy) * (x - a);
         break;
 	  case SECTION_RESPONSE_VZ:	   
-        sp(ii) -= -VzI + wz * (x - a) - 0.5 * (wzz - wz) * (x - a);
+        sp(ii) -= -VzI + wz * (x - a) + 0.5 * (wzz - wz) * (x - a);
         break;
 	  default:
 	    break;
