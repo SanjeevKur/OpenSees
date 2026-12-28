@@ -286,8 +286,13 @@ int Pinching4Material::setTrialStrain(double strain, double CstrainRate)
 	TminStrainDmnd = CminStrainDmnd;
 	TmaxStrainDmnd = CmaxStrainDmnd;
 	TgammaF = CgammaF;
-	TgammaK = CgammaK; 
+	TgammaK = CgammaK;
 	TgammaD = CgammaD;
+
+	// the damage factors in use, and the damaged stiffnesses and envelopes
+	// built from them, are changed by getstate during a trial: start from
+	// the committed ones
+	this->restoreCommittedDamage();
 
 	dstrain = Tstrain - Cstrain;
 	if (dstrain<1e-12 && dstrain>-1e-12){
@@ -400,9 +405,26 @@ int Pinching4Material::commitState(void)  {
 	envlpPosDamgdStress = envlpPosStress*(1-gammaFUsed);
 	envlpNegDamgdStress = envlpNegStress*(1-gammaFUsed);
 
+	CgammaKUsed = gammaKUsed;
+	CgammaFUsed = gammaFUsed;
+
 	CnCycle = TnCycle; // number of cycles of loading
 
 	return 0;
+}
+
+void Pinching4Material::restoreCommittedDamage(void)
+{
+	// the same expressions as commitState, so that right after a commit
+	// they give the values already there
+	gammaKUsed = CgammaKUsed;
+	gammaFUsed = CgammaFUsed;
+	kElasticPosDamgd = kElasticPos*(1 - gammaKUsed);
+	kElasticNegDamgd = kElasticNeg*(1 - gammaKUsed);
+	for (int i = 0; i < envlpPosStress.Size(); i++) {
+		envlpPosDamgdStress(i) = envlpPosStress(i)*(1-gammaFUsed);
+		envlpNegDamgdStress(i) = envlpNegStress(i)*(1-gammaFUsed);
+	}
 }
 
 int Pinching4Material::revertToLastCommit(void)
@@ -427,6 +449,8 @@ int Pinching4Material::revertToLastCommit(void)
 	TgammaF = CgammaF;
 
 	TnCycle = CnCycle;
+
+	this->restoreCommittedDamage();
 
 	return 0;
 }
@@ -459,6 +483,8 @@ int Pinching4Material::revertToStart(void)
 	dstrain = 0.0;       
 	gammaKUsed = 0.0;
 	gammaFUsed = 0.0;
+	CgammaKUsed = 0.0;
+	CgammaFUsed = 0.0;
 
 	state3Stress.Zero();
 	state3Strain.Zero();
@@ -516,6 +542,8 @@ UniaxialMaterial* Pinching4Material::getCopy(void)
 	theCopy->CnCycle = CnCycle;
 	theCopy->gammaKUsed = gammaKUsed;
 	theCopy->gammaFUsed = gammaFUsed;
+	theCopy->CgammaKUsed = CgammaKUsed;
+	theCopy->CgammaFUsed = CgammaFUsed;
 	theCopy->DmgCyc = DmgCyc;
 
 	// trial material history parameters
@@ -767,6 +795,9 @@ int Pinching4Material::recvSelf(
 	CgammaF = data(indx++);
 	gammaKUsed = data(indx++);
 	gammaFUsed = data(indx++);
+	// sent after a commit, where the used factors are the committed ones
+	CgammaKUsed = gammaKUsed;
+	CgammaFUsed = gammaFUsed;
 
 	// strength and stiffness parameters
 	kElasticPos = data(indx++);
