@@ -3647,6 +3647,11 @@ ForceBeamColumn3dThermal::getResponse(int responseID, Information &eleInfo)
     // CBDI influence matrix
     Matrix ls(numSections, numSections);
     getCBDIinfluenceMatrix(numSections, pts, L, ls);
+    Matrix lsg(numSections, numSections);
+    getShearInfluenceMatrix(numSections, pts, numSections, pts, L, lsg);
+    // Shear strain vector
+    Vector gammay(numSections); // along section y
+    Vector gammaz(numSections); // along section z
     // Curvature vector
     Vector kappaz(numSections); // about section z
     Vector kappay(numSections); // about section y
@@ -3659,13 +3664,20 @@ ForceBeamColumn3dThermal::getResponse(int responseID, Information &eleInfo)
 	  kappaz(i) += e(j);
 	if (code(j) == SECTION_RESPONSE_MY)
 	  kappay(i) += e(j);
+	if (code(j) == SECTION_RESPONSE_VY)
+	  gammay(i) += e(j);
+	if (code(j) == SECTION_RESPONSE_VZ)
+	  gammaz(i) += e(j);
       }
     }
     // Displacement vector
     Vector dispsy(numSections); // along local y
     Vector dispsz(numSections); // along local z    
+    // V = dM/dx in the sections
     dispsy.addMatrixVector(0.0, ls, kappaz,  1.0);
-    dispsz.addMatrixVector(0.0, ls, kappay, -1.0);    
+    dispsy.addMatrixVector(1.0, lsg, gammay, -1.0);
+    dispsz.addMatrixVector(0.0, ls, kappay, -1.0);
+    dispsz.addMatrixVector(1.0, lsg, gammaz,  1.0);
     beamIntegr->getSectionLocations(numSections, L, pts);
     static Vector uxb(3);
     static Vector uxg(3);
@@ -3695,6 +3707,11 @@ ForceBeamColumn3dThermal::getResponse(int responseID, Information &eleInfo)
     pts[0] = eleInfo.theDouble;
     Matrix ls(1, numSections);
     getCBDIinfluenceMatrix(1, pts, numSections, ipts, L, ls);
+    Matrix lsg(1, numSections);
+    getShearInfluenceMatrix(1, pts, numSections, ipts, L, lsg);
+    // Shear strain vector
+    Vector gammay(numSections); // along section y
+    Vector gammaz(numSections); // along section z
     // Curvature vector
     Vector kappaz(numSections); // about section z
     Vector kappay(numSections); // about section y    
@@ -3707,13 +3724,20 @@ ForceBeamColumn3dThermal::getResponse(int responseID, Information &eleInfo)
 	  kappaz(i) += e(j);
 	if (code(j) == SECTION_RESPONSE_MY)
 	  kappay(i) += e(j);
+	if (code(j) == SECTION_RESPONSE_VY)
+	  gammay(i) += e(j);
+	if (code(j) == SECTION_RESPONSE_VZ)
+	  gammaz(i) += e(j);
       }
     }
     // Displacement vector
     Vector dispsy(1); // along local y
     Vector dispsz(1); // along local z    
+    // V = dM/dx in the sections
     dispsy.addMatrixVector(0.0, ls, kappaz,  1.0);
+    dispsy.addMatrixVector(1.0, lsg, gammay, -1.0);
     dispsz.addMatrixVector(0.0, ls, kappay, -1.0);
+    dispsz.addMatrixVector(1.0, lsg, gammaz,  1.0);
     static Vector uxb(3);
     static Vector uxg(3);
     Matrix disps(1,3);

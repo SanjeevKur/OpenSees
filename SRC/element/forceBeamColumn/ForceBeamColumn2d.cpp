@@ -3468,19 +3468,26 @@ ForceBeamColumn2d::getResponse(int responseID, Information &eleInfo)
     // CBDI influence matrix
     Matrix ls(numSections, numSections);
     getCBDIinfluenceMatrix(numSections, pts, L, ls);
-    // Curvature vector
+    Matrix lsg(numSections, numSections);
+    getShearInfluenceMatrix(numSections, pts, numSections, pts, L, lsg);
+    // Curvature vector, shear strain vector
     Vector kappa(numSections);
+    Vector gamma(numSections);
     for (int i = 0; i < numSections; i++) {
       const ID &code = sections[i]->getType();
       const Vector &e = sections[i]->getSectionDeformation();
       int order = sections[i]->getOrder();
-      for (int j = 0; j < order; j++)
+      for (int j = 0; j < order; j++) {
 	if (code(j) == SECTION_RESPONSE_MZ)
 	  kappa(i) += e(j);
+	if (code(j) == SECTION_RESPONSE_VY)
+	  gamma(i) += e(j);
+      }
     }
-    // Displacement vector
+    // Displacement vector, with V = dM/dx in the sections
     Vector dispsy(numSections);
     dispsy.addMatrixVector(0.0, ls, kappa, 1.0);
+    dispsy.addMatrixVector(1.0, lsg, gamma, -1.0);
     beamIntegr->getSectionLocations(numSections, L, pts);
     static Vector uxb(2);
     static Vector uxg(2);
@@ -3506,19 +3513,26 @@ ForceBeamColumn2d::getResponse(int responseID, Information &eleInfo)
     pts[0] = eleInfo.theDouble;
     Matrix ls(1, numSections);
     getCBDIinfluenceMatrix(1, pts, numSections, ipts, L, ls);
-    // Curvature vector
+    Matrix lsg(1, numSections);
+    getShearInfluenceMatrix(1, pts, numSections, ipts, L, lsg);
+    // Curvature vector, shear strain vector
     Vector kappa(numSections);
+    Vector gamma(numSections);
     for (int i = 0; i < numSections; i++) {
       const ID &code = sections[i]->getType();
       const Vector &e = sections[i]->getSectionDeformation();
       int order = sections[i]->getOrder();
-      for (int j = 0; j < order; j++)
+      for (int j = 0; j < order; j++) {
 	if (code(j) == SECTION_RESPONSE_MZ)
 	  kappa(i) += e(j);
+	if (code(j) == SECTION_RESPONSE_VY)
+	  gamma(i) += e(j);
+      }
     }
-    // Displacement vector
+    // Displacement vector, with V = dM/dx in the sections
     Vector dispsy(1);
     dispsy.addMatrixVector(0.0, ls, kappa, 1.0);
+    dispsy.addMatrixVector(1.0, lsg, gamma, -1.0);
     static Vector uxb(2);
     static Vector uxg(2);
     Matrix disps(1,3);
