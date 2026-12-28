@@ -39,6 +39,7 @@
 #include <StandardStream.h>
 #include <Vector.h>
 #include <XmlFileStream.h>
+#include <limits>
 #include <elementAPI.h>
 #include <math.h>
 #include <string.h>
@@ -311,18 +312,20 @@ DriftRecorder::record(int commitTag, double timeStamp)
     for (int i=0; i<numNodes; i++) {
       Node *nodeI = theNodes[2*i];
       Node *nodeJ = theNodes[2*i+1];
-      
-      if ((*oneOverL)(i) != 0.0) {
+
+      if ((*oneOverL)(i) != 0.0 && nodeI != 0 && nodeJ != 0) {
 	const Vector &dispI = nodeI->getTrialDisp();
 	const Vector &dispJ = nodeJ->getTrialDisp();
-	
+
 	double dx = dispJ(dof)-dispI(dof);
-	
+
 	(*data)(i+timeOffset) =  dx* (*oneOverL)(i);
-	
+
       }
       else
-	(*data)(i+timeOffset) = 0.0;
+	// no drift to report: a pair of zero length (this was written as 0.0)
+	// or a node removed from the domain during the analysis
+	(*data)(i+timeOffset) = std::numeric_limits<double>::quiet_NaN();
     }
     
     theOutputHandler->write(*data);
@@ -342,6 +345,19 @@ DriftRecorder::setDomain(Domain &theDom)
 {
   theDomain = &theDom;
   initializationDone = false;
+  return 0;
+}
+
+int
+DriftRecorder::removedNode(int nodeTag)
+{
+  // the node is still alive during this call; record() writes NaN for the
+  // pairs that use it from now on
+  if (initializationDone == false || theNodes == 0)
+    return 0;
+  for (int i = 0; i < 2*numNodes; i++)
+    if (theNodes[i] != 0 && theNodes[i]->getTag() == nodeTag)
+      theNodes[i] = 0;
   return 0;
 }
 
@@ -538,12 +554,16 @@ DriftRecorder::initialize(void)
   //
 
 
-  numNodes = 0;
+  // every pair asked for keeps its column; a pair with a node that does not
+  // exist, or with no length in perpDirn, is recorded as NaN (it was left
+  // out, and the columns of the pairs after it moved up, without a word)
+  numNodes = ndIsize;
+  int numValidPairs = 0;
 
   for (int i=0; i<ndIsize; i++) {
     int ni = (*ndI)(i);
     int nj = (*ndJ)(i);
-    
+
     Node *nodeI = theDomain->getNode(ni);
     Node *nodeJ = theDomain->getNode(nj);
 
@@ -551,16 +571,16 @@ DriftRecorder::initialize(void)
      const Vector &crdI = nodeI->getCrds();
      const Vector &crdJ = nodeJ->getCrds();
 
-     if (crdI.Size() > perpDirn  && crdJ.Size() > perpDirn) 
-       if (crdI(perpDirn) != crdJ(perpDirn)) 
-	 numNodes++;
-    }  
+     if (crdI.Size() > perpDirn  && crdJ.Size() > perpDirn)
+       if (crdI(perpDirn) != crdJ(perpDirn))
+	 numValidPairs++;
+    }
   }
 
-  if (numNodes == 0) {
-    opserr << "DriftRecorder::initialize() - no valid nodes or perpendicular direction\n";
-    return 0;
-  }
+  if (numValidPairs != ndIsize)
+    opserr << "WARNING recorder Drift: " << ndIsize - numValidPairs << " of " << ndIsize
+	   << " node pairs have a node that does not exist or no length in the perpendicular"
+	   << " direction; their columns are recorded as NaN" << endln;
 
   //
   // allocate memory
@@ -592,28 +612,36 @@ DriftRecorder::initialize(void)
     Node *nodeI = theDomain->getNode(ni);
     Node *nodeJ = theDomain->getNode(nj);
 
+    double length = 0.0;
     if (nodeI != 0 && nodeJ != 0) {
      const Vector &crdI = nodeI->getCrds();
      const Vector &crdJ = nodeJ->getCrds();
 
-     if (crdI.Size() > perpDirn  && crdJ.Size() > perpDirn) 
-       if (crdI(perpDirn) != crdJ(perpDirn)) {
-
-	 theOutputHandler->tag("DriftOutput");	 
-	 theOutputHandler->attr("node1", ni);	 
-	 theOutputHandler->attr("node2", nj);	 
-	 theOutputHandler->attr("perpDirn", perpDirn);	 
-	 theOutputHandler->attr("lengthPerpDirn", fabs(crdJ(perpDirn) - crdI(perpDirn)));
-	 theOutputHandler->tag("ResponseType", "drift");
-	 theOutputHandler->endTag();  // DriftOutput
-	 (*oneOverL)(counter) = 1.0/fabs(crdJ(perpDirn) - crdI(perpDirn));
-	 theNodes[counterI] = nodeI;
-	 theNodes[counterJ] = nodeJ;
-	 counterI+=2;
-	 counterJ+=2;
-	 counter++;
-       }  
+     if (crdI.Size() > perpDirn  && crdJ.Size() > perpDirn)
+       length = fabs(crdJ(perpDirn) - crdI(perpDirn));
     }
+
+    theOutputHandler->tag("DriftOutput");
+    theOutputHandler->attr("node1", ni);
+    theOutputHandler->attr("node2", nj);
+    theOutputHandler->attr("perpDirn", perpDirn);
+    theOutputHandler->attr("lengthPerpDirn", length);
+    theOutputHandler->tag("ResponseType", "drift");
+    theOutputHandler->endTag();  // DriftOutput
+
+    if (length != 0.0) {
+      (*oneOverL)(counter) = 1.0/length;
+      theNodes[counterI] = nodeI;
+      theNodes[counterJ] = nodeJ;
+    } else {
+      // no drift for this pair: record() writes NaN
+      (*oneOverL)(counter) = 0.0;
+      theNodes[counterI] = 0;
+      theNodes[counterJ] = 0;
+    }
+    counterI+=2;
+    counterJ+=2;
+    counter++;
   }
 
   theOutputHandler->tag("Data");

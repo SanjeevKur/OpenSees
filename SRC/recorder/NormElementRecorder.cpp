@@ -45,11 +45,12 @@
 #include <FEM_ObjectBroker.h>
 
 #include <math.h>
+#include <limits>
 
 
 NormElementRecorder::NormElementRecorder()
 :Recorder(RECORDER_TAGS_NormElementRecorder),
- numEle(0), numDOF(0), eleID(0), dof(0), theResponses(0), 
+ numEle(0), numDOF(0), eleID(0), dof(0), theResponses(0), responseTags(0), removedWidth(0),
  theDomain(0), theOutputHandler(0),
  echoTimeFlag(true), deltaT(0.0), relDeltaTTol(0.00001), nextTimeStampToRecord(0.0), data(0),
  initializationDone(false), responseArgs(0), numArgs(0), addColumnInfo(0)
@@ -67,7 +68,7 @@ NormElementRecorder::NormElementRecorder(const ID *ele,
 					 double rTolDt,
 					 const ID *indices)
 :Recorder(RECORDER_TAGS_NormElementRecorder),
- numEle(0), numDOF(0), eleID(0), dof(0), theResponses(0), 
+ numEle(0), numDOF(0), eleID(0), dof(0), theResponses(0), responseTags(0), removedWidth(0),
  theDomain(&theDom), theOutputHandler(&theOutputHandler),
  echoTimeFlag(echoTime), deltaT(dT), relDeltaTTol(rTolDt), nextTimeStampToRecord(0.0), data(0),
  initializationDone(false), responseArgs(0), numArgs(0), addColumnInfo(0)
@@ -131,6 +132,11 @@ NormElementRecorder::~NormElementRecorder()
       delete theResponses[i];
     delete [] theResponses;
   }
+
+  if (responseTags != 0)
+    delete responseTags;
+  if (removedWidth != 0)
+    delete removedWidth;
 
   if (data != 0)
     delete data;
@@ -198,7 +204,10 @@ NormElementRecorder::record(int commitTag, double timeStamp)
 	  }
 	  (*data)(loc++) = sqrt(normV);
 	}
-      } 
+      } else if (removedWidth != 0 && (*removedWidth)(i) > 0) {
+	// element removed from the domain during the analysis: no data, NaN
+	(*data)(loc++) = std::numeric_limits<double>::quiet_NaN();
+      }
     }
 
     //
@@ -508,7 +517,24 @@ NormElementRecorder::recvSelf(int commitTag, Channel &theChannel,
   return 0;
 }
 
-int 
+int
+NormElementRecorder::removedElement(int eleTag)
+{
+  // the element is still alive during this call: drop its response and
+  // write NaN in its column from now on
+  if (initializationDone == false || theResponses == 0 || responseTags == 0)
+    return 0;
+  for (int i = 0; i < numEle; i++) {
+    if (theResponses[i] != 0 && (*responseTags)(i) == eleTag) {
+      (*removedWidth)(i) = 1;
+      delete theResponses[i];
+      theResponses[i] = 0;
+    }
+  }
+  return 0;
+}
+
+int
 NormElementRecorder::initialize(void)
 {
   if (theDomain == 0)
@@ -518,6 +544,15 @@ NormElementRecorder::initialize(void)
     for (int i = 0; i < numEle; i++)
       delete theResponses[i];
     delete [] theResponses;
+    theResponses = 0;
+  }
+  if (responseTags != 0) {
+    delete responseTags;
+    responseTags = 0;
+  }
+  if (removedWidth != 0) {
+    delete removedWidth;
+    removedWidth = 0;
   }
 
   int numDbColumns = 0;
@@ -623,16 +658,17 @@ NormElementRecorder::initialize(void)
 
     // initial size & allocation
     int numResponse = 0;
-    numEle = 12;
-    theResponses = new Response *[numEle];
+    int capacity = 12;
+    theResponses = new Response *[capacity];
 
     if (theResponses == 0) {
       opserr << "NormElementRecorder::initialize() - out of memory\n";
       return -1;
     }
 
-    for (int k=0; k<numEle; k++)
+    for (int k=0; k<capacity; k++)
       theResponses[k] = 0;
+    ID tags(capacity);
 
     // loop over ele & set Responses
     ElementIter &theElements = theDomain->getElements();
@@ -641,19 +677,20 @@ NormElementRecorder::initialize(void)
     while ((theEle = theElements()) != 0) {
       Response *theResponse = theEle->setResponse((const char **)responseArgs, numArgs, *theOutputHandler);
       if (theResponse != 0) {
-	if (numResponse == numEle) {
-	  // Why is this created locally and not used? -- MHS
-	  Response **theNextResponses = new Response *[numEle*2];
-	  if (theNextResponses != 0) {
-	    for (int i=0; i<numEle; i++)
-	      theNextResponses[i] = theResponses[i];
-	    for (int j=numEle; j<2*numEle; j++)
-	      theNextResponses[j] = 0;
-	  }
-	  numEle = 2*numEle;
-	  delete [] theNextResponses;
+	if (numResponse == capacity) {
+	  // enlarge: the larger array replaces the full one (it used to be
+	  // built, copied and deleted while the full one was written past its end)
+	  Response **theNextResponses = new Response *[capacity*2];
+	  for (int i=0; i<capacity; i++)
+	    theNextResponses[i] = theResponses[i];
+	  for (int j=capacity; j<2*capacity; j++)
+	    theNextResponses[j] = 0;
+	  delete [] theResponses;
+	  theResponses = theNextResponses;
+	  capacity = 2*capacity;
 	}
 	theResponses[numResponse] = theResponse;
+	tags[numResponse] = theEle->getTag();
 
 	// from the response type determine no of cols for each
 	Information &eleInfo = theResponses[numResponse]->getInformation();
@@ -665,7 +702,14 @@ NormElementRecorder::initialize(void)
       }
     }
     numEle = numResponse;
+    responseTags = new ID(numEle > 0 ? numEle : 1);
+    for (int k = 0; k < numEle; k++)
+      (*responseTags)(k) = tags(k);
   }
+
+  if (responseTags == 0 && eleID != 0)
+    responseTags = new ID(*eleID);
+  removedWidth = new ID(numEle > 0 ? numEle : 1);
 
   // create the vector to hold the data
   data = new Vector(numDbColumns);

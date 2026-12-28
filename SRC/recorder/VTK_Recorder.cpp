@@ -388,6 +388,21 @@ VTK_Recorder::domainChanged()
   return 0;
 }
 
+// a node or element removed from the domain: the mesh written from now on
+// is that of the domain without it (it is already out of the domain's
+// containers during this call)
+int
+VTK_Recorder::removedNode(int nodeTag)
+{
+  return this->domainChanged();
+}
+
+int
+VTK_Recorder::removedElement(int eleTag)
+{
+  return this->domainChanged();
+}
+
 int
 VTK_Recorder::setDomain(Domain& domain)
 {

@@ -69,15 +69,16 @@ class ElementRecorder: public Recorder
     int flush(void);    
 
     int setDomain(Domain &theDomain);
-    int sendSelf(int commitTag, Channel &theChannel);  
-    int recvSelf(int commitTag, Channel &theChannel, 
+    int removedElement(int eleTag);
+    int sendSelf(int commitTag, Channel &theChannel);
+    int recvSelf(int commitTag, Channel &theChannel,
 		 FEM_ObjectBroker &theBroker);
 	virtual double getRecordedValue(int clmnId, int rowOffset, bool reset); //added by SAJalali
 
   protected:
 
-    
-  private:	
+
+  private:
     int initialize(void);
 
     int numEle;
@@ -87,6 +88,8 @@ class ElementRecorder: public Recorder
     ID *dof;
 
     Response **theResponses;
+    ID *responseTags;   // element tag of each response slot
+    ID *removedWidth;   // columns of a slot whose element was removed (written as NaN)
 
     Domain *theDomain;
     OPS_Stream *theOutputHandler;

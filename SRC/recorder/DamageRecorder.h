@@ -62,9 +62,10 @@ class DamageRecorder: public Recorder
     int record(int commitTag, double timeStamp);
     int playback(int commitTag);
 
-    int restart(void);    
+    int restart(void);
     int flush();
-    
+    int removedElement(int eleTag);
+
   protected:
     
   private:	
@@ -86,6 +87,7 @@ class DamageRecorder: public Recorder
     OPS_Stream *theOutput;
 
     Vector *data;
+    bool elementRemoved;   // the element was removed: the last damage is repeated
 };
 
 

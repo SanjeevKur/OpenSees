@@ -661,6 +661,10 @@ PartitionedDomain::removeElement(int tag)
   if (res != 0) {
     result = (Element *)res;
     this->domainChange();
+    // as in Domain::removeElement: tell the recorders
+    for (int i = 0; i < numRecorders; i++)
+      if (theRecorders[i] != 0)
+        theRecorders[i]->removedElement(tag);
     return result;
   }
   if (!has_sent_yet)

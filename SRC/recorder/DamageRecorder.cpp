@@ -53,7 +53,7 @@ DamageRecorder::DamageRecorder( int elemid, ID &secIDs, int dofid, DamageModel *
    eleID(elemid) , numSec(secIDs.Size()), dofID(dofid),
    responseID(secIDs.Size()), sectionTags(secIDs.Size()),theDomain(&theDomainPtr),
    echoTimeFlag(echotimeflag), deltaT(deltat), relDeltaTTol(rTolDt), nextTimeStampToRecord(0.0),
-   theOutput(&output), data(0)
+   theOutput(&output), data(0), elementRemoved(false)
 {
   // make copy of the damage model
   if ( dmgPtr == NULL ) {
@@ -203,7 +203,11 @@ DamageRecorder::record(int commitTag, double timeStamp)
     Vector DamageInformation(3);
     // get the responses and write to file if file or opserr specified
     // for each element do a getResponse() & print the result
-    for (int i=0; i< numSec; i++) {
+    // (an element removed during the analysis: its damage stays as it was,
+    // the damage models get no zero deformation)
+    for (int i=0; i< numSec && elementRemoved; i++)
+      counter++;
+    for (int i=0; i< numSec && !elementRemoved; i++) {
       DamageInformation.Zero();
       for ( int j=0 ; j<2 ; j++) {
 	if ( theResponses[i+numSec*j] == 0) {
@@ -242,6 +246,21 @@ int
 DamageRecorder::playback(int commitTag)
 {
     return 0;
+}
+
+int
+DamageRecorder::removedElement(int eleTag)
+{
+  // the element is still alive during this call: drop its responses
+  if (eleTag != eleID || theResponses == 0)
+    return 0;
+  for (int i = 0; i < 3*numSec; i++)
+    if (theResponses[i] != 0) {
+      delete theResponses[i];
+      theResponses[i] = 0;
+    }
+  elementRemoved = true;
+  return 0;
 }
 
 int

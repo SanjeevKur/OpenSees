@@ -54,6 +54,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits>
 
 void*
 OPS_NodeRecorder()
@@ -596,6 +597,13 @@ NodeRecorder::record(int commitTag, double timeStamp)
 	  cnt = i + timeOffset;
 
 	Node *theNode = theNodes[i];
+	if (theNode == 0) {
+	  // removed from the domain during the analysis: no data, NaN
+	  int width = (dataFlag == 10000 || dataFlag == 10002) ? 1 : numDOF;
+	  for (int j = 0; j < width; j++)
+	    response(cnt + j) = std::numeric_limits<double>::quiet_NaN();
+	  continue;
+	}
 	if (dataFlag == 0) {
 
 	  // AddingSensitivity:BEGIN ///////////////////////////////////
@@ -835,15 +843,27 @@ NodeRecorder::record(int commitTag, double timeStamp)
 
     } else { // output all eigenvalues
 
-      Node *theNode = theNodes[0];
-      const Matrix &theEigenvectors = theNode->getEigenvectors();
-      int numValidModes = theEigenvectors.noCols();
+      // the number of modes from the first node still in the domain
+      Node *theNode = 0;
+      for (int i = 0; i < numValidNodes && theNode == 0; i++)
+	theNode = theNodes[i];
+      int numValidModes = 0;
+      if (theNode != 0) {
+	const Matrix &theEigenvectors = theNode->getEigenvectors();
+	numValidModes = theEigenvectors.noCols();
+      }
 
       for (int mode=0; mode<numValidModes; mode++) {
 
 	for (int i=0; i<numValidNodes; i++) {
 	  int cnt = i*numDOF + timeOffset;
 	  theNode = theNodes[i];
+	  if (theNode == 0) {
+	    // removed from the domain during the analysis: no data, NaN
+	    for (int j = 0; j < numDOF; j++)
+	      response(cnt + j) = std::numeric_limits<double>::quiet_NaN();
+	    continue;
+	  }
 	  int column = mode;
 
 	  const Matrix &theEigenvectors = theNode->getEigenvectors();
@@ -1110,6 +1130,17 @@ NodeRecorder::domainChanged(void)
   return 0;
 }
 
+int
+NodeRecorder::removedNode(int nodeTag)
+{
+  // the node is still alive during this call; record() writes NaN for it
+  // from now on, so the columns of the other nodes stay where they are
+  for (int i = 0; i < numValidNodes; i++)
+    if (theNodes[i] != 0 && theNodes[i]->getTag() == nodeTag)
+      theNodes[i] = 0;
+  return 0;
+}
+
 
 int
 NodeRecorder::initialize(void)
@@ -1137,13 +1168,24 @@ NodeRecorder::initialize(void)
       return -1;
     }
 
+    // every node asked for keeps its columns; a node that does not exist is
+    // recorded as NaN, as a removed one is (it was left out, and the
+    // columns of the nodes after it moved up, without a word)
+    int numMissing = 0;
     for (int i=0; i<numNode; i++) {
       int nodeTag = (*theNodalTags)(i);
       Node *theNode = theDomain->getNode(nodeTag);
-      if (theNode != 0) {
-	theNodes[numValidNodes] = theNode;
-	numValidNodes++;
-      }
+      theNodes[i] = theNode;
+      if (theNode == 0)
+	numMissing++;
+    }
+    numValidNodes = numNode;
+    if (numMissing != 0) {
+      opserr << "WARNING recorder Node: node(s) not found:";
+      for (int i=0; i<numNode; i++)
+	if (theNodes[i] == 0)
+	  opserr << " " << (*theNodalTags)(i);
+      opserr << "; their columns are recorded as NaN" << endln;
     }
   } else {
 
@@ -1258,14 +1300,11 @@ NodeRecorder::initialize(void)
       xmlOrder(nodeCount++) = 0;
     }
     
+    // every node has its columns, found or not (NaN when not)
     for (int i=0; i<numNode; i++) {
-      int nodeTag = (*theNodalTags)(i);
-      Node *theNode = theDomain->getNode(nodeTag);
-      if (theNode != 0) {
-	xmlOrder(nodeCount++) = i+1;
-	for (int j=0; j<numDOF; j++)
-	  orderResponse(count++) = i+1;
-      }
+      xmlOrder(nodeCount++) = i+1;
+      for (int j=0; j<numDOF; j++)
+	orderResponse(count++) = i+1;
     }
 
     theOutputHandler->setOrder(xmlOrder);
@@ -1281,20 +1320,25 @@ NodeRecorder::initialize(void)
   }
 
   for (int i=0; i<numValidNodes; i++) {
+    theOutputHandler->tag("NodeOutput");
+
+    if (theNodes[i] == 0) {
+      // a node that does not exist: its tag, no coordinates
+      theOutputHandler->attr("nodeTag", (*theNodalTags)(i));
+    } else {
     int nodeTag = theNodes[i]->getTag();
     const Vector &nodeCrd = theNodes[i]->getCrds();
     int numCoord = nodeCrd.Size();
 
-
-    theOutputHandler->tag("NodeOutput");
     theOutputHandler->attr("nodeTag", nodeTag);
 
     for (int j=0; j<3; j++) {
       sprintf(nodeCrdData,"coord%d",j+1);
       if (j < numCoord)
-	theOutputHandler->attr(nodeCrdData, nodeCrd(j));      
+	theOutputHandler->attr(nodeCrdData, nodeCrd(j));
       else
-	theOutputHandler->attr(nodeCrdData, 0.0);      
+	theOutputHandler->attr(nodeCrdData, 0.0);
+    }
     }
 
     for (int k=0; k<theDofs->Size(); k++) {

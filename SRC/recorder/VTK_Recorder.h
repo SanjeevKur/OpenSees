@@ -79,7 +79,9 @@ public:
   int record(int commitTag, double timeStamp);
   int restart();
   int flush();
-  int domainChanged();    
+  int domainChanged();
+  int removedNode(int nodeTag);
+  int removedElement(int eleTag);
   int setDomain(Domain &theDomain);
   int sendSelf(int commitTag, Channel &theChannel);  
   int recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker &theBroker);
