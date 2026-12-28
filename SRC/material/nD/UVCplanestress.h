@@ -142,7 +142,7 @@ private:
   // Parameters
   const unsigned int N_BASIC_PARAMS = 5;
   const unsigned int N_PARAM_PER_BACK = 2;
-  const double RETURN_MAP_TOL = 1.0e-9;
+  const double RETURN_MAP_TOL = 1.0e-12;  // relative to the stresses squared
   const unsigned int MAXIMUM_ITERATIONS = 1000;
   const unsigned int N_DIRECT = 2;
   const unsigned int N_DIMS = 3;

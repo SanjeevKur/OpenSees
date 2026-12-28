@@ -195,8 +195,9 @@ UVCuniaxial::~UVCuniaxial() {
 /**
  *
  * @param strainIncrement change in strain from the converged strain value
+ * @return 0 if successful, -1 if the return mapping did not converge
  */
-void UVCuniaxial::returnMapping(double strainIncrement) {
+int UVCuniaxial::returnMapping(double strainIncrement) {
 
   // Initialize all the variables
   bool converged = true;
@@ -224,10 +225,13 @@ void UVCuniaxial::returnMapping(double strainIncrement) {
   stressRadius = stressTrial - alpha;
   phi = pow(stressRadius, 2) - pow(sy, 2);
 
-  const double RETURN_MAP_TOL = 10.0e-10;
+  // The tolerance is relative to the stresses, so it is the same in all units
+  const double RETURN_MAP_TOL = 1.0e-12;
   const int MAXIMUM_ITERATIONS = 1000;
+  const double phiTol = RETURN_MAP_TOL *
+    (pow(yieldStress, 2) + pow(stressTrial, 2) + pow(stressRadius, 2));
   // Determine if have elastic or plastic loading
-  if (phi > RETURN_MAP_TOL) {
+  if (phi > phiTol) {
     converged = false;
   }
   while ((!converged) && (iterationNumber < MAXIMUM_ITERATIONS)) {
@@ -244,10 +248,11 @@ void UVCuniaxial::returnMapping(double strainIncrement) {
           sgn<double>(stressRadius) * 2. * sy * dInf * aIso * exp(-aIso * ePEq);
     plasticStrainIncrement = phi / dit;
 
-    // Prevent Newton step from overshooting
-    if (abs(plasticStrainIncrement) > abs(stressTrial / elasticModulus)) {
+    // Prevent Newton step from overshooting the center of the yield surface
+    // (not zero stress, the surface can be on the other side of it)
+    if (abs(plasticStrainIncrement) > abs(stressRadius / elasticModulus)) {
       plasticStrainIncrement = sgn<double>(plasticStrainIncrement) * 0.95 *
-        abs(stressTrial / elasticModulus);
+        abs(stressRadius / elasticModulus);
     }
 
     // Update the variables
@@ -269,16 +274,16 @@ void UVCuniaxial::returnMapping(double strainIncrement) {
     // Check convergence
     stressRadius = stressTrial - alpha;
     phi = pow(stressRadius, 2) - pow(sy, 2);
-    if (abs(phi) < RETURN_MAP_TOL) {
+    if (abs(phi) < phiTol) {
       converged = true;
     }
   }
 
   // Warn the user if the algorithm did not converge
-  if (iterationNumber == MAXIMUM_ITERATIONS - 1) {
+  if (!converged) {
     opserr << "WARNING: return mapping in UVCuniaxial does not converge!" << endln;
     opserr << "\tStrain increment = " << strainIncrement << endln;
-    opserr << "\tExiting with phi = " << phi << " > " << RETURN_MAP_TOL << endln;
+    opserr << "\tExiting with phi = " << phi << " > " << phiTol << endln;
   }
 
   // Condition for plastic loading is whether or not iterations were performed
@@ -291,7 +296,7 @@ void UVCuniaxial::returnMapping(double strainIncrement) {
 
   flowDirection = sgn<double>(stressRadius);
   strainPEqTrial = ePEq;
-  return;
+  return converged ? 0 : -1;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -324,7 +329,7 @@ void UVCuniaxial::calculateStiffness() {
  *
  * @param strain new strain value
  * @param strainRate new strain rate value
- * @return 0 if successful
+ * @return 0 if successful, -1 if the return mapping did not converge
  */
 int UVCuniaxial::setTrialStrain(double strain, double strainRate) {
 
@@ -336,10 +341,10 @@ int UVCuniaxial::setTrialStrain(double strain, double strainRate) {
 
   // Do the return mapping and calculate the tangent modulus
   strainTrial = strain;
-  returnMapping(strainIncrement);
+  int result = returnMapping(strainIncrement);
   calculateStiffness();
 
-  return 0;
+  return result;
 }
 
 /* ------------------------------------------------------------------------ */
