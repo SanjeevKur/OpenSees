@@ -142,6 +142,10 @@ Hertzdamp::~Hertzdamp()
 int 
 Hertzdamp::setTrialStrain(double strain, double strainRate)
 {
+	// every trial starts from the committed damping coefficient: a rejected
+	// trial out of contact (or at another impact velocity) changed it
+	xi = commitXi;
+
 	  // set the trial strain & trial strain rate
   	trialStrain = strain;
 	trialStrainRate = strainRate;
@@ -169,7 +173,7 @@ Hertzdamp::setTrialStrain(double strain, double strainRate)
 		
 		// same impact event as previous state
 		trialStress = -(Kh + xi*(-trialStrainRate)) * pow(-(trialStrain-gap),n); // contact force
-		trialTangent = -n * (Kh + xi*(-trialStrainRate)) * pow(-(trialStrain-gap),n-1.0); // contact stiffness
+		trialTangent = n * (Kh + xi*(-trialStrainRate)) * pow(-(trialStrain-gap),n-1.0); // contact stiffness: d(stress)/d(strain)
 	}
     return 0;
 }
@@ -202,6 +206,21 @@ Hertzdamp::getTangent(void)
   return trialTangent;
 }
 
+// retrieve trial tangent damping: d(stress)/d(strain rate)
+double
+Hertzdamp::getDampTangent(void)
+{
+  if (trialStrain >= gap)
+    return 0.0;
+
+  // where contact begins the coefficient is taken from the trial's own
+  // velocity, and the force does not depend on it
+  if (commitTangent == 0.0 && trialStrainRate < 0.0)
+    return 0.0;
+
+  return xi * pow(-(trialStrain-gap),n);
+}
+
 // retrieve initial tangent stiffness
 double 
 Hertzdamp::getInitialTangent(void)
@@ -217,6 +236,7 @@ Hertzdamp::commitState(void)
 	commitStrainRate = trialStrainRate;
 	commitStress = trialStress;
 	commitTangent = trialTangent;
+	commitXi = xi;
 	return 0;
 }
 
@@ -228,6 +248,7 @@ Hertzdamp::revertToLastCommit(void)
 	trialStrainRate = commitStrainRate;
 	trialStress = commitStress;
 	trialTangent = commitTangent;
+	xi = commitXi;
     return 0;
 }
 
@@ -243,6 +264,8 @@ Hertzdamp::revertToStart(void)
     trialStrainRate = 0.0;
 	trialStress = 0.0;
 	trialTangent = 0.0;
+	xi = 0.0;
+	commitXi = 0.0;
     return 0;
 }
 
@@ -259,6 +282,8 @@ Hertzdamp::getCopy(void)
 	theCopy->trialStrainRate = trialStrainRate;
 	theCopy->trialStress = trialStress;
 	theCopy->trialTangent = trialTangent;
+	theCopy->xi = xi;
+	theCopy->commitXi = commitXi;
     return theCopy;
 }
 
@@ -267,7 +292,7 @@ int
 Hertzdamp::sendSelf(int cTag, Channel &theChannel)
 {
   int res = 0;
-  static Vector data(13);
+  static Vector data(15);
   data(0)  = this->getTag();
   data(1)  = Kh;
   data(2)  = xiNorm;
@@ -281,6 +306,8 @@ Hertzdamp::sendSelf(int cTag, Channel &theChannel)
   data(10) = trialStrainRate;
   data(11) = trialStress; 
   data(12) = trialTangent;
+  data(13) = commitXi;
+  data(14) = xi;
   res = theChannel.sendVector(this->getDbTag(), cTag, data);
   if (res < 0) 
     opserr << "Hertzdamp::sendSelf() - failed to send data\n";
@@ -293,7 +320,7 @@ Hertzdamp::recvSelf(int cTag, Channel &theChannel,
 			  FEM_ObjectBroker &theBroker)
 {
   int res = 0;
-  static Vector data(13);
+  static Vector data(15);
   res = theChannel.recvVector(this->getDbTag(), cTag, data);
   if (res < 0)
     opserr << "Hertzdamp::recvSelf() - failed to recv data\n";
@@ -311,6 +338,9 @@ Hertzdamp::recvSelf(int cTag, Channel &theChannel,
     trialStrainRate = data(10);
     trialStress = data(11); 
     trialTangent = data(12);
+    commitXi = data(13);
+    xi = data(14);
+    printFlag = 0;
   }
   return res;
 }

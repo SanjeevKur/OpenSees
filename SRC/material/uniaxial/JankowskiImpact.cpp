@@ -164,10 +164,10 @@ JankowskiImpact::setTrialStrain(double strain, double strainRate)
 		// same impact event as previous state
 		if (trialStrainRate < 0) {
 			trialStress = -( Kh*pow(-(trialStrain-gap),n) + 2*xi*pow(Kh*pow(-(trialStrain-gap),n-1.0)*mEff,0.5)*(-trialStrainRate) ); // contact force - approach period
-			trialTangent = -( n*Kh*pow(-(trialStrain-gap),n-1.0) + (n-1.0)*xi*pow(Kh*pow(-(trialStrain-gap),n-3.0)*mEff,0.5)*(-trialStrainRate) ); // contact stiffness - approach period
+			trialTangent = n*Kh*pow(-(trialStrain-gap),n-1.0) + (n-1.0)*xi*pow(Kh*pow(-(trialStrain-gap),n-3.0)*mEff,0.5)*(-trialStrainRate); // contact stiffness, d(stress)/d(strain) - approach period
 		} else {
 			trialStress = -Kh*pow(-(trialStrain-gap),n); // contact force - restitution period
-			trialTangent = -n*Kh*pow(-(trialStrain-gap),n-1.0); // contact stiffness - restitution period
+			trialTangent = n*Kh*pow(-(trialStrain-gap),n-1.0); // contact stiffness, d(stress)/d(strain) - restitution period
 		}
 	}
     return 0;
@@ -199,6 +199,17 @@ double
 JankowskiImpact::getTangent(void)
 {
   return trialTangent;
+}
+
+// retrieve trial tangent damping: d(stress)/d(strain rate)
+double
+JankowskiImpact::getDampTangent(void)
+{
+  // out of contact, and in the restitution period, there is no damping
+  if (trialStrain >= gap || trialStrainRate >= 0.0)
+    return 0.0;
+
+  return 2*xi*pow(Kh*pow(-(trialStrain-gap),n-1.0)*mEff,0.5);
 }
 
 // retrieve initial tangent stiffness

@@ -61,6 +61,7 @@ class Hertzdamp : public UniaxialMaterial
     double getStrainRate(void);
     double getStress(void);
     double getTangent(void);
+    double getDampTangent(void);
     double getInitialTangent(void);
 
     int commitState(void);
@@ -96,6 +97,7 @@ class Hertzdamp : public UniaxialMaterial
 
 	// other variables
 	double xi; // impact damping coefficient (depends on material properties and impact velocity)
+	double commitXi; // committed impact damping coefficient
 	int printFlag; // print flag for impact event
 	
 };

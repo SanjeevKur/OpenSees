@@ -58,6 +58,7 @@ class ViscoelasticGap : public UniaxialMaterial
     double getStrainRate(void);
     double getStress(void);
     double getTangent(void);
+    double getDampTangent(void);
     double getInitialTangent(void);
 
     int commitState(void);
