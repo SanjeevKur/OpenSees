@@ -34,5 +34,7 @@ void   invertMatrix(int n, const Matrix &a, Matrix &b);
 void   getCBDIinfluenceMatrix(int nIntegrPts, const Matrix &xi_pt, double L, Matrix &ls);
 void   getCBDIinfluenceMatrix(int nIntegrPts, double *pts, double L, Matrix &ls);
 void   getCBDIinfluenceMatrix(int npts, double *pts, int nIntegrPts, double *ipts, double L, Matrix &ls);
+// deflections from the shear strains, as the functions above from the curvatures
+void   getShearInfluenceMatrix(int npts, double *pts, int nIntegrPts, double *ipts, double L, Matrix &lsg);
 
 #endif

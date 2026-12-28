@@ -159,6 +159,28 @@ void getCBDIinfluenceMatrix(int nIntegrPts, double *pts, double L, Matrix &ls)
    ls.addMatrixProduct(0.0, l, Ginv, L*L);
 }
 
+void getShearInfluenceMatrix(int nPts, double *pts, int nIntegrPts, double *integrPts, double L, Matrix &lsg)
+{
+   Matrix G(nIntegrPts, nIntegrPts);
+   Matrix Ginv(nIntegrPts, nIntegrPts);
+   Matrix l(nPts, nIntegrPts);
+   Matrix I(nIntegrPts, nIntegrPts);
+
+   for (int j = 0; j < nIntegrPts; j++) {
+     I(j,j) = 1.0;
+     for (int i = 0; i < nIntegrPts; i++)
+       G(i,j) = pow(integrPts[i],j);
+     // a shear strain x^j gives this deflection between the two ends
+     for (int i = 0; i < nPts; i++)
+       l(i,j) = (pow(pts[i],j+1)-pts[i])/(j+1);
+   }
+
+   if (G.Solve(I,Ginv) < 0)
+     opserr << "getShearInfluenceMatrix() - could not invert G\n";
+
+   lsg.addMatrixProduct(0.0, l, Ginv, L);
+}
+
 void getCBDIinfluenceMatrix(int nPts, double *pts, int nIntegrPts, double *integrPts, double L, Matrix &ls)
 {
    // setup Vandermode and CBDI influence matrices
