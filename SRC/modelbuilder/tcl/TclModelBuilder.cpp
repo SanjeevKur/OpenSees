@@ -1993,13 +1993,13 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
     else if (strcmp(argv[count],"-range") == 0) {
       count ++;
       int eleStart, eleEnd;
-      if (Tcl_GetInt(interp, argv[count], &eleStart) != TCL_OK) {
-	opserr << "WARNING eleLoad -range invalid eleStart " << argv[count] << "\n";
+      if (count >= argc || Tcl_GetInt(interp, argv[count], &eleStart) != TCL_OK) {
+	opserr << "WARNING eleLoad -range invalid eleStart " << (count < argc ? argv[count] : "") << "\n";
 	return TCL_ERROR;
       }
       count++;
-      if (Tcl_GetInt(interp, argv[count], &eleEnd) != TCL_OK) {
-	opserr << "WARNING eleLoad -range invalid eleEnd " << argv[count] << "\n";	
+      if (count >= argc || Tcl_GetInt(interp, argv[count], &eleEnd) != TCL_OK) {
+	opserr << "WARNING eleLoad -range invalid eleEnd " << (count < argc ? argv[count] : "") << "\n";
 	return TCL_ERROR;
       }
       count++;
@@ -2011,11 +2011,11 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 
 
   // we then create the load
-  if (strcmp(argv[count],"-type") != 0) {
-    opserr << "WARNING eleLoad - expecting -type option but got "
-	 << argv[count] << endln;
+  if (count+1 >= argc || strcmp(argv[count],"-type") != 0) {
+    opserr << "WARNING eleLoad - expecting -type option and a load type but got "
+	 << (count < argc ? argv[count] : "nothing") << endln;
     return TCL_ERROR;
-  } 
+  }
   count++;
   if (strcmp(argv[count],"-beamUniform") == 0 ||
       strcmp(argv[count],"beamUniform") == 0){
@@ -2405,6 +2405,7 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 			  }
 			  else {
 				  opserr << "WARNING eleLoad - invalid input for -shellThermal\n";
+				  return TCL_ERROR;
 			  }
 
 			  for (int i = 0; i<theEleTags.Size(); i++) {
@@ -2776,7 +2777,8 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 
 					  if (ArgStart != ArgEnd) {
 						  for (int i = ArgStart; i<ArgEnd; i++) {
-							  Tcl_GetDouble(interp, argv[i], &data);
+							  if (Tcl_GetDouble(interp, argv[i], &data) != TCL_OK)
+								  return TCL_ERROR;
 							  locs(i - ArgStart) = data;
 						  }
 					  }
@@ -2891,6 +2893,10 @@ TclCommand_addElementalLoad(ClientData clientData, Tcl_Interp *interp, int argc,
 
 			  }
 			  //end for 2 inputs
+			  else {
+				  opserr << "WARNING eleLoad - invalid input for -beamThermal\n";
+				  return TCL_ERROR;
+			  }
 
 			  for (int i = 0; i<theEleTags.Size(); i++) {
 				  theLoad = new Beam2dThermalAction(eleLoadTag,
