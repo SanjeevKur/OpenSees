@@ -3441,7 +3441,7 @@ ForceBeamColumnCBDI2d::getResponseSensitivity(int responseID, int gradNumber,
     int sectionNum = eleInfo.theInt;
     int order = sections[sectionNum-1]->getOrder();
 
-    Vector dsdh(workArea,order);
+    Vector dsdh(order);
     dsdh.Zero();
 
     if (numEleLoads > 0) {
