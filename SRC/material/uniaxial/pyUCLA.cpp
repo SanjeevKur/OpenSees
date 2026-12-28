@@ -281,6 +281,13 @@ pyUCLA::projectStressTangent()
 	double beta = log(2.0)/(2.0*limitStress);
 	Tstress1 = Tstress1 - 1.0/(2.0*beta)*log(0.5* (exp(2.0*beta*Tstress1)+1) );	
 	Tstress2 = Tstress2 - 1.0/(2.0*beta)*log(0.5* (exp(2.0*beta*Tstress2)+1) );
+
+	// for a large stress both formulas tend to the limit; exp() has overflowed there
+	if (Tstress1 < -1.0e300)
+		Tstress1 = limitStress;
+	if (Tstress2 < -1.0e300)
+		Tstress2 = limitStress;
+
 	Ttangent1  = 1.0 / (pow(2,Tstress1/limitStress)+1) * Ttangent1;
 	Ttangent2  = 1.0 / (pow(2,Tstress2/limitStress)+1) * Ttangent2;
 

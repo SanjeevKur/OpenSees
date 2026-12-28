@@ -301,7 +301,8 @@ void SteelECThermal::determineTrialState (double dStrain)
 	  else if (fabsTstrain <= EpsiYT )
 	 	{
 		  Tstress = fp - CT + (BT/AT)*(pow((AT*AT - (EpsiYT- fabsTstrain)* (EpsiYT-fabsTstrain)),0.5));
-		  Ttangent = BT*(EpsiYT - fabsTstrain)/ (AT* (pow(( AT*AT - (EpsiYT - fabsTstrain)* (EpsiYT-fabsTstrain)),0.5)));
+		  // BT is 0 where fp = fy (20 C): the ellipse is flat, and starts with 0/0
+		  Ttangent = (BT > 0.0) ? BT*(EpsiYT - fabsTstrain)/ (AT* (pow(( AT*AT - (EpsiYT - fabsTstrain)* (EpsiYT-fabsTstrain)),0.5))) : 0.0;
 	  }
 	  else if (fabsTstrain <= EpsiT)
 		  {
