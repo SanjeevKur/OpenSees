@@ -187,6 +187,10 @@ PyLiq1::~PyLiq1()
 int 
 PyLiq1::setTrialStrain (double newy, double yRate)
 {
+	// Start from the committed state (this class's own variables and the base
+	// class's): a trial that was tried and abandoned must leave no trace
+	PyLiq1::revertToLastCommit();
+
 	// Call the base class PySimple1 to take care of the basic p-y behavior.
 	//
 	Ty = newy;
@@ -345,7 +349,9 @@ PyLiq1::commitState(void)
 	Cy = Ty;
 	Cp = Tp;
 	Cru= Hru;
-	
+	CmeanConsolStress = meanConsolStress;
+	ClastLoadStage = lastLoadStage;
+
     return 0;
 }
 
@@ -359,6 +365,10 @@ PyLiq1::revertToLastCommit(void)
 	Ty = Cy;
 	Tp = Cp;
 	Hru= Cru;
+	// the consolidation stress is taken by the first trial after the stage
+	// changes to 1: a trial abandoned at another time must not set it
+	meanConsolStress = CmeanConsolStress;
+	lastLoadStage = ClastLoadStage;
 
 	return 0;
 }
@@ -765,6 +775,8 @@ PyLiq1::recvSelf(int cTag, Channel &theChannel,
 	meanConsolStress  = data(12);
 	loadStage         = (int)data(13);
 	lastLoadStage     = (int)data(14);
+	CmeanConsolStress = meanConsolStress;   // sent after a commit
+	ClastLoadStage    = lastLoadStage;
 	initialTangent    = data(15);
 
 	// set the trial quantities

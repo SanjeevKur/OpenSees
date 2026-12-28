@@ -374,6 +374,12 @@ void QzSimple2::getNearField(double zlast, double dz, double dz_old)
 int 
 QzSimple2::setTrialStrain (double newz, double zRate)
 {
+	// Start from the committed state: a trial that was tried and abandoned
+	// (a Newton iteration) must leave no trace. Without this every trial went
+	// on from the one before it, so the converged state depended on the
+	// iterations.
+	QzSimple2::revertToLastCommit();
+
 	// Set trial values for displacement and load in the material
 	// based on the last Tangent modulus.
 	//

@@ -151,6 +151,10 @@ TzLiq1::~TzLiq1()
 int 
 TzLiq1::setTrialStrain (double newz, double zRate)
 {
+	// Start from the committed state (this class's own variables and the base
+	// class's): a trial that was tried and abandoned must leave no trace
+	TzLiq1::revertToLastCommit();
+
 	// Call the base class TzSimple1 to take care of the basic t-z behavior.
 	//
 	TzSimple1::setTrialStrain(newz, zRate);
@@ -310,7 +314,9 @@ TzLiq1::commitState(void)
 	Cz = Tz;
 	Ct = Tt;
 	Cru= Hru;
-	
+	CmeanConsolStress = meanConsolStress;
+	ClastLoadStage = lastLoadStage;
+
     return 0;
 }
 
@@ -324,6 +330,10 @@ TzLiq1::revertToLastCommit(void)
 	Tz = Cz;
 	Tt = Ct;
 	Hru= Cru;
+	// the consolidation stress is taken by the first trial after the stage
+	// changes to 1: a trial abandoned at another time must not set it
+	meanConsolStress = CmeanConsolStress;
+	lastLoadStage = ClastLoadStage;
 
 	return 0;
 }
@@ -724,6 +734,8 @@ TzLiq1::recvSelf(int cTag, Channel &theChannel,
 	meanConsolStress  = data(12);
 	loadStage         = (int)data(13);
 	lastLoadStage     = (int)data(14);
+	CmeanConsolStress = meanConsolStress;   // sent after a commit
+	ClastLoadStage    = lastLoadStage;
 	initialTangent    = data(15);
 
 	// set the trial quantities
