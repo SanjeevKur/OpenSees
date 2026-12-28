@@ -270,6 +270,9 @@ KikuchiAikenHDR::KikuchiAikenHDR(int tag, int tp, double ar, double hr,
   commitDStrainLastSign = 0;
   commitIdxRev=0;
 
+  geq = u = n = a = c = xm = fm = 0.0;
+  commitGeq = commitU = commitN = commitA = commitC = commitXm = commitFm = 0.0;
+
   revB[0] = 0.0;
 
   // check print--------------------------------------------
@@ -338,7 +341,10 @@ KikuchiAikenHDR::setTrialStrain(double strain, double strainRate)
   // deformation -> strain -> stress  -> force
   //                strain -> modulus -> spring constant
 
-
+  // every trial starts from the committed state: the elastic flag, the
+  // maximum strain and the model parameters are otherwise left by the
+  // previous trial, and the early return below keeps them
+  this->revertToLastCommit();
 
   //(input: deformation->strain)
   trialDeform = strain;
@@ -648,6 +654,9 @@ KikuchiAikenHDR::commitState(void)
   commitDStrainLastSign = trialDStrainLastSign;
   commitIdxRev = trialIdxRev;
 
+  commitGeq = geq; commitU = u; commitN = n; commitA = a; commitC = c;
+  commitXm = xm; commitFm = fm;
+
   // check print--------------------------------------------
   // opserr << "KikuchiAikenHDR::commitState\n";
   // -------------------------------------------------------
@@ -671,6 +680,9 @@ KikuchiAikenHDR::revertToLastCommit(void)
   trialDStrain = commitDStrain;
   trialDStrainLastSign = commitDStrainLastSign;
   trialIdxRev = commitIdxRev;
+
+  geq = commitGeq; u = commitU; n = commitN; a = commitA; c = commitC;
+  xm = commitXm; fm = commitFm;
 
   // check print--------------------------------------------
   // opserr << "KikuchiAikenHDR::revertToLastCommit\n";
@@ -709,6 +721,9 @@ KikuchiAikenHDR::revertToStart(void)
   commitDStrain = 0.0;
   commitDStrainLastSign = 0;
   commitIdxRev=0;
+
+  geq = u = n = a = c = xm = fm = 0.0;
+  commitGeq = commitU = commitN = commitA = commitC = commitXm = commitFm = 0.0;
 
   revB[0] = 0.0;
 
@@ -769,6 +784,14 @@ KikuchiAikenHDR::getCopy(void)
   theCopy->commitDStrainLastSign = commitDStrainLastSign;
   theCopy->commitIdxRev = commitIdxRev;
 
+  theCopy->commitGeq = commitGeq;
+  theCopy->commitU = commitU;
+  theCopy->commitN = commitN;
+  theCopy->commitA = commitA;
+  theCopy->commitC = commitC;
+  theCopy->commitXm = commitXm;
+  theCopy->commitFm = commitFm;
+
   // check print--------------------------------------------
   // opserr << "KikuchiAikenHDR::getCopy\n";
   // -------------------------------------------------------
@@ -792,7 +815,7 @@ KikuchiAikenHDR::sendSelf(int cTag, Channel &theChannel)
     return -1;
   }  
 
-  Vector data(7+3+13+6*numIdx);
+  Vector data(7+3+13+6*numIdx+7);
   data(0) = Ar;
   data(1) = Hr;
   data(2) = Cg;
@@ -825,9 +848,18 @@ KikuchiAikenHDR::sendSelf(int cTag, Channel &theChannel)
     data(23 + 2*numIdx + i) = revXEnd[i];
     data(23 + 3*numIdx + i) = revQ2End[i];
     data(23 + 4*numIdx + i) = revB[i];
-    data(23 + 5*numIdx + i) = revAlpha[i];                    
+    data(23 + 5*numIdx + i) = revAlpha[i];
   }
-  
+
+  // committed model parameters, after the reversal points
+  data(23 + 6*numIdx    ) = commitGeq;
+  data(23 + 6*numIdx + 1) = commitU;
+  data(23 + 6*numIdx + 2) = commitN;
+  data(23 + 6*numIdx + 3) = commitA;
+  data(23 + 6*numIdx + 4) = commitC;
+  data(23 + 6*numIdx + 5) = commitXm;
+  data(23 + 6*numIdx + 6) = commitFm;
+
   res = theChannel.sendVector(this->getDbTag(), cTag, data);
   if (res < 0) {
     opserr << "KikuchiAikenHDR::sendSelf - failed to send vector data" << endln;
@@ -856,7 +888,7 @@ KikuchiAikenHDR::recvSelf(int cTag, Channel &theChannel,
 
   this->setType(Tp);
   
-  Vector data(7+3+13+6*numIdx);
+  Vector data(7+3+13+6*numIdx+7);
   res = theChannel.recvVector(this->getDbTag(), cTag, data);
   if (res < 0) {
     opserr << "KikuchiAikenHDR::recvSelf - failed to receive vector data" << endln;
@@ -910,6 +942,14 @@ KikuchiAikenHDR::recvSelf(int cTag, Channel &theChannel,
     revB[i]     = data(23 + 4*numIdx + i);
     revAlpha[i] = data(23 + 5*numIdx + i);
   }
+
+  commitGeq = data(23 + 6*numIdx    );
+  commitU   = data(23 + 6*numIdx + 1);
+  commitN   = data(23 + 6*numIdx + 2);
+  commitA   = data(23 + 6*numIdx + 3);
+  commitC   = data(23 + 6*numIdx + 4);
+  commitXm  = data(23 + 6*numIdx + 5);
+  commitFm  = data(23 + 6*numIdx + 6);
 
   this->revertToLastCommit();
   
