@@ -401,7 +401,12 @@ DirectIntegrationAnalysis::domainChanged(void)
     // now we invoke handle() on the constraint handler which
     // causes the creation of FE_Element and DOF_Group objects
     // and their addition to the AnalysisModel.
-    theConstraintHandler->handle();
+    if (theConstraintHandler->handle() < 0) {
+	domainStamp = 0; // so that the next analyze() does this again
+	opserr << "DirectIntegrationAnalysis::handle() - ";
+	opserr << "ConstraintHandler::handle() failed";
+	return -1;
+    }
 
     // we now invoke number() on the numberer which causes
     // equation numbers to be assigned to all the DOFs in the

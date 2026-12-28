@@ -48,6 +48,10 @@
 #include <MP_Constraint.h>
 #include <Integrator.h>
 #include <ID.h>
+#include <Matrix.h>
+#include <Vector.h>
+#include <classTags.h>
+#include <map>
 #include <Subdomain.h>
 #include <Channel.h>
 #include <FEM_ObjectBroker.h>
@@ -59,6 +63,49 @@ void* OPS_TransformationConstraintHandler()
     return new TransformationConstraintHandler;
 }
 
+namespace {
+
+// The support that a retained node has because a dof tied to it has one: the
+// displacement of the retained dof with which the tied dof reaches the value
+// of its support. The other retained dofs of the tie have supports as well.
+class RetainedNodeSupport : public SP_Constraint
+{
+  public:
+    RetainedNodeSupport(MP_Constraint &tie, SP_Constraint &support, int row, int col, Node &tied, Node &retained,
+			const std::vector<SP_Constraint *> &otherSupports)
+      :SP_Constraint(CNSTRNT_TAG_SP_Constraint), theTie(tie), theSupport(support), theRow(row), theCol(col),
+       theTiedNode(tied), theRetainedNode(retained), others(otherSupports)
+    {
+      nodeTag = retained.getTag();
+      dofNumber = tie.getRetainedDOFs()(col);
+    }
+
+    double getValue(void)
+    {
+      // a tied node follows from its last commit on
+      const Matrix &C = theTie.getConstraint();
+      const ID &retainedDOF = theTie.getRetainedDOFs();
+      const Vector &commitR = theRetainedNode.getDisp();
+      double u = theSupport.getValue() + theSupport.getInitialValue()
+	- theTiedNode.getDisp()(theSupport.getDOF_Number());
+      for (size_t j=0; j<others.size(); j++)
+	if (others[j] != 0)
+	  u -= C(theRow,j)*(others[j]->getValue() + others[j]->getInitialValue() - commitR(retainedDOF(j)));
+      return commitR(dofNumber) + u/C(theRow,theCol);
+    }
+
+    double getInitialValue(void) {return 0.0;}
+
+  private:
+    MP_Constraint &theTie;
+    SP_Constraint &theSupport;
+    int theRow, theCol;
+    Node &theTiedNode, &theRetainedNode;
+    std::vector<SP_Constraint *> others; // of the retained dofs of the tie, 0 for the one held here
+};
+
+}
+
 TransformationConstraintHandler::TransformationConstraintHandler()
 :ConstraintHandler(HANDLER_TAG_TransformationConstraintHandler),
  theFEs(0), theDOFs(0),numFE(0),numDOF(0),numConstrainedNodes(0)
@@ -68,11 +115,114 @@ TransformationConstraintHandler::TransformationConstraintHandler()
 
 TransformationConstraintHandler::~TransformationConstraintHandler()
 {
+  this->clearSupports();
+
   if (theDOFs != 0) 
     delete [] theDOFs;
 
   if (theFEs != 0)
     delete [] theFEs;
+}
+
+void
+TransformationConstraintHandler::clearSupports(void)
+{
+    for (size_t i=0; i<theSupports.size(); i++)
+	delete theSupports[i];
+    theSupports.clear();
+}
+
+int
+TransformationConstraintHandler::supportRetainedNodes(void)
+{
+    this->clearSupports();
+
+    Domain *theDomain = this->getDomainPtr();
+    if (theDomain->getNumMPs() == 0)
+	return 0;
+
+    std::map<int, MP_Constraint *> ties;                       // by the tied node
+    MP_ConstraintIter &theMPs = theDomain->getMPs();
+    MP_Constraint *theMP;
+    while ((theMP = theMPs()) != 0)
+	ties.insert(std::make_pair(theMP->getNodeConstrained(), theMP));
+
+    std::map<std::pair<int, int>, SP_Constraint *> supports;   // by node and dof
+    std::vector<SP_Constraint *> open;                         // on tied dofs
+    SP_ConstraintIter &theSPs = theDomain->getDomainAndLoadPatternSPs();
+    SP_Constraint *theSP;
+    while ((theSP = theSPs()) != 0) {
+	supports[std::make_pair(theSP->getNodeTag(), theSP->getDOF_Number())] = theSP;
+	std::map<int, MP_Constraint *>::iterator tie = ties.find(theSP->getNodeTag());
+	if (tie != ties.end() && tie->second->getConstrainedDOFs().getLocation(theSP->getDOF_Number()) >= 0)
+	    open.push_back(theSP);
+    }
+
+    // one support can settle a dof that another one needs: go on until nothing changes
+    bool changed = true;
+    while (changed && !open.empty()) {
+	changed = false;
+	std::vector<SP_Constraint *> left;
+
+	for (size_t i=0; i<open.size(); i++) {
+	    theSP = open[i];
+	    theMP = ties[theSP->getNodeTag()];
+	    const Matrix &C = theMP->getConstraint();
+	    const ID &retainedDOF = theMP->getRetainedDOFs();
+	    int row = theMP->getConstrainedDOFs().getLocation(theSP->getDOF_Number());
+	    int retained = theMP->getNodeRetained();
+
+	    // a node that is tied to a tied node is not handled here
+	    std::map<int, MP_Constraint *>::iterator next = ties.find(retained);
+
+	    int numFree = 0, col = -1;
+	    bool plain = (theSP->getClassTag() == CNSTRNT_TAG_SP_Constraint && !theMP->isTimeVarying());
+	    std::vector<SP_Constraint *> others(retainedDOF.Size(), (SP_Constraint *)0);
+	    for (int j=0; j<retainedDOF.Size(); j++) {
+		if (C(row,j) == 0.0)
+		    continue;
+		if (next != ties.end() && next->second->getConstrainedDOFs().getLocation(retainedDOF(j)) >= 0)
+		    continue;
+		std::map<std::pair<int, int>, SP_Constraint *>::iterator own =
+		    supports.find(std::make_pair(retained, retainedDOF(j)));
+		if (own == supports.end()) {
+		    numFree++;
+		    col = j;
+		} else {
+		    others[j] = own->second;
+		    if (own->second->getClassTag() != CNSTRNT_TAG_SP_Constraint)
+			plain = false;
+		}
+	    }
+
+	    if (numFree == 0)
+		continue;                  // the supports of the retained node hold it
+	    if (numFree > 1 || !plain) {
+		left.push_back(theSP);
+		continue;
+	    }
+
+	    Node *tiedNode = theDomain->getNode(theSP->getNodeTag());
+	    Node *retainedNode = theDomain->getNode(retained);
+	    if (tiedNode == 0 || retainedNode == 0)
+		continue;
+	    SP_Constraint *support = new RetainedNodeSupport(*theMP, *theSP, row, col, *tiedNode, *retainedNode, others);
+	    theSupports.push_back(support);
+	    supports[std::make_pair(retained, retainedDOF(col))] = support;
+	    changed = true;
+	}
+
+	open = left;
+    }
+
+    if (!open.empty()) {
+	opserr << "TransformationConstraintHandler::handle() - the support on dof " << open[0]->getDOF_Number()+1;
+	opserr << " of node " << open[0]->getNodeTag() << " cannot be kept: that dof is tied to free dofs of node ";
+	opserr << ties[open[0]->getNodeTag()]->getNodeRetained() << "; the Lagrange handler can do this\n";
+	return -1;
+    }
+
+    return 0;
 }
 
 int
@@ -91,14 +241,18 @@ TransformationConstraintHandler::handle(const ID *nodesLast)
     
     // get number ofelements and nodes in the domain 
     // and init the theFEs and theDOFs arrays
+    if (this->supportRetainedNodes() < 0)
+	return -1;
+
     int numMPConstraints = theDomain->getNumMPs();
 
     //    int numSPConstraints = theDomain->getNumSPs();    
     int numSPConstraints = 0;
     SP_ConstraintIter &theSP1s = theDomain->getDomainAndLoadPatternSPs();
     SP_Constraint *theSP1; 
-    while ((theSP1 = theSP1s()) != 0) 
+    while ((theSP1 = theSP1s()) != 0)
 	numSPConstraints++;
+    numSPConstraints += (int)theSupports.size();
     
     numDOF = 0;
     ID transformedNode(0, 64);
@@ -143,15 +297,18 @@ TransformationConstraintHandler::handle(const ID *nodesLast)
 	    return -3;	    
 	}
 	SP_ConstraintIter &theSPs = theDomain->getDomainAndLoadPatternSPs();
-	SP_Constraint *theSP; 
+	SP_Constraint *theSP;
 	int index = 0;
-	while ((theSP = theSPs()) != 0) {
+	while ((theSP = theSPs()) != 0)
+	  sps[index++] = theSP;
+	for (size_t j=0; j<theSupports.size(); j++)
+	  sps[index++] = theSupports[j];
+	for (index=0; index<numSPConstraints; index++) {
+	  theSP = sps[index];
 	  int constrainedNode = theSP->getNodeTag();
 	  if (transformedNode.getLocation(constrainedNode) < 0)
 	    transformedNode[numDOF++] = constrainedNode;	    
 	  constrainedNodesSP[index] = constrainedNode;
-	  sps[index] = theSP;
-	  index++;
 	}	
     }
 
@@ -417,6 +574,7 @@ TransformationConstraintHandler::clearAll(void)
     // delete the arrays
     if (theFEs != 0) delete [] theFEs;
     if (theDOFs != 0) delete [] theDOFs;
+    this->clearSupports();
 
     // reset the numbers
     numDOF = 0;

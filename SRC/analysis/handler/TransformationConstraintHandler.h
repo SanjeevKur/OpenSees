@@ -41,7 +41,9 @@
 #define TransformationConstraintHandler_h
 
 #include <ConstraintHandler.h>
+#include <vector>
 
+class SP_Constraint;
 class FE_Element;
 class DOF_Group;
 
@@ -64,6 +66,11 @@ class TransformationConstraintHandler : public ConstraintHandler
   protected:
     
   private:
+    // A support on a tied dof holds a dof of the node it is tied to.
+    int supportRetainedNodes(void);
+    void clearSupports(void);
+    std::vector<SP_Constraint *> theSupports; // of retained nodes, found from those of tied dofs
+
     FE_Element 	**theFEs;
     DOF_Group 	**theDOFs;
 
