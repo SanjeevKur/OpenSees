@@ -31,6 +31,9 @@
 // What: "@(#)LineSearch.C, revA"
 
 #include <LineSearch.h>
+#include <IncrementalIntegrator.h>
+#include <LinearSOE.h>
+#include <Vector.h>
 
 LineSearch::LineSearch(int clasTag)
 :MovableObject(clasTag)
@@ -41,6 +44,20 @@ LineSearch::LineSearch(int clasTag)
 LineSearch::~LineSearch()
 {
 
+}
+
+int
+LineSearch::backToFullStep(const Vector &dU, double eta,
+			   LinearSOE &theSOE, IncrementalIntegrator &theIntegrator)
+{
+  Vector back(dU);
+  back *= 1.0 - eta;
+  if (theIntegrator.update(back) < 0 || theIntegrator.formUnbalance() < 0) {
+    opserr << "WARNING LineSearch::backToFullStep() - the model could not be set back\n";
+    return -1;
+  }
+  theSOE.setX(dU);
+  return 0;
 }
 
     

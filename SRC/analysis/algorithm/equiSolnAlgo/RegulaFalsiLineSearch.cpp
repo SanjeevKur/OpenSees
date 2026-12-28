@@ -37,8 +37,8 @@
 
 RegulaFalsiLineSearch::RegulaFalsiLineSearch(double tol, int mIter, double mnEta, double mxEta, int pFlag)
 :LineSearch(LINESEARCH_TAGS_RegulaFalsiLineSearch),
- x(0), tolerance(tol), maxIter(mIter), minEta(mnEta), maxEta(mxEta), printFlag(pFlag)
-{   
+ x(0), direction(0), tolerance(tol), maxIter(mIter), minEta(mnEta), maxEta(mxEta), printFlag(pFlag)
+{
 
 }
 
@@ -46,6 +46,8 @@ RegulaFalsiLineSearch::~RegulaFalsiLineSearch()
 {
   if (x != 0)
     delete x;
+  if (direction != 0)
+    delete direction;
 }
 
 
@@ -60,6 +62,14 @@ RegulaFalsiLineSearch::newStep(LinearSOE &theSOE)
   if (x->Size() != dU.Size()) {
     delete x;
     x = new Vector(dU);
+  }
+
+  if (direction == 0)
+    direction = new Vector(dU);
+
+  if (direction->Size() != dU.Size()) {
+    delete direction;
+    direction = new Vector(dU);
   }
 
   return 0;
@@ -91,9 +101,13 @@ RegulaFalsiLineSearch::search(double s0,
   double sL     = s0;
   double r      = r0;
   double etaJ   = 1.0;
-  double compoundFactor = 0.0;
 
-  const Vector &dU = theSOE.getX();
+  // The search direction is the solution the search starts from. Keep a copy:
+  // an integrator's update() may set the system's X to each step it is given
+  // (LoadControl, DisplacementControl, ArcLength, ...), and a reference to X
+  // would then change during the search.
+  *direction = theSOE.getX();
+  const Vector &dU = *direction;
 
   if (printFlag == 0) {
     opserr << "RegulaFalsi Line Search - initial: "
@@ -112,25 +126,25 @@ RegulaFalsiLineSearch::search(double s0,
     else
     */
     etaU = etaJ * 4.0;
+    if (etaU > maxEta)
+      etaU = maxEta;
 
     //update the incremental difference in response and determine new unbalance
     *x = dU;
-    double factor = etaU - etaJ;
-    compoundFactor += factor;
-    *x *= factor;
+    *x *= etaU - etaJ;
 
     etaJ = etaU;
 
     if (theIntegrator.update(*x) < 0) {
-      opserr << "WARNING BisectionLineSearch::search() -";
+      opserr << "WARNING RegulaFalsiLineSearch::search() -";
       opserr << "the Integrator failed in update()\n";	
-      return -1;
+      return this->backToFullStep(dU, etaJ, theSOE, theIntegrator);
     }
     
     if (theIntegrator.formUnbalance() < 0) {
-      opserr << "WARNING BisectionLineSearch::search() -";
+      opserr << "WARNING RegulaFalsiLineSearch::search() -";
       opserr << "the Integrator failed in formUnbalance()\n";	
-      return -2;
+      return this->backToFullStep(dU, etaJ, theSOE, theIntegrator);
     }	
   
     //new residual
@@ -141,8 +155,12 @@ RegulaFalsiLineSearch::search(double s0,
 
     // check if we have a solution we are happy with
     r = fabs( sU / s0 ); 
-    if (r < tolerance)
+    if (r < tolerance) {
+      *x = dU;
+      *x *= etaU;
+      theSOE.setX(*x);
       return 0;
+    }
 
     if (printFlag == 0) {
       opserr << "Bisection Line Search - bracketing: " << count 
@@ -151,14 +169,8 @@ RegulaFalsiLineSearch::search(double s0,
   }
 
   // return if no bracket for a solution found, resetting to initial values
-  if (sU * sL > 0.0) {
-    *x = dU;
-    theSOE.setX(*x);
-    *x *= -compoundFactor;
-    theIntegrator.update(*x);
-    theIntegrator.formUnbalance();
-    return 0; 
-  }
+  if (sU * sL > 0.0)
+    return this->backToFullStep(dU, etaJ, theSOE, theIntegrator);
 
   // perform the secant iterations:
   //
@@ -189,13 +201,13 @@ RegulaFalsiLineSearch::search(double s0,
     if (theIntegrator.update(*x) < 0) {
       opserr << "WARNING RegulaFalsiLineSearch::search() -";
       opserr << "the Integrator failed in update()\n";	
-      return -1;
+      return this->backToFullStep(dU, eta, theSOE, theIntegrator);
     }
     
     if (theIntegrator.formUnbalance() < 0) {
       opserr << "WARNING RegulaFalsiLineSearch::search() -";
       opserr << "the Integrator failed in formUnbalance()\n";	
-      return -2;
+      return this->backToFullStep(dU, eta, theSOE, theIntegrator);
     }	
 
     //new residual

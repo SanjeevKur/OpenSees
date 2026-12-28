@@ -213,6 +213,9 @@ NewtonLineSearch::solveCurrentStep(void)
       opserr << "the Integrator failed in formUnbalance()\n";	
       return -2;
     }	    
+    const bool energyTest = (theTest->getClassTag() == CONVERGENCE_TEST_CTestEnergyIncr ||
+			     theTest->getClassTag() == CONVERGENCE_TEST_CTestRelativeEnergyIncr);
+    bool confirm = false;
 
     int result = -1;
     do {
@@ -243,8 +246,9 @@ NewtonLineSearch::solveCurrentStep(void)
 	//line search direction 
 	const Vector &dx0 = theSOE->getX() ;
 
-	//initial value of s
-	double s0 = - (dx0 ^ Resid0) ; 
+	//initial value of s: s(eta) = dU . R(U + eta dU), the sign the line
+	//searches use for the values they compute themselves
+	double s0 = dx0 ^ Resid0;
 
 	if (theIntegrator->update(theSOE->getX()) < 0) {
 	    opserr << "WARNING NewtonLineSearch::solveCurrentStep() -";
@@ -259,23 +263,39 @@ NewtonLineSearch::solveCurrentStep(void)
 	}	
 
 	// do a line search only if convergence criteria not met
-	theOtherTest->start();
-	result = theOtherTest->test();
+	bool searched = false;
+	if (!confirm) {
+	  theOtherTest->start();
+	  result = theOtherTest->test();
+	}
 
-	if (result < 1) {
+	if (!confirm && result < 1) {
 	  //new residual 
 	  const Vector &Resid = theSOE->getB() ;
 	  
-	  //new value of s 
-	  double s = - ( dx0 ^ Resid ) ;
+	  //new value of s
+	  double s = dx0 ^ Resid;
 	  
-	  if (theLineSearch != 0)
-	    theLineSearch->search(s0, s, *theSOE, *theIntegrator);
+	  if (theLineSearch != 0) {
+	    if (theLineSearch->search(s0, s, *theSOE, *theIntegrator) < 0) {
+	      opserr << "WARNING NewtonLineSearch::solveCurrentStep() -";
+	      opserr << "the line search failed\n";
+	      return -4;
+	    }
+	    searched = ((theSOE->getX() ^ theSOE->getB()) != s);
+	  }
 	}
 
 	this->record(0);
 	  
 	result = theTest->test();
+
+	// a line search makes dU.R zero, the very product that an energy test
+	// looks at, while R itself can be large: such an iteration says nothing
+	// about convergence. One without a search has to confirm it
+	confirm = (result >= 0 && searched && energyTest);
+	if (confirm)
+	  result = -1;
 
     } while (result == -1);
 

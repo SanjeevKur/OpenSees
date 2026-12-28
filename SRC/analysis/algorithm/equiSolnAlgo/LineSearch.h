@@ -42,6 +42,7 @@
 class SolutionAlgorithm;
 class IncrementalIntegrator;
 class LinearSOE;
+class Vector;
 //class OPS_Stream; //Jeremic@ucdavis.edu taken out since there is an include<iOPS_Stream.h> in LineSearch.h 
 
 class LineSearch: public MovableObject
@@ -58,6 +59,11 @@ class LineSearch: public MovableObject
 		       IncrementalIntegrator &theIntegrator) =0;
     virtual void Print(OPS_Stream &s, int flag =0) =0;
   protected:
+    // give the search up: from the response at eta times the search direction dU
+    // back to dU itself, the step before the search. Returns 0, or -1 when the
+    // model cannot be set back.
+    int backToFullStep(const Vector &dU, double eta,
+		       LinearSOE &theSOE, IncrementalIntegrator &theIntegrator);
     
   private:
 };
