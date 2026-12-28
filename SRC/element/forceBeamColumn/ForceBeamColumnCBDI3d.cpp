@@ -915,6 +915,12 @@ ForceBeamColumnCBDI3d::update()
   int order = sections[0]->getOrder();
   const ID& code = sections[0]->getType();
 
+  // where the section has the moments and their shears
+  const int iMz = code.getLocation(SECTION_RESPONSE_MZ);
+  const int iVy = code.getLocation(SECTION_RESPONSE_VY);
+  const int iMy = code.getLocation(SECTION_RESPONSE_MY);
+  const int iVz = code.getLocation(SECTION_RESPONSE_VZ);
+
   Vector stilde(order*numSections);
   for (int i = 0; i < numSections; i++) {
     int orderi = order*i;
@@ -1065,19 +1071,21 @@ ForceBeamColumnCBDI3d::update()
 	  if (code(k) == SECTION_RESPONSE_MZ) {
 	    kEtilde(orderi+k,orderj+k) += ls(i,j)*L*L*SeTrial(0);
 	    if (isGamma) 
-	      kEtilde(orderi+k,orderj+k+1) += lsg(i,j)*L*SeTrial(0);
+	      kEtilde(orderi+k,orderj+iVy) += lsg(i,j)*L*SeTrial(0);
 	  }
 	  if (isGamma && code(k) == SECTION_RESPONSE_VY) {
-	    kEtilde(orderi+k,orderj+k-1) -= lskp(i,j)*L*SeTrial(0);
+	    if (iMz >= 0)
+	      kEtilde(orderi+k,orderj+iMz) -= lskp(i,j)*L*SeTrial(0);
 	    kEtilde(orderi+k,orderj+k) -= lsgp(i,j)*SeTrial(0);
 	  }
 	  if (code(k) == SECTION_RESPONSE_MY) {
 	    kEtilde(orderi+k,orderj+k) += ls(i,j)*L*L*SeTrial(0);
-	    if (isGammaz) 
-	      kEtilde(orderi+k,orderj+k+1) += lsg(i,j)*L*SeTrial(0);
+	    if (isGammaz)
+	      kEtilde(orderi+k,orderj+iVz) += lsg(i,j)*L*SeTrial(0);
 	  }
 	  if (isGammaz && code(k) == SECTION_RESPONSE_VZ) {
-	    kEtilde(orderi+k,orderj+k-1) -= lskp(i,j)*L*SeTrial(0);
+	    if (iMy >= 0)
+	      kEtilde(orderi+k,orderj+iMy) -= lskp(i,j)*L*SeTrial(0);
 	    kEtilde(orderi+k,orderj+k) -= lsgp(i,j)*SeTrial(0);	    
 	  }
 	}
@@ -1174,19 +1182,21 @@ ForceBeamColumnCBDI3d::update()
 	  if (code(k) == SECTION_RESPONSE_MZ) {
 	    kEtilde(orderi+k,orderj+k) += ls(i,j)*L*L*SeTrial(0);
 	    if (isGamma)
-	      kEtilde(orderi+k,orderj+k+1) += lsg(i,j)*L*SeTrial(0);
+	      kEtilde(orderi+k,orderj+iVy) += lsg(i,j)*L*SeTrial(0);
 	  }
 	  if (isGamma && code(k) == SECTION_RESPONSE_VY) {
-	    kEtilde(orderi+k,orderj+k-1) -= lskp(i,j)*L*SeTrial(0);
+	    if (iMz >= 0)
+	      kEtilde(orderi+k,orderj+iMz) -= lskp(i,j)*L*SeTrial(0);
 	    kEtilde(orderi+k,orderj+k) -= lsgp(i,j)*SeTrial(0);
 	  }
 	  if (code(k) == SECTION_RESPONSE_MY) {
 	    kEtilde(orderi+k,orderj+k) += ls(i,j)*L*L*SeTrial(0);
 	    if (isGammaz)
-	      kEtilde(orderi+k,orderj+k+1) += lsg(i,j)*L*SeTrial(0);
+	      kEtilde(orderi+k,orderj+iVz) += lsg(i,j)*L*SeTrial(0);
 	  }
 	  if (isGammaz && code(k) == SECTION_RESPONSE_VZ) {
-	    kEtilde(orderi+k,orderj+k-1) -= lskp(i,j)*L*SeTrial(0);
+	    if (iMy >= 0)
+	      kEtilde(orderi+k,orderj+iMy) -= lskp(i,j)*L*SeTrial(0);
 	    kEtilde(orderi+k,orderj+k) -= lsgp(i,j)*SeTrial(0);
 	  }	  
         }
