@@ -93,37 +93,7 @@ StaticSensitivityIntegrator::formSensitivityRHS(int passedGradNumber)
 	this->addElementSensitivity(*theAnalysisModel, *theSOE);
 
 	// Loop through the loadPatterns and add the dPext/dh contributions
-	static Vector oneDimVectorWithOne(1);
-	oneDimVectorWithOne(0) = 1.0;
-	static ID oneDimID(1);
-
-	Node *aNode;
-	DOF_Group *aDofGroup;
-	int nodeNumber, dofNumber, relevantID, i, sizeRandomLoads, numRandomLoads;
-	LoadPattern *loadPatternPtr;
-	Domain *theDomain = theAnalysisModel->getDomainPtr();
-	LoadPatternIter &thePatterns = theDomain->getLoadPatterns();
-    while((loadPatternPtr = thePatterns()) != 0) {
-		const Vector &randomLoads = loadPatternPtr->getExternalForceSensitivity(gradNumber);
-		sizeRandomLoads = randomLoads.Size();
-		if (sizeRandomLoads == 1) {
-			// No random loads in this load pattern
-		}
-		else {
-			// Random loads: add contributions to the 'B' vector
-			numRandomLoads = (int)(sizeRandomLoads/2);
-			for (i=0; i<numRandomLoads*2; i=i+2) {
-				nodeNumber = (int)randomLoads(i);
-				dofNumber = (int)randomLoads(i+1);
-				aNode = theDomain->getNode(nodeNumber);
-				aDofGroup = aNode->getDOF_GroupPtr();
-				const ID &anID = aDofGroup->getID();
-				relevantID = anID(dofNumber-1);
-				oneDimID(0) = relevantID;
-				theSOE->addB(oneDimVectorWithOne, oneDimID);
-			}
-		}
-	}
+	this->addLoadSensitivity(*theAnalysisModel, *theSOE, gradNumber, false);
 
 	return 0;
 }

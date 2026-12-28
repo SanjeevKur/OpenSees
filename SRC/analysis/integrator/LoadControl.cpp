@@ -267,24 +267,9 @@ LoadControl::formSensitivityRHS(int passedGradNumber)
 
     this->addElementSensitivity(*theAnalysisModel, *theSOE);
 
-    // Loop through the loadPatterns and add the dPext/dh contributions: the
-    // derivatives of the nodal loads and of the load factors are put on the
-    // nodes by the patterns and assembled from there
-    Domain *theDomain = theAnalysisModel->getDomainPtr();
-    Node *nodePtr;
-    NodeIter &theNodes = theDomain->getNodes();
-    while((nodePtr = theNodes()) != 0)
-      nodePtr->zeroUnbalancedLoad();
-
-    LoadPattern *loadPatternPtr;
-    LoadPatternIter &thePatterns = theDomain->getLoadPatterns();
-    while((loadPatternPtr = thePatterns()) != 0)
-      loadPatternPtr->applyLoadSensitivity(theDomain->getCurrentTime());
-
-    DOF_Group *dofPtr;
-    DOF_GrpIter &theDOFs = theAnalysisModel->getDOFs();
-    while((dofPtr = theDOFs()) != 0)
-      theSOE->addB(  dofPtr->getUnbalance(this),  dofPtr->getID()  );
+    // the dPext/dh contributions: the derivatives of the nodal loads and of the
+    // load factors are put on the nodes by the patterns and assembled from there
+    this->addLoadSensitivity(*theAnalysisModel, *theSOE, gradNumber, false);
 
     // reset sensitivity flag
     sensitivityFlag = 0;

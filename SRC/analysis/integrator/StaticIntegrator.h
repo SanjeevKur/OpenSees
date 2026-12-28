@@ -113,8 +113,41 @@ class StaticIntegrator : public IncrementalIntegrator
     static EquationTerms getTerms(Domain &theDomain, Node &theNode, int dof, bool &imposed);
     static double sumTerms(const EquationTerms &terms, const Vector &x);
 
+    // Adds the derivative of the loads with respect to the active parameter to the
+    // right-hand side, as LoadControl and Newmark do: the patterns put it on the
+    // nodes, in place of the loads. They are to be put back after the last
+    // parameter, with Domain::applyLoad(). With the load factor an unknown the
+    // part that comes from its derivative is added for the constant patterns only.
+    void addLoadSensitivity(AnalysisModel &theModel, LinearSOE &theSystem,
+			    int grad, bool lambdaIsUnknown);
+
+    // Sensitivities where the load factor is an unknown. In the converged state
+    //     K du/dh = dP/dh - dR/dh + phat dlambda/dh ,
+    // so du/dh = v + uhat dlambda/dh, with v the derivative at a constant load
+    // factor and uhat = K^-1 phat; the equation of the integrator gives
+    // dlambda/dh. An integrator calls startSensitivityStep() in its newStep(),
+    // and computePathSensitivities() in its computeSensitivities().
+    void startSensitivityStep(void);
+    void forgetSensitivities(void);   // the equations have changed
+    int computePathSensitivities(const Vector &phat);
+    // dlambda/dh from v and uhat, and from the derivatives of the displacements
+    // and of the load factor at the start of the step. Here: the change of the
+    // load factor in the step does not depend on the parameter.
+    virtual int getLoadFactorSensitivity(const Vector &v, const Vector &uhat,
+					 const Vector &startU, double startLambda,
+					 double &dLambda);
+    // whether a step since the first has been left without sensitivities
+    bool hasMissedSensitivities(void) const;
 
   private:
+    // derivatives with respect to each parameter, at one state
+    struct StateSensitivity {
+      std::vector<Vector> disp;
+      std::vector<double> lambda;
+      double time;                    // of the domain in this state
+    };
+    void getSensitivityFromDomain(StateSensitivity &theState, int numGrads);
+
     StaticIntegrator(const StaticIntegrator &);
     StaticIntegrator &operator=(const StaticIntegrator &);
 
@@ -129,6 +162,12 @@ class StaticIntegrator : public IncrementalIntegrator
     Vector predictorLoad;             // the load of the first increment of this step
     std::vector<std::pair<int, int> > pathDOFs;  // node and dof of each equation; dof -1 for a multiplier
     bool ownPathStep;                 // pathStep was made by this integrator
+
+    StateSensitivity atStart, atEnd;  // of the step; empty if not known
+    bool stepCommitted;               // since the last newStep
+    double commitTime;                // time of the domain after it
+    bool missedSensitivities;         // a step was committed without atEnd
+    int sensitivityOf;                // parameter whose residual derivative is formed, or -1
 };
 
 #endif

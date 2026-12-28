@@ -100,6 +100,9 @@ class LoadPattern : public DomainComponent
     virtual GroundMotion *getMotion(int tag);        
 
     // AddingSensitivity:BEGIN //////////////////////////////////////////
+    // derivative of the load factor with respect to the active parameter, if it
+    // is one of the time series: at the time given, or that of a constant pattern
+    double getFactorSensitivity(double pseudoTime);
     virtual void applyLoadSensitivity(double pseudoTime = 0.0);
     virtual int setParameter(const char **argv, int argc, Parameter &param);
     virtual int  updateParameter(int parameterID, Information &info);
@@ -108,6 +111,10 @@ class LoadPattern : public DomainComponent
 
     virtual int saveLoadFactorSensitivity(double dlambdadh, int gradIndex, int numGrads);
     virtual double getLoadFactorSensitivity(int gradIndex);
+    void zeroLoadFactorSensitivity(void); // the domain is set back to its start
+    void applyLoadFactorSensitivity(int gradIndex, double pseudoTime); // of the nodal loads
+    // whether the load factor is kept, so that it does not follow the load factor of the analysis
+    bool isLoadConstant(void) const {return isConstant == 0;}
     // AddingSensitivity:END ///////////////////////////////////////////
 
   protected:

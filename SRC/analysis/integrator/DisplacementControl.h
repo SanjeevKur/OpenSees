@@ -71,34 +71,13 @@ class DisplacementControl : public StaticIntegrator
 
       void Print(OPS_Stream &s, int flag);   
 
-      //////////////////Sensitivity Begin//////////////////////////////////
-      int formEleResidual(FE_Element *theEle);
-      int formSensitivityRHS(int gradNum);// it's been modified to compute dLambdadh and dUdh
-      int formIndependentSensitivityRHS();
-      int saveSensitivity(const Vector &v, int gradNum, int numGrads);
-      int saveLambdaSensitivity(double dlambdadh, int gradNum, int numGrads);
-      int commitSensitivity(int gradNum, int numGrads);
-      int computeSensitivities(void);// this function is modified to obtain both dLambdadh and dUdh 
-
-      /////////////////////////////// Abbas //////////////////////////////
-      Vector *formTangDispSensitivity(Vector *dUhatdh,int gradNumber); //Obtain *dUhatdh 
-     // Vector *formResidualDispSensitivity(Vector *dUIJdh,int gradNumber);// Obtain dKdh*deltaUbar
-      double formdLambdaDh(int gradNumber);//calculate dLambdadh for J=1
-      double getLambdaSensitivity(int gradNumber);// update the dLambdadh for J>1
-      bool computeSensitivityAtEachIteration();// A key that return 1 for loadControl and 2 for DisplacementControl
-     // int newStepSens(int gradIndex);
-      ////////////////////Sensitivity End/////////////////////////////////////
-
+      int computeSensitivities(void);
 
    protected:
+      int getLoadFactorSensitivity(const Vector &v, const Vector &uhat,
+				   const Vector &startU, double startLambda,
+				   double &dLambda);
 
-      double dlambdadh; // deltaLambdaI1 for the first iteration J=1
-      double Dlambdadh;// deltaLambdaIJ: for J>1
-      double dLambda;
-  //double calldLambda1dh;//Abbas
-  //  int CallParam;
-  
-          //  IncrementalIntegrator *K_newStep;
    private:
       int findTerms(Domain *domain);
 
@@ -110,32 +89,14 @@ class DisplacementControl : public StaticIntegrator
       EquationTerms theTerms; // the dof being followed in terms of the equations
       bool imposed;         // it follows a support too, which the equations do not have
       double target;        // the displacement at the end of the step
-      Vector *deltaUhat, *deltaUbar, *deltaU,*phat,*deltaUstep,*dphatdh;
-      //  Vector *deltaUhat_newStep ;
-      Vector *dLAMBDAdh; 
-      ///////////////////////////////////////Abbas/////////////////////////////////////////
-      // Pointers used for sensitivity analysis
-      Vector  *dUhatdh,*dUIJdh, *Residual,*Residual2, *sensU,*d_deltaU_dh ;
-      // the created pointers shown above are
-      // *dUhatdh     : The derivative of the tangent displacement w/r to parameter h
-      // *sensU       : Displacement sensitivity using displacement control scheme
-      // *d_deltaU_dh : The derivative of the residual displacement
-      // *dUIJdh      : The sensitivity of the residual displacement
-      // *Residual    : the residual forces that are required to obtain the dLambdadh
-      // *Residual2   : the residual forces required to obtain dUdh
-
-      // the reference load vector
-      double deltaLambdaStep, currentLambda;  // dLambda(i) & current value of lambda  
-      double dLambdaStepDh ;//Abbas
+      Vector *deltaUhat, *deltaUbar, *deltaU;
+      Vector *phat;         // the reference load vector
+      Vector *deltaUstep;
+      double deltaLambdaStep, currentLambda;  // dLambda(i) & current value of lambda
       int specNumIncrStep, numIncrLastStep; // Jd & J(i-1) 
       double minIncrement, maxIncrement; // min/max values of deltaU at (i)
 
       int tangFlag;
-
-      // adding sensitivity
-      int gradNumber;
-      int sensitivityFlag;
-      FE_Element *theEle;
 };
 
 #endif

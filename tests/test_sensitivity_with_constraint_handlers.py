@@ -4,6 +4,9 @@ except ModuleNotFoundError:
    import openseespy.opensees as ops
 import pytest
 
+# Response sensitivities with each constraint handler. Lagrange and Penalty put
+# elements of their own into the model for the supports and the ties, and Auto
+# for the ties:
 #   - they have no Element whose sensitivity could be asked for or committed,
 #     and a Lagrange multiplier has no Node to keep one: the analysis ended the
 #     program;
@@ -133,6 +136,8 @@ def parameter(name):
    ('E', ('LoadControl', 0.5)),
    ('load', ('LoadControl', 0.5)),
    ('E', ('HarmonicSteadyState', 0.5, 1.0)),
+   ('load', ('HarmonicSteadyState', 0.5, 1.0)),
+   ('load', ('DisplacementControl', 13, 3, -1e-3)),
 ], ids=lambda x: x if isinstance(x, str) else x[0])
 @pytest.mark.parametrize('ties', ['none', 'floor', 'rigid link'])
 @pytest.mark.parametrize('handler', HANDLERS.values(), ids=HANDLERS.keys())

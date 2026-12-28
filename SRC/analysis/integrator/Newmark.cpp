@@ -764,6 +764,7 @@ Newmark::formSensitivityRHS(int passedGradNumber)
     while((loadPatternPtr = thePatterns()) != 0) {
 	time = theDomain->getCurrentTime();
 	loadPatternPtr->applyLoadSensitivity(time);
+	loadPatternPtr->applyLoadFactorSensitivity(gradNumber, time);
     }
 
     // Randomness in element/material contributions

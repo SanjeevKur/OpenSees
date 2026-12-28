@@ -2083,19 +2083,28 @@ Node::activateParameter(int passedParameterID)
 	return 0;
 }
 
+// Make room for numGrads parameters, a column each. The number changes when a
+// parameter is added in the middle of an analysis: the values of the others
+// stay, that of the new one starts from zero.
+static void
+sizeSensitivity(Matrix *&values, int numDOF, int numGrads)
+{
+  if (values != 0 && values->noRows() == numDOF && values->noCols() == numGrads)
+    return;
+
+  Matrix *sized = new Matrix(numDOF, numGrads);
+  if (values != 0 && values->noRows() == numDOF)
+    for (int j=0; j<numGrads && j<values->noCols(); j++)
+      for (int i=0; i<numDOF; i++)
+	(*sized)(i,j) = (*values)(i,j);
+  delete values;
+  values = sized;
+}
+
 int 
 Node::saveDispSensitivity(const Vector &v, int gradIndex, int numGrads)
 {
-  // If the sensitivity matrices are not already created:
-  if (dispSensitivity == 0) {
-    dispSensitivity = new Matrix( numberDOF, numGrads );
-  } 
-
-  if (dispSensitivity->noRows() != numberDOF ||
-      dispSensitivity->noCols() != numGrads) {
-    delete dispSensitivity;
-    dispSensitivity = new Matrix( numberDOF, numGrads );
-  }
+  sizeSensitivity(dispSensitivity, numberDOF, numGrads);
 
   //opserr << "Node::saveDispSens " << dispSensitivity->noRows() << ' ' << dispSensitivity->noCols() << endln;
   for (int i=0; i<numberDOF; i++ )
@@ -2107,10 +2116,7 @@ Node::saveDispSensitivity(const Vector &v, int gradIndex, int numGrads)
 int 
 Node::saveVelSensitivity(const Vector &vdot, int gradIndex, int numGrads)
 {
-  // If the sensitivity matrices are not already created:
-  if (velSensitivity == 0) {
-    velSensitivity = new Matrix( numberDOF, numGrads );
-  } 
+  sizeSensitivity(velSensitivity, numberDOF, numGrads);
 
   for (int i=0; i<numberDOF; i++ )
     (*velSensitivity)(i,gradIndex) = vdot(i);
@@ -2121,10 +2127,7 @@ Node::saveVelSensitivity(const Vector &vdot, int gradIndex, int numGrads)
 int 
 Node::saveAccelSensitivity(const Vector &vdotdot, int gradIndex, int numGrads)
 {
-  // If the sensitivity matrices are not already created:
-  if (accSensitivity == 0) {
-    accSensitivity = new Matrix( numberDOF, numGrads );
-  } 
+  sizeSensitivity(accSensitivity, numberDOF, numGrads);
 
   for (int i=0; i<numberDOF; i++ )
     (*accSensitivity)(i,gradIndex) = vdotdot(i);
@@ -2135,7 +2138,7 @@ Node::saveAccelSensitivity(const Vector &vdotdot, int gradIndex, int numGrads)
 double 
 Node::getDispSensitivity(int dof, int gradIndex)
 {
-  if (dispSensitivity != 0)
+  if (dispSensitivity != 0 && gradIndex < dispSensitivity->noCols())
     return (*dispSensitivity)(dof-1,gradIndex);
   else 
     return 0.0;
@@ -2144,7 +2147,7 @@ Node::getDispSensitivity(int dof, int gradIndex)
 double 
 Node::getVelSensitivity(int dof, int gradIndex)
 {
-  if (velSensitivity != 0)
+  if (velSensitivity != 0 && gradIndex < velSensitivity->noCols())
     return (*velSensitivity)(dof-1,gradIndex);
   else
     return 0.0;
@@ -2153,7 +2156,7 @@ Node::getVelSensitivity(int dof, int gradIndex)
 double 
 Node::getAccSensitivity(int dof, int gradIndex)
 {
-  if (accSensitivity != 0)
+  if (accSensitivity != 0 && gradIndex < accSensitivity->noCols())
     return (*accSensitivity)(dof-1,gradIndex);
   else
     return 0.0;

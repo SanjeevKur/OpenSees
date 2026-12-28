@@ -978,29 +978,42 @@ LoadPattern::getMotion(int tag)
 
 
 // AddingSensitivity:BEGIN ////////////////////////////////////
+double
+LoadPattern::getFactorSensitivity(double pseudoTime)
+{
+    if (theSeries == 0)
+	return 0.0;
+
+    // A pattern made constant (loadConst) keeps the load factor it had at
+    // the time it was frozen. This is the derivative for a parameter of the
+    // time series; that of the time itself is in applyLoadFactorSensitivity().
+    double derivative =
+	theSeries->getFactorSensitivity((isConstant != 0) ? pseudoTime : constantPseudoTime);
+
+    if (derivative != 0.0 &&
+	(theElementalLoads->getNumComponents() > 0 || theSPs->getNumComponents() > 0)) {
+	static bool warned = false;
+	if (!warned)
+	    opserr << "WARNING LoadPattern: the sensitivity to a parameter of a time series takes the nodal loads of the pattern only, not its element loads and imposed displacements" << endln;
+	warned = true;
+    }
+
+    return derivative*scaleFactor;
+}
+
 void
 LoadPattern::applyLoadSensitivity(double pseudoTime)
 {
-    // A pattern made constant (loadConst) keeps the load factor it had at
-    // the time it was frozen. Its derivative is the factor sensitivity of
-    // the time series at that time: zero for any parameter that is not a
-    // parameter of the time series.
     const double constantFactor = loadFactor;
 
     // P*dfactor/dh
-    if (theSeries != 0 && isConstant != 0) {
-	loadFactor = theSeries->getFactorSensitivity(pseudoTime);
-	loadFactor *= scaleFactor;
-    } else if (theSeries != 0) {
-	loadFactor = theSeries->getFactorSensitivity(constantPseudoTime);
-	loadFactor *= scaleFactor;
-    } else
-	loadFactor = 0.0;
+    loadFactor = this->getFactorSensitivity(pseudoTime);
 
     NodalLoad *nodLoad;
     NodalLoadIter &theNodalIter = this->getNodalLoads();
     while ((nodLoad = theNodalIter()) != 0)
-	nodLoad->applyLoad(loadFactor);
+	if (!nodLoad->isLoadConstant())
+	    nodLoad->applyLoad(loadFactor);
 
     // factor*dP/dh
     if (theSeries != 0 && isConstant != 0) {
@@ -1308,10 +1321,13 @@ LoadPattern::saveLoadFactorSensitivity(double dlambdadh, int gradIndex, int numG
     dLambdadh = new Vector(numGrads);
   }
 
-  if (dLambdadh == 0 || dLambdadh->Size() != numGrads) {
-    if (dLambdadh != 0)
-      delete dLambdadh;
-    dLambdadh = new Vector(numGrads);
+  // a parameter was added: the values of the others stay
+  if (dLambdadh->Size() != numGrads) {
+    Vector *sized = new Vector(numGrads);
+    for (int i=0; i<numGrads && i<dLambdadh->Size(); i++)
+      (*sized)(i) = (*dLambdadh)(i);
+    delete dLambdadh;
+    dLambdadh = sized;
   }
 
   if (gradIndex >= 0 && gradIndex < numGrads) {
@@ -1322,6 +1338,34 @@ LoadPattern::saveLoadFactorSensitivity(double dlambdadh, int gradIndex, int numG
     opserr << "LoadPattern::saveLoadFactorSensitivity -- gradIndex out of bounds" << endln;
     return -1;
   }
+}
+
+void
+LoadPattern::zeroLoadFactorSensitivity(void)
+{
+  if (dLambdadh != 0)
+    dLambdadh->Zero();
+}
+
+void
+LoadPattern::applyLoadFactorSensitivity(int gradIndex, double pseudoTime)
+{
+  // DisplacementControl or ArcLength have found the load factor, the pseudo
+  // time of the series, and with it dlambda/dh. From then on the load
+  // P*f(lambda) depends on the parameter by P*df/dlambda*dlambda/dh, where
+  // df/dlambda is taken as those integrators take it, over an increment of 1
+  double derivative = this->getLoadFactorSensitivity(gradIndex);
+  if (derivative == 0.0 || theSeries == 0)
+    return;
+
+  double time = (isConstant != 0) ? pseudoTime : constantPseudoTime;
+  derivative *= scaleFactor*(theSeries->getFactor(time + 1.0) - theSeries->getFactor(time));
+
+  NodalLoad *nodLoad;
+  NodalLoadIter &theNodalIter = this->getNodalLoads();
+  while ((nodLoad = theNodalIter()) != 0)
+    if (!nodLoad->isLoadConstant())
+      nodLoad->applyLoad(derivative);
 }
 
 double

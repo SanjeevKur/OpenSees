@@ -2294,6 +2294,12 @@ Domain::revertToStart(void)
 	elePtr->revertToStart();
     }
 
+    LoadPattern *thePattern;
+    LoadPatternIter &thePatterns = this->getLoadPatterns();
+    while ((thePattern = thePatterns()) != 0)
+	if (!thePattern->isLoadConstant())
+	    thePattern->zeroLoadFactorSensitivity();
+
     // ADDED BY TERJE //////////////////////////////////
     // invoke 'restart' on all recorders
     for (int i=0; i<numRecorders; i++) 
