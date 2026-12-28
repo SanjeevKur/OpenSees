@@ -27,11 +27,23 @@ ops.algorithm('Linear')
 ops.analysis('VariableTransient')
 
 
+ops.recorder('Node', '-file', 'example_variable_analysis_steps.out', '-time', '-node', 2, '-dof', 1, 'disp')
 ops.analyze(5, 0.0001, 0.00001, 0.001, 10)
 time = ops.getTime()
 print(f'time: ', ops.getTime())
-approx_vtime = 0.0001 + 0.001  # One step at target, then one step at maximum
+# The variable analysis ends at numSteps * dT = 0.0005: one step at the
+# target dT, then the step grows (up to dtMax) and the last step is the time
+# left, 0.0004 (it used to take a whole step of dtMax and end at 0.0011).
+approx_vtime = 0.0001 * 5
 assert 0.99 < time / approx_vtime < 1.01,  (time,  approx_vtime)
+ops.remove('recorders')
+with open('example_variable_analysis_steps.out') as f:
+    times = [float(line.split()[0]) for line in f if line.strip()]
+import os
+os.remove('example_variable_analysis_steps.out')
+# the variable analysis is active: two committed steps, not five
+assert len(times) == 2, times
+assert abs(times[0] - 0.0001) < 1e-12 and abs(times[1] - 0.0005) < 1e-12, times
 ops.setTime(0.0)
 # Can still run a non-variable analysis - since analyze function has multiple dispatch.
 ops.analyze(5, 0.0001)
