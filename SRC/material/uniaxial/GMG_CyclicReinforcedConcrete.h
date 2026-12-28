@@ -78,6 +78,8 @@ protected:
 
 private:
 
+	void setConstants(void);
+
 	void splineparam(double MtoRref, double dpeakpos, double dcappose, double dpeakneg, double dcapneg);
 
 	void spline_curve(double dirtag, double P0x, double P0y, double P4x, double P4y, double Krel, double Kun, double E, double x);

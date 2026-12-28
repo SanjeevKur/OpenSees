@@ -317,6 +317,9 @@ int HystereticAsym::recvSelf (int commitTag, Channel& theChannel,
    b1 = data(4);
    b2 = data(5);
    g = data(6);
+   // the constant the constructor computes from the parameters (a restored
+   // material came from the empty constructor with a = 0, and 1/a gave NaN)
+   a = (ka - kb) * 0.5 / fo;
    
    // State variables from last converged state
    Cstrain = data(7);

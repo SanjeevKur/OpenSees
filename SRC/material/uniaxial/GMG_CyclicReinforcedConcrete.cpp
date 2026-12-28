@@ -1404,6 +1404,32 @@ int GMG_CyclicReinforcedConcrete::revertToLastCommit(void)
 	return 0;
 }
 
+// the constants the properties give: set by revertToStart, and by recvSelf
+// (a restored material comes from the empty constructor without them)
+void GMG_CyclicReinforcedConcrete::setConstants(void)
+{
+	dypos = fypos / Kepos;
+	double drespos0 = dcappos + (frespos - fcappos) / Kdegpos;
+	dUpos = drespos0 + delUpos;
+	double dppos0 = dcappos - dypos;
+	dpcpos = drespos0 - dcappos;
+	ahardpos = ((fcappos - fypos) / dppos0) / Kepos;
+	adegpos = Kdegpos / Kepos;
+
+	dyneg = fyneg / Keneg;
+	double dresneg0 = dcapneg + (fresneg - fcapneg) / Kdegneg;
+	dUneg = dresneg0 + delUneg;
+	double dpneg0 = dcapneg - dyneg;
+	dpcneg = dresneg0 - dcapneg;
+	ahardneg = ((fcapneg - fyneg) / dpneg0) / Keneg;
+	adegneg = Kdegneg / Keneg;
+
+	Ed0pos = 0.0;
+	Ed1pos = Ed0pos + fabs(0.5 * fypos * dypos) + (0.5 * fabs(fypos + fcappos) * fabs(dppos0)) + (0.5 * fabs(fcappos + frespos) * fabs(dpcpos)) + 0.5 * fabs(frespos) * fabs(frespos / Kdegpos);
+	Ed0neg = 0.0;
+	Ed1neg = Ed0neg + (0.5 * fabs(fyneg * dyneg)) + (0.5 * fabs(fyneg + fcapneg) * fabs(dpneg0)) + (0.5 * fabs(fcapneg + fresneg) * fabs(dpcneg)) + 0.5 * fabs(fresneg) * fabs(fresneg / Kdegneg);
+}
+
 int GMG_CyclicReinforcedConcrete::revertToStart(void)
 {
   //commitCalledOnce = 0;
@@ -1416,21 +1442,11 @@ int GMG_CyclicReinforcedConcrete::revertToStart(void)
 	flagstop = Cflagstop = 0;
 	flagcap = Cflagcap = 0;
 
-	dypos = fypos / Kepos;
+	this->setConstants();
 	drespos = dcappos + (frespos - fcappos) / Kdegpos;
-	dUpos = drespos + delUpos;
 	dppos = dcappos - dypos;
-	dpcpos = drespos - dcappos;
-	ahardpos = ((fcappos - fypos) / dppos) / Kepos;
-	adegpos = Kdegpos / Kepos;
-
-	dyneg = fyneg / Keneg;
 	dresneg = dcapneg + (fresneg - fcapneg) / Kdegneg;
-	dUneg = dresneg + delUneg;
 	dpneg = dcapneg - dyneg;
-	dpcneg = dresneg - dcapneg;
-	ahardneg = ((fcapneg - fyneg) / dpneg) / Keneg;
-	adegneg = Kdegneg / Keneg;
 
 	dpeakmax = Cdpeakmax = dpealmax_bench = Cdpealmax_bench = dypos;
 	dpeakmin = Cdpeakmin = dpeakmin_bench = Cdpeakmin_bench = dyneg;
@@ -1438,8 +1454,6 @@ int GMG_CyclicReinforcedConcrete::revertToStart(void)
 	ffmin = Cffmin = fyneg;
 
 	foffpos = fcappos - Kdegpos * dcappos;
-	Ed0pos = 0.0;
-	Ed1pos = Ed0pos + fabs(0.5 * fypos * dypos) + (0.5 * fabs(fypos + fcappos) * fabs(dppos)) + (0.5 * fabs(fcappos + frespos) * fabs(dpcpos)) + 0.5 * fabs(frespos) * fabs(frespos / Kdegpos);
 	Ed0pos_hard = 0.0;
 	Ed1pos_hard = Ed0pos_hard + abs(fypos * dypos * (Ref_Energy_Coe - 1)) + abs(fypos * dypos) / 2.0;
 	dmgSpos = CdmgSpos = 0.0;
@@ -1448,8 +1462,6 @@ int GMG_CyclicReinforcedConcrete::revertToStart(void)
 	Eposnorm = CEposnorm = 0.0;
 
 	foffneg = fcapneg - Kdegneg * dcapneg;
-	Ed0neg = 0.0;
-	Ed1neg = Ed0neg + (0.5 * fabs(fyneg * dyneg)) + (0.5 * fabs(fyneg + fcapneg) * fabs(dpneg)) + (0.5 * fabs(fcapneg + fresneg) * fabs(dpcneg)) + 0.5 * fabs(fresneg) * fabs(fresneg / Kdegneg);
 	Ed0neg_hard = 0.0;
 	Ed1neg_hard = Ed0neg_hard + (abs(fyneg * dyneg * (Ref_Energy_Coe - 1)) + abs(fyneg * dyneg) / 2.0);
 	dmgSneg = CdmgSneg = 0.0;
@@ -1527,7 +1539,7 @@ int
 GMG_CyclicReinforcedConcrete::sendSelf(int cTag, Channel &theChannel)
 {
 	int res = 0;
-	static Vector data(180);
+	static Vector data(184);
 	data(0) = this->getTag();
 
 	// Monotonic Backbone
@@ -1728,6 +1740,12 @@ GMG_CyclicReinforcedConcrete::sendSelf(int cTag, Channel &theChannel)
 	data(177) = Ed1pos_hard;
 	data(178) = Ed0neg_hard;
 	data(179) = Ed1neg_hard;
+	// values a step leaves for the later ones, without a committed copy: the
+	// sign of the first yield and the spline parameters
+	data(180) = BenMark;
+	data(181) = Krel;
+	data(182) = Kun;
+	data(183) = E;
 
 	res = theChannel.sendVector(this->getDbTag(), cTag, data);
 	if (res < 0)
@@ -1740,7 +1758,7 @@ GMG_CyclicReinforcedConcrete::recvSelf(int cTag, Channel &theChannel,
 	FEM_ObjectBroker &theBroker)
 {
 	int res = 0;
-	static Vector data(180);
+	static Vector data(184);
 	res = theChannel.recvVector(this->getDbTag(), cTag, data);
 
 	if (res < 0) {
@@ -1947,7 +1965,12 @@ GMG_CyclicReinforcedConcrete::recvSelf(int cTag, Channel &theChannel,
 		Ed1pos_hard = data(177);
 		Ed0neg_hard = data(178);
 		Ed1neg_hard = data(179);
-		  
+		BenMark = data(180);
+		Krel = data(181);
+		Kun = data(182);
+		E = data(183);
+
+		this->setConstants();
 		this->revertToLastCommit();
 	}
 

@@ -175,7 +175,10 @@ OPS_SteelDRC()
 // Material Constructors and destructor
 // Simplest class constructor, used to generate copy of the object
 SteelDRC::SteelDRC(int tag)
-	:UniaxialMaterial(tag, MAT_TAG_SteelDRC)
+	:UniaxialMaterial(tag, MAT_TAG_SteelDRC),
+	fyEng(0.0), eshEng(0.0), fuEng(0.0), fyN(0.0), eyN(0.0), E(0.0), euN(0.0), fuN(0.0),
+	eshN(0.0), Psh(0.0), eftN(0.0), omegaF(0.0), bauschFlag(0), Etflag(0),
+	C_visc(0.0), alpha(0.0), Dfu(0.0)
 {
 	// To initialize variables
 	this->revertToStart();
@@ -673,8 +676,8 @@ SteelDRC::sendSelf(int cTag, Channel &theChannel)
 {
 	int res = 0;
 	int index = 0;
-	static Vector data(85);
-	
+	static Vector data(102);
+
 	data(index++) = this->getTag();
 	data(index++) = Teps;
 	data(index++) = Ceps;
@@ -762,6 +765,25 @@ SteelDRC::sendSelf(int cTag, Channel &theChannel)
 	data(index++) = commitStrainRate;
 	data(index++) = commitStress;
 	data(index++) = commitTangent;
+	// the material properties (the restored material comes from the empty
+	// constructor, which has none of them)
+	data(index++) = fyEng;
+	data(index++) = fuEng;
+	data(index++) = E;
+	data(index++) = omegaF;
+	data(index++) = bauschFlag;
+	data(index++) = Etflag;
+	data(index++) = eyN;
+	data(index++) = fyN;
+	data(index++) = euN;
+	data(index++) = fuN;
+	data(index++) = eshN;
+	data(index++) = Psh;
+	data(index++) = eftN;
+	data(index++) = eshEng;
+	data(index++) = C_visc;
+	data(index++) = alpha;
+	data(index++) = Dfu;
 
 	res = theChannel.sendVector(this->getDbTag(), cTag, data);
 	if (res < 0)
@@ -775,7 +797,7 @@ SteelDRC::recvSelf(int cTag, Channel &theChannel,
 FEM_ObjectBroker &theBroker)
 {
 	int res = 0;
-	static Vector data(85);
+	static Vector data(102);
 	res = theChannel.recvVector(this->getDbTag(), cTag, data);
 	if (res < 0)
 		opserr << "SteelDRC::recvSelf() - failed to recv data\n";
@@ -869,6 +891,23 @@ FEM_ObjectBroker &theBroker)
 		commitStrainRate = data(index++);
 		commitStress = data(index++);
 		commitTangent = data(index++);
+		fyEng = data(index++);
+		fuEng = data(index++);
+		E = data(index++);
+		omegaF = data(index++);
+		bauschFlag = (int)data(index++);
+		Etflag = (int)data(index++);
+		eyN = data(index++);
+		fyN = data(index++);
+		euN = data(index++);
+		fuN = data(index++);
+		eshN = data(index++);
+		Psh = data(index++);
+		eftN = data(index++);
+		eshEng = data(index++);
+		C_visc = data(index++);
+		alpha = data(index++);
+		Dfu = data(index++);
 
 		trialStrain = commitStrain;
 		trialStrainRate = commitStrainRate;

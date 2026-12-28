@@ -360,8 +360,8 @@ int ConcretewBeta::sendSelf(int commitTag, Channel &theChannel)
 	data(5) = fcres;
 	data(6) = ecres;
 	data(7) = fct;
-	data(8) = ftres;
-	data(9) = etres;
+	data(8) = ftint;
+	data(9) = etint;
 	data(10) = ftres;
 	data(11) = etres;
 	data(12) = E0;
@@ -428,9 +428,6 @@ int ConcretewBeta::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker
 		fcc = data(13);
 		ecc = data(14);
 
-		// Extra saved stuff
-		this->updateStoredValues();
-
 		// History variables from last converged state
 		CMaxStrainCompr = data(20);
 		CMaxStressCompr = data(21);
@@ -452,6 +449,9 @@ int ConcretewBeta::recvSelf(int commitTag, Channel &theChannel, FEM_ObjectBroker
 		bres = data(33);
 		etbres = data(34);
 		M = data(35);
+
+		// Extra saved stuff (after alpha and M, which it uses)
+		this->updateStoredValues();
 
 		// Set trial state variables
 		this->revertToLastCommit();

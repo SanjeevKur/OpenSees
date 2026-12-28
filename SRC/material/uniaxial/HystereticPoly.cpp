@@ -331,6 +331,16 @@ int HystereticPoly::recvSelf (int commitTag, Channel& theChannel,
    // New variables
    tol = data(9);
 
+   // the constants the constructor computes from the parameters (a restored
+   // material came from the empty constructor without them)
+   uo = 0.5*(pow((k1-k2)/tol, (1/a))-1);
+   Fbar = 0.5*(k1 - k2)*(pow(1+2*uo, (1-a))-1) / (1 - a);
+   k12 = k1 - k2;
+   Uoa = pow(1 + 2 * uo, 1 - a);
+   am1 = 1 / (1 - a);
+   Uo = 1 + 2 * uo;
+   a1 = 1 - a;
+
       // Copy converged state values into trial values
       Tstrain = Cstrain;
       Tstress = Cstress;

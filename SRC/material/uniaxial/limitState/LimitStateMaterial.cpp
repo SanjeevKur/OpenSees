@@ -438,6 +438,8 @@ mom1n(0.0), rot1n(0.0), mom2n(0.0), rot2n(0.0), mom3n(0.0), rot3n(0.0)
 	theCurve = 0;
 	curveType = 0;
 	degrade = 0;
+	CstateFlag = 0;
+	Ploss = 0.0;
 
 	// Store original input parameters
 	pinchX_orig = 0.0;
@@ -1004,9 +1006,17 @@ int
 LimitStateMaterial::sendSelf(int commitTag, Channel &theChannel)
 {
   int res = 0;
-  
-  static Vector data(27);
-  
+
+  // the limit curves cannot send themselves: a material sent without its
+  // curve would come back as a material without one
+  if (theCurve != 0) {
+    opserr << "LimitStateMaterial::sendSelf() - material " << this->getTag()
+	   << " has a limit curve, and a limit curve cannot be sent\n";
+    return -1;
+  }
+
+  static Vector data(46);
+
   data(0) = this->getTag();
   data(1) = mom1p;
   data(2) = rot1p;
@@ -1034,6 +1044,27 @@ LimitStateMaterial::sendSelf(int commitTag, Channel &theChannel)
   data(24) = Cstress;
   data(25) = Cstrain;
   data(26) = Ttangent;
+  // what the constructor computed or kept (revertToStart uses the input
+  // values and the constructor type)
+  data(27) = energyA;
+  data(28) = constructorType;
+  data(29) = mom1p_orig;
+  data(30) = rot1p_orig;
+  data(31) = mom2p_orig;
+  data(32) = rot2p_orig;
+  data(33) = mom3p_orig;
+  data(34) = rot3p_orig;
+  data(35) = mom1n_orig;
+  data(36) = rot1n_orig;
+  data(37) = mom2n_orig;
+  data(38) = rot2n_orig;
+  data(39) = mom3n_orig;
+  data(40) = rot3n_orig;
+  data(41) = pinchX_orig;
+  data(42) = pinchY_orig;
+  data(43) = damfc1_orig;
+  data(44) = damfc2_orig;
+  data(45) = beta_orig;
 
   res = theChannel.sendVector(this->getDbTag(), commitTag, data);
   if (res < 0) 
@@ -1049,7 +1080,7 @@ LimitStateMaterial::recvSelf(int commitTag, Channel &theChannel,
 {
   int res = 0;
   
-  static Vector data(27);
+  static Vector data(46);
   res = theChannel.recvVector(this->getDbTag(), commitTag, data);
   
   if (res < 0) {
@@ -1084,6 +1115,33 @@ LimitStateMaterial::recvSelf(int commitTag, Channel &theChannel,
     Cstress = data(24);
     Cstrain = data(25);
     Ttangent = data(26);
+    energyA = data(27);
+    constructorType = int(data(28));
+    mom1p_orig = data(29);
+    rot1p_orig = data(30);
+    mom2p_orig = data(31);
+    rot2p_orig = data(32);
+    mom3p_orig = data(33);
+    rot3p_orig = data(34);
+    mom1n_orig = data(35);
+    rot1n_orig = data(36);
+    mom2n_orig = data(37);
+    rot2n_orig = data(38);
+    mom3n_orig = data(39);
+    rot3n_orig = data(40);
+    pinchX_orig = data(41);
+    pinchY_orig = data(42);
+    damfc1_orig = data(43);
+    damfc2_orig = data(44);
+    beta_orig = data(45);
+
+    // the envelope slopes from the backbone, as the constructor sets them
+    // (a material without a limit curve: one with a curve is not sent)
+    this->setEnvelope();
+    Eelasticp = E1p;
+    Eelasticn = E1n;
+    CstateFlag = 0;
+    Ploss = 0.0;
 
     // set the trial values
     TrotMax = CrotMax;
