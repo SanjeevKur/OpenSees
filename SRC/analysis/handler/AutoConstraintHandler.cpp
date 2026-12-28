@@ -438,6 +438,15 @@ AutoConstraintHandler::handle(const ID* nodesLast)
 			// just a regular element .. create an FE_Element for it & add to AnalysisModel
 			fePtr = new FE_Element(numFeEle++, elePtr);
 			theModel->addFE_Element(fePtr);
+
+			// keep those with an SP constrained node, see applyLoad()
+			const ID& nodes = elePtr->getExternalNodes();
+			for (int i = 0; i < nodes.Size(); i++) {
+				if (sp_map.count(nodes(i)) > 0) {
+					theFEs.push_back(fePtr);
+					break;
+				}
+			}
 		}
 	}
 
@@ -527,6 +536,7 @@ AutoConstraintHandler::clearAll(void)
 	// reset the TransformationDOF_Group vector
 	// don't delete the pointer inside the vector (owned by the model)
 	theDOFs.clear();
+	theFEs.clear();
 
 	// for the nodes reset the DOF_Group pointers to 0
 	Domain* theDomain = this->getDomainPtr();
@@ -580,6 +590,12 @@ AutoConstraintHandler::applyLoad(void)
 		theDOFs[numDOF - i]->enforceSPs(1);
 	for (std::size_t i = 1; i <= numDOF; i++)
 		theDOFs[numDOF - i]->enforceSPs(0);
+
+	// the elements take the imposed displacements now, as with the
+	// TransformationConstraintHandler: the next increment replaces this one
+	for (FE_Element* fe : theFEs)
+		fe->updateElement();
+
 	return 0;
 }
 
