@@ -217,7 +217,13 @@ Concrete02Thermal::setTrialStrain(double trialStrain, double FiberTemperature, d
     // calculate the intersection of the current reloading slope Er 
     // with the zero stress axis (variable ept) (Eq. 2.36 in EERC Report) 
     
-    double er = (sigmm - sigmr) / (ecmin - epsr);
+    // Point R is on the line with slope ec0 through the origin. Before any
+    // compression (ecmin = 0) this line is the reloading line, for every R,
+    // also when R is the origin itself and the quotient is 0/0
+
+    double er = ec0;
+    if (ecmin < 0.0)
+      er = (sigmm - sigmr) / (ecmin - epsr);
     double ept = ecmin - sigmm / er;
     
     if (eps <= ept) {

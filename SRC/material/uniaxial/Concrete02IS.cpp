@@ -224,7 +224,13 @@ Concrete02IS::setTrialStrain(double trialStrain, double strainRate)
     // calculate the intersection of the current reloading slope Er 
     // with the zero stress axis (variable ept) (Eq. 2.36 in EERC Report) 
     
-    double er = (sigmm - sigmr) / (ecmin - epsr);
+    // Point R is on the line with slope ec0 through the origin. Before any
+    // compression (ecmin = 0) this line is the reloading line, for every R,
+    // also when R is the origin itself and the quotient is 0/0
+
+    double er = ec0;
+    if (ecmin < 0.0)
+      er = (sigmm - sigmr) / (ecmin - epsr);
     double ept = ecmin - sigmm / er;
     
     if (eps <= ept) {
@@ -813,10 +819,15 @@ Concrete02IS::computeStressSensitivity(double depsdh, int gradIndex,
     this->Compr_EnvlpSensitivity(ecminP, decminPdh, dfc, depsc0, dfcu, depscu,
 				 dE0, sigmm, dsigmm);
 
-    // reloading slope and its intersection with the zero stress axis
-    double er = (sigmm - sigmr) / (ecminP - epsr);
-    double der = ((dsigmm - dsigmr) - er * (decminPdh - depsr))
-      / (ecminP - epsr);
+    // reloading slope and its intersection with the zero stress axis;
+    // the slope is ec0 before any compression, as in setTrialStrain
+    double er = ec0;
+    double der = dec0;
+    if (ecminP < 0.0) {
+      er = (sigmm - sigmr) / (ecminP - epsr);
+      der = ((dsigmm - dsigmr) - er * (decminPdh - depsr))
+	/ (ecminP - epsr);
+    }
     double ept = ecminP - sigmm / er;
     double dept_dh = decminPdh - dsigmm / er + sigmm * der / (er * er);
 
