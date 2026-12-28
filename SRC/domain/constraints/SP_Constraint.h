@@ -58,6 +58,9 @@ class SP_Constraint : public DomainComponent
     virtual double getValue(void);
     virtual double getInitialValue(void);
     virtual bool isHomogeneous(void) const;
+    // the acceleration imposed at the time last applied; false if the
+    // constraint knows only its displacement, accel is then 0
+    virtual bool getAcceleration(double &accel);
     virtual void setLoadPatternTag(int loadPaternTag);
     virtual int  getLoadPatternTag(void) const;
     

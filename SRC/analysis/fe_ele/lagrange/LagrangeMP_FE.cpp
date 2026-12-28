@@ -284,6 +284,29 @@ LagrangeMP_FE::getResidual(Integrator *theNewIntegrator)
 
 
 
+const Vector *
+LagrangeMP_FE::getAccelResidual(const Vector &x)
+{
+    const ID &constrained = theMP->getConstrainedDOFs();
+    const ID &retained = theMP->getRetainedDOFs();
+    const Vector &accelC = theConstrainedNode->getTrialAccel();
+    const Vector &accelR = theRetainedNode->getTrialAccel();
+    int numC = constrained.Size();
+    int numNodal = numC + retained.Size();
+
+    // the multipliers come after the accelerations of the nodes
+    Vector accel(myID.Size());
+    for (int i=0; i<numC; i++)
+	accel(i) = accelC(constrained(i));
+    for (int i=0; i<retained.Size(); i++)
+	accel(numC+i) = accelR(retained(i));
+    for (int i=numNodal; i<myID.Size(); i++)
+	accel(i) = x(myID(i));
+
+    resid->addMatrixVector(0.0, this->getTangent(0), accel, -1.0);
+    return resid;
+}
+
 const Vector &
 LagrangeMP_FE::getTangForce(const Vector &disp, double fact)
 {

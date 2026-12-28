@@ -63,6 +63,7 @@ OBJS       = AlphaOS.o \
     TRBDF3.o \
 	WilsonTheta.o \
 	GimmeMCK.o \
+	StartAcceleration.o \
 	HarmonicSteadyState.o
 
 all:         $(OBJS)

@@ -2263,6 +2263,28 @@ int OPS_resetModel()
     return 0;
 }
 
+int OPS_startAcceleration()
+{
+    if (cmds == 0) return 0;
+    DirectIntegrationAnalysis* theAnalysis = cmds->getTransientAnalysis();
+    if (theAnalysis == 0)
+	theAnalysis = cmds->getVariableAnalysis();
+
+    if (theAnalysis == 0) {
+	opserr << "WARNING startAcceleration - define a transient analysis first\n";
+	return -1;
+    }
+
+    int result = theAnalysis->startAcceleration();
+    int numdata = 1;
+    if (OPS_SetIntOutput(&numdata, &result, true) < 0) {
+	opserr << "WARNING startAcceleration - failed to set output\n";
+	return -1;
+    }
+
+    return 0;
+}
+
 int OPS_initializeAnalysis()
 {
     if (cmds == 0) return 0;

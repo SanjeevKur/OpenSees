@@ -251,6 +251,23 @@ LagrangeEQ_FE::getResidual(Integrator *theNewIntegrator)
 
 
 
+const Vector *
+LagrangeEQ_FE::getAccelResidual(const Vector &x)
+{
+    const ID &retained = theEQ->getRetainedDOFs();
+    int numNodal = 1 + retained.Size();
+
+    // the multiplier comes after the accelerations of the nodes
+    Vector accel(numNodal + 1);
+    accel(0) = theConstrainedNode->getTrialAccel()(theEQ->getConstrainedDOFs());
+    for (int i=0; i<retained.Size(); i++)
+	accel(1+i) = theRetainedNode[i]->getTrialAccel()(retained(i));
+    accel(numNodal) = x(myID(numNodal));
+
+    resid->addMatrixVector(0.0, this->getTangent(0), accel, -1.0);
+    return resid;
+}
+
 const Vector &
 LagrangeEQ_FE::getTangForce(const Vector &disp, double fact)
 {

@@ -74,6 +74,10 @@ class DirectIntegrationAnalysis: public TransientAnalysis
     int initialize(void);
     int domainChanged(void);
 
+    // gives the nodes the accelerations that the equation of motion has at the
+    // present state, from which the integrator then starts
+    int startAcceleration(void);
+
     int setNumberer(DOF_Numberer &theNumberer);    
     int setAlgorithm(EquiSolnAlgo &theAlgorithm);
     int setIntegrator(TransientIntegrator &theIntegrator);

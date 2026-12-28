@@ -587,6 +587,14 @@ static int Tcl_ops_reset(ClientData clientData, Tcl_Interp *interp, int argc,   
     return TCL_OK;
 }
 
+static int Tcl_ops_startAcceleration(ClientData clientData, Tcl_Interp *interp, int argc,   TCL_Char **argv) {
+    wrapper->resetCommandLine(argc, 1, argv);
+
+    if (OPS_startAcceleration() < 0) return TCL_ERROR;
+
+    return TCL_OK;
+}
+
 static int Tcl_ops_initialize(ClientData clientData, Tcl_Interp *interp, int argc,   TCL_Char **argv) {
     wrapper->resetCommandLine(argc, 1, argv);
 
@@ -1796,6 +1804,7 @@ TclWrapper::addOpenSeesCommands(Tcl_Interp* interp)
     addCommand(interp,"fixY", &Tcl_ops_fixY);
     addCommand(interp,"fixZ", &Tcl_ops_fixZ);
     addCommand(interp,"reset", &Tcl_ops_reset);
+    addCommand(interp,"startAcceleration", &Tcl_ops_startAcceleration);
     addCommand(interp,"initialize", &Tcl_ops_initialize);
     addCommand(interp,"getLoadFactor", &Tcl_ops_getLoadFactor);
     addCommand(interp,"build", &Tcl_ops_build);
