@@ -41,12 +41,16 @@
 #include <LinearSOE.h>
 #include <AnalysisModel.h>
 #include <Vector.h>
+#include <Matrix.h>
+#include <ID.h>
 #include <DOF_Group.h>
 #include <Channel.h>
 #include <FEM_ObjectBroker.h>
 
 #include <Domain.h>
 #include <Node.h>
+#include <SP_Constraint.h>
+#include <SP_ConstraintIter.h>
 #include <FE_Element.h>
 #include <FE_EleIter.h>
 #include <DOF_Group.h>
@@ -63,6 +67,48 @@ StaticIntegrator::StaticIntegrator(int clasTag)
 
 StaticIntegrator::~StaticIntegrator()
 {
+}
+
+StaticIntegrator::EquationTerms
+StaticIntegrator::getTerms(Domain &theDomain, Node &theNode, int dof, bool &imposed)
+{
+  imposed = false;
+  EquationTerms terms;
+  DOF_Group *theGroup = theNode.getDOF_GroupPtr();
+  if (theGroup == 0)
+    return terms;
+  const ID &id = theGroup->getID();
+  const Matrix *T = theGroup->getT();
+
+  if (T == 0) {
+    if (dof >= 0 && dof < id.Size() && id(dof) >= 0)
+      terms.push_back(std::make_pair(id(dof), 1.0));
+  } else if (dof >= 0 && dof < T->noRows()) {
+    // a dof with a support does not move, although it is tied
+    SP_ConstraintIter &theSPs = theDomain.getDomainAndLoadPatternSPs();
+    SP_Constraint *theSP;
+    while ((theSP = theSPs()) != 0)
+      if (theSP->getNodeTag() == theNode.getTag() && theSP->getDOF_Number() == dof)
+	return terms;
+    for (int j=0; j<T->noCols() && j<id.Size(); j++)
+      if ((*T)(dof,j) != 0.0) {
+	if (id(j) >= 0)
+	  terms.push_back(std::make_pair(id(j), (*T)(dof,j)));
+	else
+	  imposed = true;
+      }
+  }
+
+  return terms;
+}
+
+double
+StaticIntegrator::sumTerms(const EquationTerms &terms, const Vector &x)
+{
+  double sum = 0.0;
+  for (size_t i=0; i<terms.size(); i++)
+    sum += terms[i].second*x(terms[i].first);
+  return sum;
 }
 
 int

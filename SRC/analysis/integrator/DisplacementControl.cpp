@@ -136,7 +136,7 @@ DisplacementControl::DisplacementControl(int node, int dof,
 					 double min, double max, int tang) 
 :StaticIntegrator(INTEGRATOR_TAGS_DisplacementControl),
    theNode(node), theDof(dof), theIncrement(increment), theDomain(domain),
-   theDofID(-1),
+   imposed(false), target(0.0),
    deltaUhat(0), deltaUbar(0), deltaU(0), deltaUstep(0),dUhatdh(0),
    phat(0), deltaLambdaStep(0.0), currentLambda(0.0), dLambdaStepDh(0.0),dUIJdh(0),Dlambdadh(0.0),
    specNumIncrStep(numIncr), numIncrLastStep(numIncr),
@@ -192,17 +192,21 @@ DisplacementControl::~DisplacementControl()
 DisplacementControl::newStep(void)
 {
 
-  if (theDofID == -1) {
-    opserr << "DisplacementControl::newStep() - dof is fixed or constrained (or domainChanged has not been called!)\n";
-    return -1;
-   }
-
    // get pointers to AnalysisModel and LinearSOE
    AnalysisModel *theModel = this->getAnalysisModel();
    LinearSOE *theLinSOE = this->getLinearSOE();    
    if (theModel == 0 || theLinSOE == 0) {
       opserr << "WARNING DisplacementControl::newStep() ";
       opserr << "No AnalysisModel or LinearSOE has been set\n";
+      return -1;
+   }
+
+   // at every step: the factors of a constraint may change with the time
+   if (this->findTerms(theModel->getDomainPtr()) < 0)
+      return -1;
+
+   if (theTerms.empty()) {
+      opserr << "DisplacementControl::newStep() - dof " << theDof+1 << " of node " << theNode << " is fixed\n";
       return -1;
    }
 
@@ -219,6 +223,8 @@ DisplacementControl::newStep(void)
       theIncrement = maxIncrement;
 
 
+   target = theDomain->getNode(theNode)->getDisp()(theDof) + theIncrement;
+
    // get the current load factor
    currentLambda = theModel->getCurrentDomainTime();
 
@@ -232,7 +238,7 @@ DisplacementControl::newStep(void)
 
    (*deltaUhat) = theLinSOE->getX();
    Vector &dUhat = *deltaUhat;// this is the Uft in the nonlinear lecture notes
-   double dUahat = dUhat(theDofID);// this is the component of the Uft in our nonlinear lecture notes
+   double dUahat = sumTerms(theTerms, dUhat);// this is the component of the Uft in our nonlinear lecture notes
 
    if (dUahat == 0.0) {
       opserr << "WARNING DisplacementControl::newStep() ";
@@ -299,8 +305,8 @@ int DisplacementControl::update(const Vector &dU)
 {
  //  opserr<<"Update: Start"<<endln;
 
-   if (theDofID == -1) {
-      opserr << "DisplacementControl::newStep() - domainChanged has not been called\n";
+   if (theTerms.empty()) {
+      opserr << "DisplacementControl::update() - newStep has not been called\n";
       return -1;
    } 
    AnalysisModel *theModel = this->getAnalysisModel();
@@ -312,8 +318,14 @@ int DisplacementControl::update(const Vector &dU)
       return -1;
    }
 
+   // the loads of this step may have changed the factors of a constraint
+   if (this->findTerms(theModel->getDomainPtr()) < 0)
+      return -1;
+
    (*deltaUbar) = dU; // have to do this as the SOE is gonna change
-   double dUabar = (*deltaUbar)(theDofID);//dUbar is the vector of residual displacement and dUabar is its component
+   double dUabar = sumTerms(theTerms, *deltaUbar);//dUbar is the vector of residual displacement and dUabar is its component
+   if (imposed) // an imposed displacement has moved the dof as well
+     dUabar += theModel->getDomainPtr()->getNode(theNode)->getTrialDisp()(theDof) - target;
     // opserr<<" DisplacementControl:: deltaUbar = "<<*deltaUbar<<endln; 
 
    // determine dUhat    
@@ -321,7 +333,7 @@ int DisplacementControl::update(const Vector &dU)
    theLinSOE->solve();
    (*deltaUhat) = theLinSOE->getX();    
 
-   double dUahat = (*deltaUhat)(theDofID);
+   double dUahat = sumTerms(theTerms, *deltaUhat);
    if (dUahat == 0.0) {
       opserr << "WARNING DisplacementControl::update() ";
       opserr << "dUahat is zero -- zero reference displacement at control node DOF\n";
@@ -537,21 +549,28 @@ DisplacementControl::domainChanged(void)
       return -1;
    }
 
-   // lastly we determine the id of the nodal dof
-   // EXTRA CODE TO DO SOME ERROR CHECKING REQUIRED
+   // lastly we determine the equations of the nodal dof
+   return this->findTerms(theDomain);
+}
 
-   Node *theNodePtr = theDomain->getNode(theNode);
+int
+DisplacementControl::findTerms(Domain *domain)
+{
+   theTerms.clear();
+
+   Node *theNodePtr = (domain != 0) ? domain->getNode(theNode) : 0;
    if (theNodePtr == 0) {
-      opserr << "DisplacementControl::domainChanged - no node\n";
+      opserr << "DisplacementControl - no node " << theNode << endln;
       return -1;
    }
 
-   DOF_Group *theGroup = theNodePtr->getDOF_GroupPtr();
-   if (theGroup == 0) {
-      return 0;
+   if (theDof < 0 || theDof >= theNodePtr->getNumberDOF()) {
+      opserr << "DisplacementControl - node " << theNode << " has no dof " << theDof+1 << endln;
+      return -1;
    }
-   const ID &theID = theGroup->getID();
-   theDofID = theID(theDof);
+
+   theTerms = getTerms(*domain, *theNodePtr, theDof, imposed);
+
    return 0;
 }
 
@@ -563,7 +582,7 @@ DisplacementControl::sendSelf(int cTag,
   data(0) = theNode;
   data(1) = theDof;
   data(2) = theIncrement;
-  data(3) = theDofID;
+  data(3) = 0.0; // free: the equations are found anew
   data(4) = deltaLambdaStep;
   data(5) = currentLambda;
   data(6) = specNumIncrStep;
@@ -593,7 +612,6 @@ DisplacementControl::recvSelf(int cTag,
   theNode = (int)data(0);
   theDof = (int)data(1);
   theIncrement = data(2);
-  theDofID = (int)data(3);
   deltaLambdaStep = data(4);
   currentLambda = data(5);
   specNumIncrStep = (int)data(6);
@@ -750,12 +768,12 @@ DisplacementControl::formdLambdaDh(int gradNumber)
   Vector &duHatdh=*dUhatdh;
 
   //the component of the duHatdh vector
-  double duHatdh_Comp=duHatdh(theDofID);
+  double duHatdh_Comp=sumTerms(theTerms, duHatdh);
 
   // call the deltaUhat component
   Vector &UFT=(*deltaUhat);
 
-  double UFT_Comp=UFT(theDofID);// cll the component of the dUhat again
+  double UFT_Comp=sumTerms(theTerms, UFT);// cll the component of the dUhat again
   if(UFT_Comp == 0.0)
     dlambdadh=0.0;// to avoid dividing by zero
   else
@@ -808,18 +826,18 @@ DisplacementControl::getLambdaSensitivity(int gradNumber)
   //  (*deltaUhat) = theLinSOE->getX();
  
    Vector &UFT=*deltaUhat;
-   double UFT_Comp=UFT(theDofID);
+   double UFT_Comp=sumTerms(theTerms, UFT);
 
    //call the derivative of the tangent displacement component (dUftdh).
    Vector &duHatdh=*dUhatdh;
-   double duHatdh_Comp=duHatdh(theDofID);
+   double duHatdh_Comp=sumTerms(theTerms, duHatdh);
 
    //Call the residual displacement component
    Vector &dufR=*deltaUbar;
-   double dufR_Comp=dufR(theDofID);
+   double dufR_Comp=sumTerms(theTerms, dufR);
 
    Vector &dufRdh=*dUIJdh;// component of the dUfrDh: derivative of the residual displacement
-   double dufRdh_Comp=dufRdh(theDofID);
+   double dufRdh_Comp=sumTerms(theTerms, dufRdh);
 
    if(UFT_Comp==0.0 )
      Dlambdadh=0.0;
