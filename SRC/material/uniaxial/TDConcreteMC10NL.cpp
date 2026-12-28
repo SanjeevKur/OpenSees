@@ -73,6 +73,7 @@
 #include <Domain.h> //Added by AMK to get current Domain time;
 #include <MaterialResponse.h>
 #include <Vector.h>
+#include <ID.h>
 
 
 	static int numTDConcreteMC10NL = 0;
@@ -137,41 +138,9 @@ TDConcreteMC10NL::TDConcreteMC10NL(int tag, double _fc, double _fcu, double _eps
   UniaxialMaterial(tag, MAT_TAG_TDConcreteMC10NL),
   fc(_fc), fcu(_fcu), epscu(_epscu), ft(_ft), Ec(_Ec), Ecm(_Ecm), beta(_beta), age(_age), epsba(_epsba), epsbb(_epsbb), epsda(_epsda), epsdb(_epsdb), phiba(_phiba), phibb(_phibb), phida(_phida), phidb(_phidb), tcast(_tcast), cem(_cem)
 {
-  ecminP = 0.0;
-  ecmaxP = 0.0; //ntosic
-  deptP = 0.0;
+  // the state of a new material (the same function as revertToStart)
+  this->setStartState();
 
-  //sigCr = fabs(sigCr); //ntosic: CHANGE?
-  eP = Ec; //Added by AMK
-  epsP = 0.0;
-  sigP = 0.0;
-  eps = 0.0;
-  sig = 0.0;
-	e = Ec; //Added by AMK
-	Et = Ec;
-	count = 0; //Added by AMK
-	epsInit = 0.0; //Added by AMK
-	sigInit = 0.0; //Added by AMK
-	eps_total = 0.0; //Added by AMK
-	epsP_total = 0.0; //Added by AMK
-	//ntosic: SPLIT INTO BASIC AND DRYING!
-	eps_m = 0.0; //Added by AMK
-	eps_crb = 0.0; //Added by ntosic
-	eps_crd = 0.0; //Added by ntosic
-	eps_shb = 0.0; //Added by ntosic
-	eps_shd = 0.0; //Added by ntosic
-	epsP_crb = 0.0; //Added by ntosic
-	epsP_crd = 0.0; //Added by ntosic
-	epsP_shb = 0.0; //Added by ntosic
-	epsP_shd = 0.0; //Added by ntosic
-	epsP_m = 0.0; //Added by AMK
-	
-	t_load = -1.0; //Added by AMK
-	crack_flag = 0;
-    iter = 0;
-	
-	
-	
 	//Change inputs into the proper sign convention: ntosic: changed
     fc = -fabs(fc);
     fcu = -fabs(fcu);
@@ -185,6 +154,8 @@ TDConcreteMC10NL::TDConcreteMC10NL(int tag, double _fc, double _fcu, double _eps
 TDConcreteMC10NL::TDConcreteMC10NL(void):
   UniaxialMaterial(0, MAT_TAG_TDConcreteMC10NL)
 {
+  iter = 0;
+  tCommitted = 0.0;
  
 }
 
@@ -199,6 +170,22 @@ TDConcreteMC10NL::getCopy(void)
   TDConcreteMC10NL *theCopy = new TDConcreteMC10NL(this->getTag(), fc, fcu, epscu, ft, Ec, Ecm, beta, age, epsba, epsbb, epsda, epsdb, phiba, phibb, phida, phidb, tcast, cem); //ntosic
   
   return theCopy;
+}
+
+void
+TDConcreteMC10NL::growHistory(int n)
+{
+  if ((int)TIME_i.size() >= n)
+    return;
+  // half as long again, so that a long analysis does not copy at every step
+  size_t m = (size_t)n + (size_t)n/2;
+  PHIB_i.resize(m, 0.0);
+  PHID_i.resize(m, 0.0);
+  E_i.resize(m, 0.0);
+  DSIG_i.resize(m, 0.0);
+  dsig_i.resize(m, 0.0);
+  TIME_i.resize(m, 0.0);
+  DTIME_i.resize(m, 0.0);
 }
 
 double
@@ -223,6 +210,7 @@ TDConcreteMC10NL::getCurrentTime(void)
 double
 TDConcreteMC10NL::setCreepBasicStrain(double time, double stress)
 {
+    this->growHistory(count + 1);
     double creepBasic;
     double runSum = 0.0;
     
@@ -242,6 +230,7 @@ TDConcreteMC10NL::setCreepBasicStrain(double time, double stress)
 double
 TDConcreteMC10NL::setCreepDryingStrain(double time, double stress)
 {
+	this->growHistory(count + 1);
 	double creepDrying;
 	double runSum = 0.0;
 
@@ -341,7 +330,7 @@ TDConcreteMC10NL::setTrialStrain(double trialStrain, double strainRate)
 
     	// Calculate creep and mechanical strain, assuming stress remains constant in a time step:
     	if (ops_Creep == 1) {
-        	if (fabs(t-TIME_i[count]) <= 0.0001) { //If t = t(i-1), use creep/shrinkage from last calculated time step
+        	if (t == tCommitted) { //If t = t(i-1), use creep/shrinkage from last calculated time step (the time has not moved)
             	eps_crb = epsP_crb; //ntosic
 				eps_crd = epsP_crd; //ntosic
             	eps_shb = epsP_shb; //ntosic
@@ -385,7 +374,11 @@ TDConcreteMC10NL::setTrialStrain(double trialStrain, double strainRate)
 		//opserr<<"\n   eps_m = "<<eps_m;
 		//opserr<<"\n   sig = "<<sig;
 	}
-    iter ++;
+    // an evaluation at the committed time (the update after a revert or a
+    // restore) is not an iteration of a new step: the creep and shrinkage of
+    // the next step are computed at its first evaluation
+    if (t != tCommitted)
+      iter ++;
 	return 0;
 }
 
@@ -500,6 +493,7 @@ TDConcreteMC10NL::commitState(void)
   ecmaxP = ecmax;
   deptP = dept;
   
+  this->growHistory(count + 2);
   dsig_i[count]=sig-sigP;
   /* 5/8/2013: commented the following lines so that the DSIG_i[count+1]=sig-sigP;*/
   //if (crack_flag == 1) {// DSIG_i will be different depending on how the fiber is cracked
@@ -530,6 +524,7 @@ TDConcreteMC10NL::commitState(void)
   
   
   TIME_i[count+1] = getCurrentTime();
+  tCommitted = getCurrentTime();
     
   eP = e;
   sigP = sig;
@@ -584,6 +579,9 @@ TDConcreteMC10NL::commitState(void)
 int 
 TDConcreteMC10NL::revertToLastCommit(void)
 {
+  // the trial state as after the last commit: the next evaluation is the
+  // first of its step
+  iter = 0;
   	eps_total = epsP_total; //Added by AMK;
     eps_shb = epsP_shb; //ntosic
 	eps_shd = epsP_shd; //ntosic
@@ -604,30 +602,84 @@ TDConcreteMC10NL::revertToLastCommit(void)
 int 
 TDConcreteMC10NL::revertToStart(void)
 {
-  ecminP = 0.0;
-  ecmaxP = 0.0; //ntosic
-  deptP = 0.0;
+  // the state of a new material, as the constructor sets it (revertToStart
+  // left the strains, flags, loading data and history of the analysis
+  // before, and counted the history from 1 with creep on)
+  this->setStartState();
+  return 0;
+}
 
-	eP = Ec;
+void
+TDConcreteMC10NL::setStartState(void)
+{
+  ecminP = 0.0;
+  ecmaxP = 0.0;
+  deptP = 0.0;
+  ecmin = 0.0;
+  ecmax = 0.0;
+  dept = 0.0;
+
+  eP = Ec;
   epsP = 0.0;
   sigP = 0.0;
   eps = 0.0;
   sig = 0.0;
-	e = Ec;
-  
-	if (ops_Creep==0) {
-		count = 0;
-	} else {
-		count = 1;
-	}
-	
-  return 0;
+  e = Ec;
+  Et = Ec;
+  count = 0;
+  epsInit = 0.0;
+  sigInit = 0.0;
+  eps_total = 0.0;
+  epsP_total = 0.0;
+  e_total = 0.0;
+  eP_total = 0.0;
+
+  eps_m = 0.0;
+  eps_crb = 0.0;
+  eps_crd = 0.0;
+  eps_shb = 0.0;
+  eps_shd = 0.0;
+  eps_T = 0.0;
+  epsP_crb = 0.0;
+  epsP_crd = 0.0;
+  epsP_shb = 0.0;
+  epsP_shd = 0.0;
+  epsP_m = 0.0;
+
+  t = 0.0;
+  t_load = -1.0;
+  phib_i = 0.0;
+  phid_i = 0.0;
+  crack_flag = 0;
+  crackP_flag = 0;
+  iter = 0;
+  tCommitted = 0.0;
+
+  // no history
+  PHIB_i.clear();
+  PHID_i.clear();
+  E_i.clear();
+  DSIG_i.clear();
+  dsig_i.clear();
+  TIME_i.clear();
+  DTIME_i.clear();
 }
 
 int 
 TDConcreteMC10NL::sendSelf(int commitTag, Channel &theChannel)
 {
-  static Vector data(26); //ntosic
+  // the history the creep sums read has count+1 entries: the step count goes
+  // first, so that recvSelf can size what follows
+  int numHist = count + 1;
+  this->growHistory(numHist);
+  static ID idata(1);
+  idata(0) = count;
+  if (theChannel.sendID(this->getDbTag(), commitTag, idata) < 0) {
+    opserr << "TDConcreteMC10NL::sendSelf() - failed to send the step count\n";
+    return -1;
+  }
+
+  Vector data(39 + 2*numHist + 1); //ntosic
   data(0) =fc;
   data(1) =fcu;
   data(2) = epscu;
@@ -654,6 +706,28 @@ TDConcreteMC10NL::sendSelf(int commitTag, Channel &theChannel)
   data(23) = this->getTag();
   data(24) = tcast;
   data(25) = count;
+  // the rest of the committed state (a restored material comes from the
+  // empty constructor, which sets none of it)
+  data(26) = crackP_flag;
+  data(27) = Et;
+  data(28) = epsP_crb;
+  data(29) = epsP_crd;
+  data(30) = epsP_shb;
+  data(31) = epsP_shd;
+  data(32) = epsP_m;
+  data(33) = epsP_total;
+  data(34) = epsInit;
+  data(35) = sigInit;
+  data(36) = t_load;
+  data(37) = phib_i;
+  data(38) = phid_i;
+  // the times and stress increments of the steps, which the creep sums read
+  for (int i = 0; i < numHist; i++) {
+    data(39 + 2*i) = TIME_i[i];
+    data(40 + 2*i) = DSIG_i[i];
+  }
+  // the committed time, after the history
+  data(39 + 2*numHist) = tCommitted;
 
   if (theChannel.sendVector(this->getDbTag(), commitTag, data) < 0) {
     opserr << "TDConcreteMC10NL::sendSelf() - failed to sendSelf\n";
@@ -666,8 +740,15 @@ int
 TDConcreteMC10NL::recvSelf(int commitTag, Channel &theChannel, 
 	     FEM_ObjectBroker &theBroker)
 {
+  static ID idata(1);
+  if (theChannel.recvID(this->getDbTag(), commitTag, idata) < 0) {
+    opserr << "TDConcreteMC10NL::recvSelf() - failed to receive the step count\n";
+    return -1;
+  }
+  int numHist = idata(0) + 1;
+  this->growHistory(numHist + 1);
 
-  static Vector data(26); //ntosic
+  Vector data(39 + 2*numHist + 1); //ntosic
 
   if (theChannel.recvVector(this->getDbTag(), commitTag, data) < 0) {
     opserr << "TDConcreteMC10NL::recvSelf() - failed to recvSelf\n";
@@ -700,11 +781,30 @@ TDConcreteMC10NL::recvSelf(int commitTag, Channel &theChannel,
   this->setTag(data(23));
   tcast = data(24);
   count = (int)data(25);
-  
-  e = eP;
-  sig = sigP;
-  eps = epsP;
-  
+  crackP_flag = (int)data(26);
+  Et = data(27);
+  epsP_crb = data(28);
+  epsP_crd = data(29);
+  epsP_shb = data(30);
+  epsP_shd = data(31);
+  epsP_m = data(32);
+  epsP_total = data(33);
+  epsInit = data(34);
+  sigInit = data(35);
+  t_load = data(36);
+  phib_i = data(37);
+  phid_i = data(38);
+  for (int i = 0; i < numHist; i++) {
+    TIME_i[i] = data(39 + 2*i);
+    DSIG_i[i] = data(40 + 2*i);
+  }
+  tCommitted = data(39 + 2*numHist);
+
+  // the trial state as after a commit
+  iter = 0;
+  this->revertToLastCommit();
+  crack_flag = crackP_flag;
+
   return 0;
 }
 
