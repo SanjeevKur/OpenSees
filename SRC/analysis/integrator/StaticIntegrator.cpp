@@ -41,14 +41,13 @@
 #include <LinearSOE.h>
 #include <AnalysisModel.h>
 #include <Vector.h>
-#include <Matrix.h>
-#include <ID.h>
 #include <DOF_Group.h>
 #include <Channel.h>
 #include <FEM_ObjectBroker.h>
 
 #include <Domain.h>
 #include <Node.h>
+#include <NodeIter.h>
 #include <SP_Constraint.h>
 #include <SP_ConstraintIter.h>
 #include <FE_Element.h>
@@ -57,16 +56,41 @@
 #include <DOF_GrpIter.h>
 #include <LoadPattern.h>
 #include <LoadPatternIter.h>
+#include <map>
 
 StaticIntegrator::StaticIntegrator(int clasTag)
- :IncrementalIntegrator(clasTag)
+ :IncrementalIntegrator(clasTag), ownPathStep(false)
 {
-   
+
     // for subclasses
 }
 
 StaticIntegrator::~StaticIntegrator()
 {
+
+}
+
+int
+StaticIntegrator::commit(void)
+{
+  AnalysisModel *theModel = this->getAnalysisModel();
+  Domain *theDomain = (theModel != 0) ? theModel->getDomainPtr() : 0;
+  if (theDomain == 0)
+    return this->IncrementalIntegrator::commit();
+
+  int result = this->IncrementalIntegrator::commit();
+  if (result >= 0)
+    pathStep.clear();                 // see commitPathStep()
+
+  return result;
+}
+
+int
+StaticIntegrator::revertToStart(void)
+{
+  pathStep.clear();
+  ownPathStep = false;
+  return 0;
 }
 
 StaticIntegrator::EquationTerms
@@ -122,6 +146,153 @@ double
 StaticIntegrator::getPredictorLoadNorm(int normType) const
 {
   return predictorLoad.Size() > 0 ? predictorLoad.pNorm(normType) : 0.0;
+}
+
+int
+StaticIntegrator::commitPathStep(const Vector *deltaUstep)
+{
+  int result = this->StaticIntegrator::commit();
+  if (result < 0 || deltaUstep == 0)
+    return result;
+
+  pathStep.resize(deltaUstep->Size());
+  for (int i=0; i<deltaUstep->Size(); i++)
+    pathStep[i] = (*deltaUstep)(i);
+  lastStart = thisStart;
+  ownPathStep = true;
+
+  return result;
+}
+
+int
+StaticIntegrator::pathDirection(const Vector &deltaUhat, const Vector &phat, bool startFromDeterminant, bool negative)
+{
+  LinearSOE *theSystem = this->getLinearSOE();
+  PathStart start;
+  start.determinant = (theSystem != 0) ? theSystem->getDeterminantSign() : 0;
+  start.work = ((phat^deltaUhat) < 0.0) ? -1 : 1;
+
+  if (negative || pathStep.empty() || (int)pathStep.size() != deltaUhat.Size()) {
+    // no step to go on from
+    if (startFromDeterminant && start.determinant != 0) {
+      start.direction = start.determinant;
+      for (size_t i=0; i<pathDOFs.size(); i++)
+	if (pathDOFs[i].second < 0)   // each multiplier changes the sign
+	  start.direction = -start.direction;
+    }
+    if (negative)
+      start.direction = -start.direction;
+
+  } else {
+    double along = 0.0;
+    for (int i=0; i<deltaUhat.Size(); i++)
+      along += pathStep[i]*deltaUhat(i);
+
+    if (along != 0.0)
+      start.direction = (along < 0.0) ? -1 : 1;
+    else
+      start.direction = lastStart.direction;
+
+    if (start.determinant != 0 && lastStart.determinant != 0) {
+      if (start.determinant == lastStart.determinant)
+	start.direction = lastStart.direction;
+      else if (start.work != lastStart.work)
+	start.direction = -lastStart.direction;
+    }
+  }
+
+  thisStart = start;
+  return start.direction;
+}
+
+void
+StaticIntegrator::startPath(const Vector &phat)
+{
+  int numEqn = phat.Size();
+  std::vector<std::pair<int, int> > theDOFs(numEqn, std::make_pair(0, -1));
+
+  // a tied dof moves with the equation of another one, which stands for both
+  Domain *theDomain = this->getAnalysisModel()->getDomainPtr();
+  NodeIter &theNodes = theDomain->getNodes();
+  Node *theNode;
+  while ((theNode = theNodes()) != 0) {
+    DOF_Group *theGroup = theNode->getDOF_GroupPtr();
+    if (theGroup == 0)
+      continue;
+    const ID &id = theGroup->getID();
+    const Matrix *T = theGroup->getT();
+    int numDOF = (T == 0) ? id.Size() : T->noRows();
+    for (int i=0; i<numDOF; i++) {
+      int eqn = -1;
+      if (T == 0)
+	eqn = id(i);
+      else {
+	int numTerms = 0;
+	for (int j=0; j<T->noCols() && j<id.Size(); j++)
+	  if ((*T)(i,j) != 0.0) {
+	    numTerms++;
+	    eqn = ((*T)(i,j) == 1.0) ? id(j) : -1;
+	  }
+	if (numTerms != 1)
+	  eqn = -1;
+      }
+      if (eqn >= 0 && eqn < numEqn && theDOFs[eqn].second < 0)
+	theDOFs[eqn] = std::make_pair(theNode->getTag(), i);
+    }
+  }
+
+  if (!pathStep.empty()) {
+    std::vector<double> step(pathStep), load(pathLoad);
+
+    if (theDOFs != pathDOFs) {
+      std::map<std::pair<int, int>, int> before;
+      for (size_t i=0; i<pathDOFs.size() && i<pathStep.size(); i++)
+	if (pathDOFs[i].second >= 0)
+	  before[pathDOFs[i]] = (int)i;
+      step.assign(numEqn, 0.0);
+      load.assign(numEqn, 0.0);
+      for (int i=0; i<numEqn; i++) {
+	std::map<std::pair<int, int>, int>::iterator theDOF = before.find(theDOFs[i]);
+	if (theDOF != before.end()) {
+	  step[i] = pathStep[theDOF->second];
+	  load[i] = pathLoad[theDOF->second];
+	}
+      }
+      lastStart.determinant = 0;      // it was that of other equations
+    }
+
+    // under another load the model is on another path
+    double old2 = 0.0, new2 = 0.0, both = 0.0;
+    for (int i=0; i<numEqn; i++) {
+      old2 += load[i]*load[i];
+      new2 += phat(i)*phat(i);
+      both += load[i]*phat(i);
+    }
+    if (both > 0.0 && both*both > (1.0-1.0e-6)*old2*new2)
+      pathStep = step;
+    else
+      pathStep.clear();
+  }
+
+  pathDOFs = theDOFs;
+  pathLoad.resize(numEqn);
+  for (int i=0; i<numEqn; i++)
+    pathLoad[i] = phat(i);
+}
+
+void
+StaticIntegrator::continuePath(const StaticIntegrator &previous)
+{
+  pathStep = previous.pathStep;
+  pathLoad = previous.pathLoad;
+  pathDOFs = previous.pathDOFs;
+  lastStart = previous.lastStart;
+}
+
+bool
+StaticIntegrator::hasPathStep(void) const
+{
+  return ownPathStep && !pathStep.empty();
 }
 
 int

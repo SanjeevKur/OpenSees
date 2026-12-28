@@ -167,6 +167,7 @@ class Domain
 
     // methods to query the state of the domain
     virtual double  getCurrentTime(void) const;
+    double getCommittedTime(void) const { return committedTime; }
     virtual double  getDT(void) const;
     virtual int getCreep(void) const;
     virtual int     getCommitTag(void) const;    	

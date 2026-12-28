@@ -49,6 +49,7 @@ class SProfileSPDLinSolver : public LinearSOESolver
     virtual int solve(void);        
     virtual int setSize(void);    
     double getDeterminant(void);
+    int getDeterminantSign(void);
 
     virtual int factor(int n);
     virtual int setLinearSOE(SProfileSPDLinSOE &theSOE);

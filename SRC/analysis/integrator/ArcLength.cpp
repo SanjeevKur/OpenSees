@@ -127,6 +127,12 @@ ArcLength::~ArcLength()
 }
 
 int
+ArcLength::commit(void)
+{
+    return this->commitPathStep(deltaUstep);
+}
+
+int
 ArcLength::newStep(void)
 {
   // opserr<<"sewStep: start"<<endln;
@@ -143,11 +149,6 @@ ArcLength::newStep(void)
     // get the current load factor
     currentLambda = theModel->getCurrentDomainTime();
 
-    if (deltaLambdaStep < 0)
-	signLastDeltaLambdaStep = -1;
-    else
-	signLastDeltaLambdaStep = +1;
-
     // determine dUhat
     this->formTangent();
     theLinSOE->setB(*phat);
@@ -162,8 +163,8 @@ ArcLength::newStep(void)
     
     // determine delta lambda(1) == dlambda
     double dLambda = sqrt(arcLength2/((dUhat^dUhat)+alpha2));
-    dLambda *= signLastDeltaLambdaStep; // base sign of load change
-   //    opserr<<"newStep:   the sign is "<<signLastDeltaLambdaStep<<endln;     // on what was happening last step
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, *phat);
+    dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     deltaLambdaStep = dLambda;
     dLAMBDA=dLambda;
   //  opserr<<"newStep:   dLAMBDA= "<<dLAMBDA<<endln;
@@ -493,7 +494,7 @@ if (deltaUstep2 == 0 || deltaUstep2->Size() != size) {
     (*phat) = theLinSOE->getB();
     currentLambda -= 1.0;
     theModel->setCurrentDomainTime(currentLambda);    
-    
+    this->startPath(*phat);
 
     // check there is a reference load
     int haveLoad = 0;

@@ -60,6 +60,7 @@ class MinUnbalDispNorm : public StaticIntegrator
     int newStep(void);    
     int update(const Vector &deltaU);
     int domainChanged(void);
+    int commit(void);
     
     int sendSelf(int commitTag, Channel &theChannel);
     int recvSelf(int commitTag, Channel &theChannel, 
@@ -86,7 +87,6 @@ class MinUnbalDispNorm : public StaticIntegrator
       ////////////////////Sensitivity End/////////////////////////////////////
 
 
-  protected:
      double dlambdadh; // deltaLambdaI1 for the first iteration J=1
       double Dlambdadh;// deltaLambdaIJ: for J>1
       double dLambda;
@@ -104,7 +104,6 @@ class MinUnbalDispNorm : public StaticIntegrator
     double deltaLambdaStep, currentLambda; // dLambda(i) & current value of lambda  
     int signLastDeltaLambdaStep;           // sign of dLambda(i-1)
     double dLambda1min, dLambda1max;       // min & max values for dlambda1 at step (i) 
-    double signLastDeterminant;
     int signFirstStepMethod;
 
  // int theDofID, theDof; 

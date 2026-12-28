@@ -503,11 +503,13 @@ StaticAnalysis::setIntegrator(StaticIntegrator &theNewIntegrator)
 {
     // invoke the destructor on the old one
     if (theIntegrator != 0) {
+	// a new step length, say, does not turn the path back
+	theNewIntegrator.continuePath(*theIntegrator);
 	delete theIntegrator;
     }
     // set the links needed by the other objects in the aggregation
     Domain *the_Domain = this->getDomainPtr();
-  
+
     theIntegrator = &theNewIntegrator;
     theIntegrator->setLinks(*theAnalysisModel, *theSOE, theTest);
     theConstraintHandler->setLinks(*the_Domain, *theAnalysisModel, *theIntegrator);

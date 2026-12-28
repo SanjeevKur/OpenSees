@@ -145,6 +145,25 @@ FullGenLinLapackSolver::solve(void)
 
 
 int
+FullGenLinLapackSolver::getDeterminantSign(void)
+{
+    // A = P L U with a unit diagonal in L: each negative term on the diagonal
+    // of U changes the sign, and so does each exchange of two rows
+    if (theSOE == 0 || theSOE->factored == false || sizeIpiv < theSOE->size)
+	return 0;
+    int n = theSOE->size;
+    int sign = 1;
+    for (int i=0; i<n; i++) {
+	if (theSOE->A[i + (long long)i*n] < 0.0)
+	    sign = -sign;
+	if (iPiv[i] != i+1)
+	    sign = -sign;
+    }
+    return sign;
+}
+
+
+int
 FullGenLinLapackSolver::setSize()
 {
     int n = theSOE->size;

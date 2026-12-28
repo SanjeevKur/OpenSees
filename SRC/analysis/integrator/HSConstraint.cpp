@@ -103,6 +103,12 @@ HSConstraint::~HSConstraint()
 }
 
 int
+HSConstraint::commit(void)
+{
+    return this->commitPathStep(deltaUstep);
+}
+
+int
 HSConstraint::newStep(void)
 {
     // get pointers to AnalysisModel and LinearSOE
@@ -116,13 +122,6 @@ HSConstraint::newStep(void)
 
     // get the current load factor
     currentLambda = theModel->getCurrentDomainTime();
-
-    if (deltaLambdaStep < 0)
-	signLastDeltaLambdaStep = -1;
-    else
-	signLastDeltaLambdaStep = +1;
-
-
 
     // determine dUhat
     this->formTangent();
@@ -142,8 +141,8 @@ HSConstraint::newStep(void)
 // old version with fext
     double dLambda = sqrt(
                       arcLength2/( (psi_u2/u_ref2*fabs(dUhat^dUhat) ) + psi_f2*(f_ext^f_ext)  ));
-    dLambda *= signLastDeltaLambdaStep; // base sign of load change
-                                        // on what was happening last step
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, *phat);
+    dLambda *= signLastDeltaLambdaStep; // go on as in the last step
     deltaLambdaStep = dLambda;
     this->setPredictorLoad(dLambda, *phat);
     currentLambda += dLambda;
@@ -190,13 +189,14 @@ HSConstraint::update(const Vector &dU)
            + 
            psi_f2 * (f_ext^f_ext);
     
-    double a2 = 2.0 *(
+    // a1 dLambda^2 + 2 a2 dLambda + a3 = 0
+    double a2 = (
            psi_u2/u_ref2*(((*deltaUhat)^(*deltaUbar))+((*deltaUhat)^(*deltaUstep)))
            +
            psi_f2*deltaLambdaStep  * (f_ext^f_ext));
     
     double a3 = 
-           psi_u2/u_ref2 * ((*deltaUstep)+(*deltaUbar))^((*deltaUstep)+(*deltaUbar)) 
+           psi_u2/u_ref2 * (((*deltaUstep)+(*deltaUbar))^((*deltaUstep)+(*deltaUbar))) 
            - 
            arcLength2 
            + 
@@ -353,7 +353,7 @@ HSConstraint::domainChanged(void)
     (*phat) = theLinSOE->getB();
     currentLambda -= 1.0;
     theModel->setCurrentDomainTime(currentLambda);
-
+    this->startPath(*phat);
 
     // check there is a reference load
     int haveLoad = 0;

@@ -110,7 +110,7 @@ MinUnbalDispNorm::MinUnbalDispNorm(double lambda1, int specNumIter,
  deltaUhat(0), deltaUbar(0), deltaU(0), deltaUstep(0), dUhatdh(0), dLambdaj(0.0),
  phat(0), deltaLambdaStep(0.0), currentLambda(0.0), dLambdaStepDh(0.0),dUIJdh(0),Dlambdadh(0.0),dphatdh(0),Residual2(0),
  signLastDeltaLambdaStep(1), sensitivityFlag(0),Residual(0), dlambdadh(0.0),dLambda(0.0), sensU(0),d_deltaU_dh(0),gradNumber(0),dLAMBDAdh(0),
- dLambda1min(min), dLambda1max(max), signLastDeterminant(1), signFirstStepMethod(signFirstStep)
+ dLambda1min(min), dLambda1max(max), signFirstStepMethod(signFirstStep)
 {
   // to avoid divide-by-zero error on first update() ensure numIncr != 0
   if (specNumIncrStep == 0) {
@@ -150,8 +150,12 @@ MinUnbalDispNorm::~MinUnbalDispNorm()
 
    dLAMBDAdh=0;
    dUhatdh=0;
+}
 
-
+int
+MinUnbalDispNorm::commit(void)
+{
+    return this->commitPathStep(deltaUstep);
 }
 
 int
@@ -193,25 +197,13 @@ MinUnbalDispNorm::newStep(void)
     dLambda1LastStep = dLambda;
 
 
-    if (signFirstStepMethod == SIGN_LAST_STEP) {
-      if (deltaLambdaStep < 0)
-	signLastDeltaLambdaStep = -1;
-      else
-	signLastDeltaLambdaStep = +1;
-      
-      dLambda *= signLastDeltaLambdaStep; // base sign of load change
-                                        // on what was happening last step
-    } else {
-    
-      double det = theLinSOE->getDeterminant();
-      int signDeterminant = 1;
-      if (det < 0)
-	signDeterminant = -1;
-    
-      dLambda *= signDeterminant * signLastDeterminant;
-    
-      signLastDeterminant = signDeterminant;
-    }
+    // a negative increment decreases the load in the first step; from then on
+    // its sign says no more, the steps go on from each other (it used to turn
+    // every second step back). With -det the first step unloads where the
+    // determinant says that the model is beyond a peak.
+    signLastDeltaLambdaStep = this->pathDirection(dUhat, *phat, signFirstStepMethod == CHANGE_DETERMINANT,
+						  dLambda < 0.0 && !this->hasPathStep());
+    dLambda = fabs(dLambda)*signLastDeltaLambdaStep;
 
     /*
     double work = (*phat)^(dUhat);
@@ -513,7 +505,7 @@ MinUnbalDispNorm::domainChanged(void)
     (*phat) = theLinSOE->getB();
     currentLambda -= 1.0;
     theModel->setCurrentDomainTime(currentLambda);    
-
+    this->startPath(*phat);
 
     // check there is a reference load
     int haveLoad = 0;

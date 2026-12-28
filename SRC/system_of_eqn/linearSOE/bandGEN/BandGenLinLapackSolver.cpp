@@ -191,6 +191,28 @@ BandGenLinLapackSolver::solve(void)
 
 
 int
+BandGenLinLapackSolver::getDeterminantSign(void)
+{
+    // A = P L U with a unit diagonal in L: each negative term on the diagonal
+    // of U (row kl+ku of the band) changes the sign, and so does each
+    // exchange of two rows
+    if (theSOE == 0 || theSOE->factored == false || iPivSize < theSOE->size)
+	return 0;
+    int n = theSOE->size;
+    long long diagonal = (long long)theSOE->numSubD + theSOE->numSuperD;
+    long long ldA = diagonal + theSOE->numSubD + 1;
+    int sign = 1;
+    for (int i=0; i<n; i++) {
+	if (theSOE->A[diagonal + i*ldA] < 0.0)
+	    sign = -sign;
+	if (iPiv[i] != i+1)
+	    sign = -sign;
+    }
+    return sign;
+}
+
+
+int
 BandGenLinLapackSolver::setSize()
 {
     if (theSOE->size == 0)

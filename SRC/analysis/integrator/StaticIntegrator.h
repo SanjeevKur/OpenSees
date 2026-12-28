@@ -67,13 +67,36 @@ class StaticIntegrator : public IncrementalIntegrator
     virtual int formNodUnbalance(DOF_Group *theDof);    
    virtual int formEleTangentSensitivity(FE_Element *theEle,int gradNumber); 
    
-   virtual int newStep(void) =0;    
+   virtual int newStep(void) =0;
+
+    virtual int commit(void);
+    // the model is at its start: there is no step to go on from
+    virtual int revertToStart(void);
+    // take over the path that another integrator has followed
+    void continuePath(const StaticIntegrator &previous);
 
     double getPredictorLoadNorm(int normType) const;
 
   protected:
     // for getPredictorLoadNorm(), called in newStep()
     void setPredictorLoad(double dLambda, const Vector &phat);
+
+    // For the integrators that follow a path: whether the first increment of a
+    // step loads (+1) or unloads (-1). The displacements go on through a limit
+    // point of the load, so the step goes to the side on which they continue
+    // the last accepted step. Where the displacements themselves turn sharply,
+    // as at the end of a snap-back, the determinant of the tangent knows
+    // better: the load goes on as it did while its sign stays, and turns when
+    // it changes together with the sign of phat^deltaUhat (at a bifurcation
+    // the determinant alone changes).
+    int commitPathStep(const Vector *deltaUstep);          // commit, and keep the step
+    int pathDirection(const Vector &deltaUhat, const Vector &phat,
+		      bool startFromDeterminant = false,   // without a step: beyond a peak it unloads
+		      bool negative = false);              // the first step goes the other way
+    // The equations are new, or the reference load is: the step is kept for the
+    // dofs of the nodes, and as long as the load has the same direction.
+    void startPath(const Vector &phat);
+    bool hasPathStep(void) const;     // whether this integrator has made a step
 
     // The displacement of a dof of a node as a sum over the unknowns of the
     // equations: pairs of equation and factor, none if the dof is fixed. With
@@ -86,9 +109,21 @@ class StaticIntegrator : public IncrementalIntegrator
     static double sumTerms(const EquationTerms &terms, const Vector &x);
 
 
- 
   private:
+    StaticIntegrator(const StaticIntegrator &);
+    StaticIntegrator &operator=(const StaticIntegrator &);
+
+    struct PathStart {
+      int direction;                  // of the load in the first increment of a step
+      int determinant, work;          // signs at the start of it; 0 if not known
+      PathStart(): direction(1), determinant(0), work(0) {}
+    };
+    PathStart lastStart, thisStart;   // of the last accepted step and of the present one
+    std::vector<double> pathStep;     // displacements of the last accepted step; empty if there is none
+    std::vector<double> pathLoad;     // the reference load
     Vector predictorLoad;             // the load of the first increment of this step
+    std::vector<std::pair<int, int> > pathDOFs;  // node and dof of each equation; dof -1 for a multiplier
+    bool ownPathStep;                 // pathStep was made by this integrator
 };
 
 #endif

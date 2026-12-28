@@ -48,6 +48,7 @@ class BandGenLinLapackSolver : public BandGenLinSolver
 
     int solve(void);
     int setSize(void);
+    int getDeterminantSign(void);
 
     int sendSelf(int commitTag, Channel &theChannel);
     int recvSelf(int commitTag, Channel &theChannel, 

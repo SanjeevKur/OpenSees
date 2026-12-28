@@ -182,12 +182,19 @@ ProfileSPDLinDirectSolver::solve(void)
 	// if the matrix has not been factored already factor it into U^t D U
 	// storing D^-1 in invD as we go
 
+	// a negative pivot is accepted, as for the other equations below, but not
+	// one that is only what is left of terms that cancel
 	double a00 = theSOE->A[0];
-	if (a00 <= 0.0) {
+	double maxDiag = 0.0;
+	if (a00 < 0.0)
+	  for (int i=0; i<theSize; i++)
+	    if (fabs(theSOE->A[theSOE->iDiagLoc[i]-1]) > maxDiag)
+	      maxDiag = fabs(theSOE->A[theSOE->iDiagLoc[i]-1]);
+	if (a00 == 0.0 || (a00 < 0.0 && (-a00 <= minDiagTol || -a00 <= 1.0e-10*maxDiag))) {
 	  opserr << "ProfileSPDLinDirectSolver::solve() - ";
-	  opserr << " aii < 0 (i, aii): (0,0)\n"; 
+	  opserr << " aii < minDiagTol (i, aii): (0, " << a00 << ")\n";
 	  return(-2);
-	}    
+	}
 	
         invD[0] = 1.0/theSOE->A[0];	
 	
@@ -324,8 +331,21 @@ ProfileSPDLinDirectSolver::solve(void)
     return 0;
 }
 
+int
+ProfileSPDLinDirectSolver::getDeterminantSign(void)
+{
+   // each negative pivot changes the sign
+   if (theSOE == 0 || theSOE->isAfactored == false)
+     return 0;
+   int sign = 1;
+   for (int i=0; i<theSOE->size; i++)
+     if (invD[i] < 0.0)
+       sign = -sign;
+   return sign;
+}
+
 double
-ProfileSPDLinDirectSolver::getDeterminant(void) 
+ProfileSPDLinDirectSolver::getDeterminant(void)
 {
    int theSize = theSOE->size;
    double determinant = 1.0;
