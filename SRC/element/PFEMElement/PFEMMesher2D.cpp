@@ -2003,7 +2003,10 @@ PFEMMesher2D::removeElements(int regTag, Domain* theDomain)
         const ID& regEles = eleReg->getElements();
         for(int i=0; i<regEles.Size(); i++) {
             Element* ele = theDomain->removeElement(regEles(i));
-            if(ele != 0) delete ele;
+            if(ele != 0) {
+                theDomain->removeElementalLoads(regEles(i));   // its loads go with it
+                delete ele;
+            }
         }
         eleReg->setElements(ID());
     }

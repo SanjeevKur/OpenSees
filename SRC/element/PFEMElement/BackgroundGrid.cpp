@@ -165,6 +165,7 @@ BackgroundGrid::clear(const ID& structuralNodes)
 		Element* ele = (*eles)[i];
 		if (ele != 0) {
 		    if (theDomain->removeElement(ele->getTag()) != 0) {
+			theDomain->removeElementalLoads(ele->getTag());   // its loads go with it
 			delete ele;
 		    }
 		}

@@ -375,8 +375,10 @@ AxialCurve::checkElementState(double springForce)
 					eleRemove = 2;  // do not check element again
 					stateFlag = 0;
 
-					if (theEle != 0) 
+					if (theEle != 0)
 					{
+						// the element's loads go with it
+						theDomain->removeElementalLoads(eleTag);
 						delete theEle;
 					}
 

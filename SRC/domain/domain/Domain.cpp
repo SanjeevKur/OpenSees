@@ -34,6 +34,7 @@
 
 #include <stdlib.h>
 #include <math.h>
+#include <vector>
 
 #include <OPS_Globals.h>
 #include <Domain.h>
@@ -1493,7 +1494,43 @@ Domain::removeElementalLoad(int tag, int loadPattern)
     return 0;
     
   return theLoadPattern->removeElementalLoad(tag);
-}    
+}
+
+
+// The element loads that name element eleTag, in every load pattern, removed
+// from their patterns and deleted. Called by whoever removes an element to
+// delete it (the remove element command, a failure removal), so that no load
+// is left pointing at the deleted element. removeElement alone leaves them:
+// it also moves elements (the partitioner moves their loads after them).
+// Returns the number removed.
+int
+Domain::removeElementalLoads(int eleTag)
+{
+  int numRemoved = 0;
+  LoadPatternIter &thePatterns = this->getLoadPatterns();
+  LoadPattern *thePattern;
+  while ((thePattern = thePatterns()) != 0) {
+    // collect the tags first: the pattern's iterator cannot outlive a removal
+    std::vector<int> loadTags;
+    ElementalLoadIter &theLoads = thePattern->getElementalLoads();
+    ElementalLoad *theLoad;
+    while ((theLoad = theLoads()) != 0)
+      if (theLoad->getElementTag() == eleTag)
+        loadTags.push_back(theLoad->getTag());
+
+    for (size_t i = 0; i < loadTags.size(); i++) {
+      ElementalLoad *removed = thePattern->removeElementalLoad(loadTags[i]);
+      if (removed != 0) {
+        delete removed;
+        numRemoved++;
+      }
+    }
+  }
+
+  if (numRemoved > 0)
+    this->domainChange();
+  return numRemoved;
+}
 
 
 SP_Constraint *

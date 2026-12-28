@@ -135,6 +135,10 @@ class Domain
 
     virtual NodalLoad     *removeNodalLoad(int tag, int loadPattern);
     virtual ElementalLoad *removeElementalLoad(int tag, int loadPattern);
+    // removes and deletes every element load naming element eleTag (by whoever
+    // deletes that element; removeElement leaves them, as moving needs);
+    // returns how many
+    virtual int removeElementalLoads(int eleTag);
     virtual SP_Constraint *removeSP_Constraint(int tag, int loadPattern);
 
     
