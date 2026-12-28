@@ -67,6 +67,7 @@ class CorotTruss2 : public Element
     // public methods to obtain stiffness, mass, damping and residual information    
     const Matrix &getTangentStiff(void);
     const Matrix &getInitialStiff(void);
+    const Matrix &getDamp(void);
     const Matrix &getMass(void);    
 
     void zeroLoad(void);	
