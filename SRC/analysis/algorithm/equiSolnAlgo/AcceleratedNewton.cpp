@@ -385,12 +385,15 @@ AcceleratedNewton::solveCurrentStep(void)
   }
 
   // Increment-side formTangent only; iterate-side uses accelerator/updateTangent.
+  if (factorOnce == 2 && this->factorizationIsStale())
+    factorOnce = 1;
   if (factorOnce != 2) {
     if (theIntegrator->formTangent(tangent) < 0){
       opserr << "WARNING AcceleratedNewton::solveCurrentStep() -";
       opserr << "the Integrator failed in formTangent()\n";
       return -1;
     }
+    this->factorizationFormed();
     if (factorOnce == 1)
       factorOnce = 2;
 
@@ -417,6 +420,7 @@ AcceleratedNewton::solveCurrentStep(void)
     //solveTimer.start();
     // Solve for displacement increment
     if (theSOE->solve() < 0) {
+      this->factorizationLost();
       opserr << "WARNING AcceleratedNewton::solveCurrentStep() -";
       opserr << "the LinearSysOfEqn failed in solve()\n";	
       return -3;
@@ -433,6 +437,7 @@ AcceleratedNewton::solveCurrentStep(void)
 
 //      accelTimer.start();
       if (theAccelerator->accelerate(*vAccel, *theSOE, *theIntegrator) < 0) {
+	this->factorizationLost();
 	opserr << "WARNING AcceleratedNewton::solveCurrentStep() -";
 	opserr << "the Accelerator failed in accelerate()\n";
 	return -1;
@@ -466,6 +471,7 @@ AcceleratedNewton::solveCurrentStep(void)
       if (theAccelerator != 0) {
 	int ret = theAccelerator->updateTangent(*theIntegrator);
 	if (ret < 0) {
+	  this->factorizationLost();
 	  opserr << "WARNING AcceleratedNewton::solveCurrentStep() -";
 	  opserr << "the Accelerator failed in updateTangent()\n";
 	  return -1;
@@ -484,6 +490,8 @@ AcceleratedNewton::solveCurrentStep(void)
 //  totalTimeCPU  += totalTimer.getCPU();
   
   if (result == -2) {
+    // a kept matrix (-factorOnce) did not converge: form it again on the next attempt
+    this->factorizationLost();
     opserr << "AcceleratedNewton::solveCurrentStep() -";
     opserr << "The ConvergenceTest object failed in test()\n";
     return -3;

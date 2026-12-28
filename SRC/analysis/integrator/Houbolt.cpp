@@ -110,6 +110,7 @@ int Houbolt::newStep(double deltaT)
   (*Utdotdot) = *Udotdot;
 
   // set the constants
+  const double c1Last = c1, c2Last = c2, c3Last = c3;
   if (step < 2)  { // trapezoidal
     c1 = 1.0;
     c2 = 2.0/deltaT;
@@ -133,9 +134,14 @@ int Houbolt::newStep(double deltaT)
       (*Udotdot) = *Utm2;
       Udotdot->addVector(-1.0/(deltaT*deltaT), *Utm1, 4.0/(deltaT*deltaT));
       Udotdot->addVector(1.0, *Ut, -3.0/(deltaT*deltaT));
-      
+
   }
-    
+
+  // the trapezoidal start applies other coefficients at the same dt: a matrix
+  // factored for it is stale once the scheme proper begins
+  if (c1 != c1Last || c2 != c2Last || c3 != c3Last)
+    this->tangentCoefficientsChanged();
+
     // set the trial response quantities
     theModel->setVel(*Udot);
     theModel->setAccel(*Udotdot);

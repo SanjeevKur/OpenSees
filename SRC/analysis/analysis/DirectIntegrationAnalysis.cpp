@@ -210,6 +210,7 @@ DirectIntegrationAnalysis::analyzeStep(double dT)
     }	
   }
   
+  theIntegrator->setStepSize(dT);
   if (theIntegrator->newStep(dT) < 0) {
     opserr << "DirectIntegrationAnalysis::analyze() - the Integrator failed";
     opserr << " at time " << the_Domain->getCurrentTime() << endln;
@@ -307,6 +308,12 @@ DirectIntegrationAnalysis::eigen(int numMode, bool generalized, bool findSmalles
       }	
     }
 
+
+    // the eigen system may use the analysis's linear system (ArpackSOE does), so
+    // a matrix factored there and kept by the algorithm (-factorOnce, -initial)
+    // is overwritten: it must be formed again
+    if (theIntegrator != 0)
+      theIntegrator->tangentCoefficientsChanged();
 
     //
     // zero A and M

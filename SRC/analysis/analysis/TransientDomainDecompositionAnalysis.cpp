@@ -191,6 +191,7 @@ TransientDomainDecompositionAnalysis::analyze(double dT)
   }
 
   // opserr << "TransientDomainDecomp - integrator newStep\n";
+  theIntegrator->setStepSize(dT);
   result = theIntegrator->newStep(dT);
 
   // barrierCheck in PartitionedDomain
@@ -259,6 +260,12 @@ TransientDomainDecompositionAnalysis::eigen(int numMode, bool generalized, bool 
       return -1;
     }	
   }
+
+  // the eigen system may use the analysis's linear system (ArpackSOE does), so
+  // a matrix factored there and kept by the algorithm (-factorOnce, -initial)
+  // is overwritten: it must be formed again
+  if (theIntegrator != 0)
+    theIntegrator->tangentCoefficientsChanged();
 
     //
     // zero A and M

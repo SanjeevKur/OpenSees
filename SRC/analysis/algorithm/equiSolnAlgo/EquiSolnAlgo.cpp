@@ -47,9 +47,29 @@
 
 EquiSolnAlgo::EquiSolnAlgo(int clasTag)
 :SolutionAlgorithm(clasTag),
- theModel(0), theIntegrator(0), theSysOfEqn(0), theTest(0)
+ theModel(0), theIntegrator(0), theSysOfEqn(0), theTest(0), factoredRevision(-1)
 {
 
+}
+
+void
+EquiSolnAlgo::factorizationFormed(void)
+{
+  if (theIntegrator != 0)
+    factoredRevision = theIntegrator->getTangentRevision();
+}
+
+void
+EquiSolnAlgo::factorizationLost(void)
+{
+  // the sentinel setLinks() uses: no factorization is current
+  factoredRevision = -1;
+}
+
+bool
+EquiSolnAlgo::factorizationIsStale(void) const
+{
+  return theIntegrator != 0 && theIntegrator->getTangentRevision() != factoredRevision;
 }
 
 EquiSolnAlgo::~EquiSolnAlgo()
@@ -67,6 +87,10 @@ EquiSolnAlgo::setLinks(AnalysisModel &theNewModel,
     theIntegrator = &theNewIntegrator;
     theSysOfEqn = &theSOE;
     theTest = theConvergenceTest;
+
+    // a new integrator or system of equations: nothing factored before belongs to them
+    // (a new integrator's tangent revision starts again, so it could otherwise match)
+    factoredRevision = -1;
 
     this->setConvergenceTest(theConvergenceTest);
 }

@@ -283,12 +283,14 @@ DomainDecompositionAnalysis::getNumInternalEqn(void)
 int  
 DomainDecompositionAnalysis::newStep(double dT)
 {
+  theIntegrator->setStepSize(dT);
   return theIntegrator->newStep(dT);
 }
 
-int  
+int
 DomainDecompositionAnalysis::analysisStep(double dT)
 {
+  theIntegrator->setStepSize(dT);
   return theIntegrator->newStep(dT);
 }
 
