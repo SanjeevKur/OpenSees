@@ -4,7 +4,8 @@ ifeq ($(OS_FLAG), -D_LINUX)
 
 all:  $(LIBRARY_F)
 
-LIBRARY    	= elasticPPf.so
+# OpenSees looks for the library by the name of the command, elasticppf
+LIBRARY    	= elasticppf.so
 OBJS 		= materialtypes.mod materialapi.mod elasticPPf.o 
 
 
@@ -22,7 +23,7 @@ materialtypes.mod: materialTypes.f
 
 else
 
-LIBRARY    	= elasticPPf.dylib
+LIBRARY    	= elasticppf.dylib
 
 OTHER_OBJS = dynamicLoadFunctions.o
 OBJS =  materialtypes.mod materialapi.mod 

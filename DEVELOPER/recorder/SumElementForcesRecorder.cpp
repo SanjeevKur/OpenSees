@@ -331,14 +331,9 @@ static int numSumElementForcesREcorder = 0;
 OPS_Export void *
 OPS_SumElementForcesRecorder()
 {
-  Recorder *theRecorder = 0;
-
-  int numRemainingArgs = OPS_GetNumRemainingInputArgs();
-
   // check for quick return, possibly parallel case
-  if (numRemainingArgs == 0) {
-    Recorder *theRecorder = new SumElementForcesRecorder();
-  }
+  if (OPS_GetNumRemainingInputArgs() == 0)
+    return new SumElementForcesRecorder();
 
   //
   // parse args
@@ -351,56 +346,41 @@ OPS_SumElementForcesRecorder()
   int outMode = 0;    // standard stream
   bool echoTime = false;
 
-  bool doneParsingArgs = false;
-  char data[100];
-  char outputName[200];
-  char **eleArgs = 0;
-  int numEleArgs = 0;
+  char outputName[200] = "";
 
+  while (OPS_GetNumRemainingInputArgs() > 0) {
+    const char *data = OPS_GetString();
 
-  while (numRemainingArgs > 0) {
-    if (OPS_GetString(data,100) < 0) 
-      return 0;
-
-    // output to standard file
-    if (strcmp(data,"-file") == 0)  { 
-      outMode = 1;
-      if (OPS_GetString(outputName,200) < 0)
+    // output to a file, standard or binary
+    if (strcmp(data,"-file") == 0 || strcmp(data,"-binary") == 0) {
+      outMode = (strcmp(data,"-file") == 0) ? 1 : 2;
+      if (OPS_GetNumRemainingInputArgs() == 0) {
+	opserr << "WARNING recorder SumElementForcesRecorder - no name of a file\n";
 	return 0;
-      numRemainingArgs -= 2;
-    }
-
-    // output to binary file
-    else if (strcmp(data,"-binary") == 0) { 
-      outMode = 2;
-      if (OPS_GetString(outputName,200) < 0)
-	return 0;
-      numRemainingArgs -= 2;
+      }
+      strncpy(outputName, OPS_GetString(), sizeof(outputName)-1);
     }
 
     // echo domain time stamp in output
-    else if (strcmp(data,"-time") == 0) {
+    else if (strcmp(data,"-time") == 0)
       echoTime = true;
-      numRemainingArgs -= 1;
-    }
 
     // read the list of elements & place in an ID
     else if ((strcmp(data,"-ele") == 0) ||
 	     (strcmp(data,"-eles") == 0) ||
 	     (strcmp(data,"-element") == 0)) {
 
-      numRemainingArgs --;      
       int one = 1;
-      while (numRemainingArgs > 0 && OPS_GetIntInput(&one, &eleTag) == 0) {
+      while (OPS_GetNumRemainingInputArgs() > 0 && OPS_GetIntInput(&one, &eleTag) == 0) {
 	eleID[numEle] = eleTag;
 	numEle++;
-	numRemainingArgs--;
       }
-      doneParsingArgs = true;
     }
-    
-    else
-      doneParsingArgs = true;
+
+    else {
+      opserr << "WARNING recorder SumElementForcesRecorder - unknown option " << data << endln;
+      return 0;
+    }
   }
 
   //
@@ -418,10 +398,5 @@ OPS_SumElementForcesRecorder()
   // create the recorder
   //
 
-  theRecorder = new SumElementForcesRecorder(eleID,
-					     echoTime, 
-					     theOutputStream);
-  
-  // return it
-  return theRecorder;
+  return new SumElementForcesRecorder(eleID, echoTime, theOutputStream);
 }

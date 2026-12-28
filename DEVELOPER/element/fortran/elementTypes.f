@@ -18,6 +18,7 @@ c      end type modelState
       public matObject
       type, bind(C) :: matObject
       integer(C_INT) ::tag;
+      integer(C_INT) ::matType;
       integer(C_INT) ::nParam;
       integer(C_INT) ::nState
       type (c_ptr) :: theParam;

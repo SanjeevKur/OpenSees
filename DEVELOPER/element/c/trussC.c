@@ -35,7 +35,7 @@
 
 #ifdef _USRDLL
 #include <windows.h>
-#define OPS_Export _declspec(dllexport)
+#define OPS_Export extern "C" _declspec(dllexport)
 #elif _MACOSX
 #define OPS_Export extern "C" __attribute__((visibility("default")))
 #else
@@ -65,12 +65,15 @@ trussC (eleObj *thisObj, modelState *model, double *tang, double *resid, int *is
     double dData[1];
     int    iData[4];
 
-    /* get the input data  - tag? nd1? nd2? A? matTag? */
+    /* get the input data  - tag? nd1? nd2? A? matTag? <rho?>, rho the mass of a unit volume */
     int numData = 3;
     OPS_GetIntInput(&numData, iData);
     numData = 1;
     OPS_GetDoubleInput(&numData, dData);
     OPS_GetIntInput(&numData, &iData[3]);
+    rho = 0.0;
+    if (OPS_GetNumRemainingInputArgs() > 0)
+      OPS_GetDoubleInput(&numData, &rho);
 
     /* Allocate the element state */
     thisObj->tag = iData[0];
@@ -79,7 +82,7 @@ trussC (eleObj *thisObj, modelState *model, double *tang, double *resid, int *is
     matTag = iData[3];
 
     thisObj->nNode = 2;
-    thisObj->nParam = 4;
+    thisObj->nParam = 5;  /* A, L, cs, sn, rho */
     thisObj->nDOF = 4;
     thisObj->nState = 0;
     thisObj->nMat = 1;
@@ -116,6 +119,7 @@ trussC (eleObj *thisObj, modelState *model, double *tang, double *resid, int *is
     
     thisObj->param[2] = cs;
     thisObj->param[3] = sn;
+    thisObj->param[4] = rho;
 
     /* ******************************
        placed in AllocateElement

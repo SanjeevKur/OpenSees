@@ -44,6 +44,7 @@ c     get the input data  - tag? E? eyp?
          
 c     Allocate the element state 
          matObj%tag = idata(1)
+         matObj%matType = OPS_UNIAXIAL_MATERIAL_TYPE
          matObj%nparam = 2
          matObj%nstate = 2  
          
@@ -95,6 +96,10 @@ c     plastic
             cState(1) = trialStrain;    
             cState(2) = ep;
             
+         ELSE IF (isw == ISW_REVERT) THEN
+            tState(1) = cState(1);
+            tState(2) = cState(2);
+
          ELSE IF (isw == ISW_REVERT_TO_START) THEN
             cState(1) = 0.0;
             cState(2) = 0.0;

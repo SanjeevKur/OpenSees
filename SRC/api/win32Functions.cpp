@@ -21,7 +21,9 @@
 ** Written: fmk
 */
 
-#include <tcl.h>
+// This file is copied into DEVELOPER/core (DEVELOPER/makeCore.tcl), from where it
+// becomes part of the DLLs that others write. They have no tcl.h.
+
 #include <OPS_Stream.h>
 #include <elementAPI.h>
 #include <SimulationInformation.h>
@@ -41,13 +43,15 @@ BOOL APIENTRY DllMain(HANDLE hModule,
 
 OPS_Stream* opserrPtr = 0;
 SimulationInformation* theSimulationInfo = 0;
+#ifndef _OPS_DLL_HAS_DOMAIN      // a DLL with Domain.cpp has it from there
 Domain *ops_TheActiveDomain = 0;
+#endif
 
 typedef int(*OPS_ErrorPtrType)(char*, int);
 typedef int(*OPS_GetNumRemainingInputArgsType)();
 typedef int(*OPS_ResetCurrentInputArgType)(int);
 //typedef int (*OPS_ResetInputType)(ClientData, Tcl_Interp*, int, int, TCL_Char**, Domain*, TclModelBuilder*);
-typedef int(*OPS_ResetInputNoBuilderType)(ClientData, Tcl_Interp*, int, int, TCL_Char**, Domain*);
+typedef int(*OPS_ResetInputNoBuilderType)(void*, struct Tcl_Interp*, int, int, const char**, Domain*);
 typedef int(*OPS_GetIntInputPtrType)(int*, int*);
 typedef int(*OPS_GetDoubleInputPtrType)(int*, double*);
 typedef const char* (*OPS_GetStringType)();
@@ -356,8 +360,8 @@ int OPS_ResetInput(ClientData clientData, Tcl_Interp* interp,
 }*/
 
 extern "C"
-int OPS_ResetInputNoBuilder(ClientData clientData, Tcl_Interp * interp,
-    int cArg, int mArg, TCL_Char * *argv, Domain * domain)
+int OPS_ResetInputNoBuilder(void* clientData, struct Tcl_Interp* interp,
+    int cArg, int mArg, const char** argv, Domain* domain)
 {
     return (*OPS_ResetInputNoBuilderPtr)(clientData, interp, cArg, mArg, argv, domain);
 }
@@ -474,4 +478,18 @@ Domain*
 OPS_GetDomain(void)
 {
     return (*OPS_GetDomainPtr)();
+}
+
+// Domain::Print asks for these. The sections and transformations of a model are
+// in the program, not in the DLL, whose copy of Domain prints nothing.
+void
+OPS_printSectionForceDeformation(OPS_Stream& s, int flag)
+{
+
+}
+
+void
+OPS_printCrdTransf(OPS_Stream& s, int flag)
+{
+
 }

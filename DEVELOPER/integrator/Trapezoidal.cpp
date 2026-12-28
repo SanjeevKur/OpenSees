@@ -112,6 +112,11 @@ Trapezoidal::~Trapezoidal()
     delete Udotdot;
 }
 
+const Vector &
+Trapezoidal::getVel(void)
+{
+  return *Udot;
+}
 
 int Trapezoidal::newStep(double deltaT)
 {
