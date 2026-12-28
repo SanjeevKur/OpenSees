@@ -403,6 +403,7 @@ EQPath::update(const Vector &dU)
     double currentLambda = theModel->getCurrentDomainTime();
     currentLambda+=dLambda;
     // update the model
+    this->setLoadChange(dLambda, *q, *sd);
     theModel->incrDisp(*sd);    
     theModel->applyLoadDomain(currentLambda);    
 

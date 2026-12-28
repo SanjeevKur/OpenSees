@@ -264,6 +264,7 @@ MinUnbalDispNorm::update(const Vector &dU)
  //   opserr<<"dLambda= "<<dLambda<<endln;
 //opserr<<"CURRENTLAMBDA= ..................................................../////////......."<<currentLambda<<endln;
     // update the model
+    this->setLoadChange(dLambda, *phat, *deltaU);
     theModel->incrDisp(*deltaU);    
     theModel->applyLoadDomain(currentLambda);    
 

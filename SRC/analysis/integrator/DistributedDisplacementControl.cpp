@@ -219,6 +219,7 @@ DistributedDisplacementControl::update(const Vector &dU)
     currentLambda += dLambda;
 
     // update the model
+    this->setLoadChange(dLambda, *phat, *deltaU);
     theModel->incrDisp(*deltaU);    
     
     theModel->applyLoadDomain(currentLambda);    

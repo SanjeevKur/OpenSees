@@ -101,6 +101,10 @@ class IncrementalIntegrator : public Integrator
     // integrators whose first increment comes from a solution (the predictor)
     virtual double getPredictorLoadNorm(int /*normType*/) const {return 0.0;}
 
+    // dU . dP, with dU the step of the last update() and dP the change of the
+    // loads in it: not zero in the integrators that change the load factor
+    virtual double getLoadChangeWork(void) const {return 0.0;}
+
 // AddingSensitivity:BEGIN //////////////////////////////////
     virtual int revertToStart();
     // true once after each return of the domain to its start: the analysis

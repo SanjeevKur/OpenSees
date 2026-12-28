@@ -61,7 +61,7 @@
 #include <map>
 
 StaticIntegrator::StaticIntegrator(int clasTag)
- :IncrementalIntegrator(clasTag), ownPathStep(false),
+ :IncrementalIntegrator(clasTag), loadChangeWork(0.0), ownPathStep(false),
   stepCommitted(false), commitTime(0.0), missedSensitivities(false), sensitivityOf(-1)
 {
 
@@ -343,6 +343,12 @@ StaticIntegrator::setPredictorLoad(double dLambda, const Vector &phat)
 {
   predictorLoad = phat;
   predictorLoad *= dLambda;
+}
+
+void
+StaticIntegrator::setLoadChange(double dLambda, const Vector &phat, const Vector &dU)
+{
+  loadChangeWork = dLambda*(phat ^ dU);
 }
 
 double

@@ -76,10 +76,13 @@ class StaticIntegrator : public IncrementalIntegrator
     void continuePath(const StaticIntegrator &previous);
 
     double getPredictorLoadNorm(int normType) const;
+    double getLoadChangeWork(void) const {return loadChangeWork;}
 
   protected:
     // for getPredictorLoadNorm(), called in newStep()
     void setPredictorLoad(double dLambda, const Vector &phat);
+    // for getLoadChangeWork(), called in update() with the step it makes
+    void setLoadChange(double dLambda, const Vector &phat, const Vector &dU);
 
     // The load of a load factor of 1: what the unbalance changes by when the
     // factor grows by 1. The unbalance itself is not the same where the model
@@ -160,6 +163,7 @@ class StaticIntegrator : public IncrementalIntegrator
     std::vector<double> pathStep;     // displacements of the last accepted step; empty if there is none
     std::vector<double> pathLoad;     // the reference load
     Vector predictorLoad;             // the load of the first increment of this step
+    double loadChangeWork;            // of the last update()
     std::vector<std::pair<int, int> > pathDOFs;  // node and dof of each equation; dof -1 for a multiplier
     bool ownPathStep;                 // pathStep was made by this integrator
 

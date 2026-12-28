@@ -248,6 +248,7 @@ ArcLength::update(const Vector &dU)
 //This is just a check
 //double Result=a*(dLambda*dLambda)+(b*dLambda)+c;
     // update the model
+    this->setLoadChange(dLambda, *phat, *deltaU);
     theModel->incrDisp(*deltaU);    
     theModel->applyLoadDomain(currentLambda);    
 
