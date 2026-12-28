@@ -184,7 +184,10 @@ int OPS_sdfResponse()
     int i = 0;
     double ft, u=0, du, v, a, fs, zs, ftrial, kT, kTeff, dg, phat, R, R0, accel;
     double time = accelSeries->getStartTime();
-    double Tend = t_end_specified ? t_end : accelSeries->getDuration();
+    // to the last point of the record, or to a given end without it; the time
+    // is a sum of rounded steps
+    double Tend = t_end_specified ? t_end - 1.0e-5*dt :
+	time + accelSeries->getDuration() + 1.0e-5*dt;
     while (time < Tend) {
 
       ft = accelSeries->getFactor(time);
@@ -251,7 +254,7 @@ int OPS_sdfResponse()
 	}
 	if (fabs(a) > amax) {
 	    amax = fabs(a);
-	    tamax = i*dt;
+	    tamax = time;   // the time of this step's load (i*dt was one step late and knew no start time)
 	}
 
 	time += dt;

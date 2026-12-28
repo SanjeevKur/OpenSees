@@ -41,7 +41,7 @@ public:
 
     // method to get load factor
     double getFactor(double pseudoTime);
-    double getDuration () {return tStart+tRamp;}
+    double getDuration () {return tRamp;}   // from getStartTime() to the end of the ramp (it was tStart+tRamp)
     double getPeakFactor () {return cFactor;}
     double getTimeIncr (double pseudoTime) {return tStart + tRamp;}
     double getStartTime() { return tStart; }

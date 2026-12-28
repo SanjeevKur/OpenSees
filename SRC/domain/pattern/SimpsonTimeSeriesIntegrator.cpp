@@ -69,8 +69,9 @@ TimeSeries* SimpsonTimeSeriesIntegrator::integrate(TimeSeries *theSeries, double
     return 0;
   }
   
-  // add one to get ceiling out of type cast
-  long long numSteps = (long long)(theSeries->getDuration()/delta + 1.0);
+  int numSteps = numberOfSamples(theSeries, delta);
+  if (numSteps <= 0)
+    return 0;
   
   // create new vector for integrated values
   Vector *theInt = new Vector(numSteps);
@@ -140,8 +141,9 @@ TimeSeries* SimpsonTimeSeriesIntegrator::differentiate(TimeSeries *theSeries, do
     return 0;
   }
   
-  // add one to get ceiling out of type cast
-  long long numSteps = (long long)(theSeries->getDuration()/delta + 1.0);
+  int numSteps = numberOfSamples(theSeries, delta);
+  if (numSteps <= 0)
+    return 0;
   
   // create new vector for integrated values
   Vector *theDif = new Vector(numSteps);

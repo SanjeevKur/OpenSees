@@ -72,8 +72,9 @@ TrapezoidalTimeSeriesIntegrator::integrate(TimeSeries *theSeries, double delta)
     return 0;
   }
 
-  // Add one to get ceiling out of type cast
-  long long numSteps = (long long)(theSeries->getDuration() / delta + 1.0);
+  int numSteps = numberOfSamples(theSeries, delta);
+  if (numSteps <= 0)
+    return 0;
 
   Vector *theInt = new Vector (numSteps);
 
@@ -138,8 +139,9 @@ TrapezoidalTimeSeriesIntegrator::differentiate(TimeSeries *theSeries, double del
     return 0;
   }
 
-  // Add one to get ceiling out of type cast
-  long long numSteps = (long long)(theSeries->getDuration() / delta + 1.0);
+  int numSteps = numberOfSamples(theSeries, delta);
+  if (numSteps <= 0)
+    return 0;
 
   Vector *theDif = new Vector (numSteps);
 

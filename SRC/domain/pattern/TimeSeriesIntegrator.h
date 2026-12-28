@@ -53,6 +53,19 @@ class TimeSeriesIntegrator : public MovableObject
     virtual TimeSeries* differentiate(TimeSeries *theSeries, double delta) = 0;
 
   protected:
+    // the samples of a series, delta apart, from its first point to its last;
+    // none, with a message, if there are more than a Vector can hold
+    static int numberOfSamples(TimeSeries *theSeries, double delta) {
+      double intervals = theSeries->getDuration()/delta;
+      if (!(intervals < 2147483646.0)) {
+	opserr << "WARNING TimeSeriesIntegrator - a series of " << theSeries->getDuration()
+	       << " in steps of " << delta << " has more samples than a Vector can hold;"
+	       << " it is not integrated\n";
+	return 0;
+      }
+      // the division is rounded: the last point is not to be lost by it
+      return (int)(intervals + 1.0e-6) + 1;
+    }
 
   private:
 };

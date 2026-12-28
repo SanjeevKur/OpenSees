@@ -403,8 +403,8 @@ PathSeries::getDuration()
     opserr << "WARNING -- PathSeries::getDuration() on empty Vector" << endln;
 	return 0.0;
   }
-  return (thePath->Size()*pathTimeIncr);
-  //return (startTime + thePath->Size()*pathTimeIncr);
+  // from the first point to the last: n points have n-1 intervals
+  return ((thePath->Size()-1)*pathTimeIncr);
 }
 
 double
