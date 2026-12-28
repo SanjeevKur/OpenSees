@@ -75,6 +75,11 @@ class Information
     virtual void Print(ofstream &s, int flag = 0);
     virtual const Vector &getData(void);
 
+    // an integer value (a stage, a flag) whichever field carries it: the
+    // parameter commands give every value as a double (updateParameter), the
+    // stage commands as an integer; a double is rounded to the nearest integer
+    int getIntValue(void) const;
+
     // data that is stored in the information object
     InfoType	theType;   // information about data type
     int		theInt;    // an integer value

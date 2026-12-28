@@ -805,7 +805,7 @@ Bilinear::updateParameter(int parameterID, Information &info)
 		this->Resfac = info.theDouble;
 		break;
 	case 9:
-		this->flagCapenv = info.theInt;
+		this->flagCapenv = info.getIntValue();
 		break;
 	default:
 		return -1;

@@ -798,7 +798,7 @@ ManzariDafalias::updateParameter(int responseID, Information &info)
 {
     // updateMaterialStage uses an integer and materialState uses a double.
     if (responseID == 1 || responseID == 5) {
-        const double value = responseID == 1 ? info.theInt : info.theDouble;
+        const double value = responseID == 1 ? info.getIntValue() : info.theDouble;
         if (!usesSharedStage()) {
             mElastFlag = static_cast<unsigned char>(static_cast<int>(value));
             if (mElastFlag == Elastoplastic)
@@ -840,7 +840,7 @@ ManzariDafalias::updateParameter(int responseID, Information &info)
     }
 	// flag to apply stress correction
     else if (responseID == 9) {
-        mStressCorrectionInUse = (info.theInt == 0) ? false : true;
+        mStressCorrectionInUse = (info.getIntValue() == 0) ? false : true;
     }
     else if (responseID == 10) {
         const double value = (info.theType == IntType) ? info.theInt : info.theDouble;

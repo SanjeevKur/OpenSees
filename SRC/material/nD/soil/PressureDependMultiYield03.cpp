@@ -1091,7 +1091,7 @@ int PressureDependMultiYield03::updateParameter(int responseID, Information &inf
 {
  
   if (responseID == 1) {
-      loadStagex[matN] = info.theInt;
+      loadStagex[matN] = info.getIntValue();
   } else if (responseID==10) {
     refShearModulusx[matN] = info.theDouble;
   } else if (responseID==11) {

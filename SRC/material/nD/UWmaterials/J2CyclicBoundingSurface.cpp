@@ -791,7 +791,7 @@ J2CyclicBoundingSurface::updateParameter(int responseID, Information &info)
 {
 	// called updateMaterialStage in tcl file
 	if (responseID == 1) {
-		m_ElastFlag = info.theInt;
+		m_ElastFlag = info.getIntValue();
 		m_isElast2Plast = true;
 		return 0;
 	}

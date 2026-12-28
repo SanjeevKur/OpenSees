@@ -768,7 +768,7 @@ PM4Silt::updateParameter(int responseID, Information &info)
 {
 	// called updateMaterialStage in tcl file
 	if (responseID == 1) {
-		me2p = info.theInt;
+		me2p = info.getIntValue();
 	}
 	// called materialState in tcl file
 	else if (responseID == 5) {

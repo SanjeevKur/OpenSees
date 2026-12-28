@@ -179,6 +179,7 @@ int
 Parameter::update(int newValue)
 {
   theInfo.theInt = newValue;
+  theInfo.theType = IntType;      // which field carries the value
 
   int ok = 0;
 
@@ -192,6 +193,7 @@ int
 Parameter::update(double newValue)
 {
   theInfo.theDouble = newValue;
+  theInfo.theType = DoubleType;   // which field carries the value
 
   int ok = 0;
 

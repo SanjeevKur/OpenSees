@@ -934,7 +934,7 @@ PressureDependMultiYield::updateParameter(int responseID, Information &info)
 {
   if (responseID == 1) {
     //    opserr << "PressureDependMultiYield::updateParameter() - materialStage " << info.theInt << endln;
-    loadStagex[matN] = info.theInt;
+    loadStagex[matN] = info.getIntValue();
   }
 
   else if (responseID==10) {

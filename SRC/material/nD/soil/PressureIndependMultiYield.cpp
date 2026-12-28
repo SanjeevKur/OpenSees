@@ -652,7 +652,7 @@ int PressureIndependMultiYield::setParameter(const char **argv, int argc, Parame
 int PressureIndependMultiYield::updateParameter(int responseID, Information &info)
 {    
   if (responseID == 1) {
-    loadStagex[matN] = info.theInt;
+    loadStagex[matN] = info.getIntValue();
   } else if (responseID==10) {
     refShearModulus = info.theDouble;
   } else if (responseID==11) {
