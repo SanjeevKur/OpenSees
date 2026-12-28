@@ -158,6 +158,11 @@ AxialSpHD::~AxialSpHD()
 int
 AxialSpHD::setTrialStrain(double strain, double strainRate)
 {
+  // every trial starts from the committed stage and reversal points: the
+  // previous trial's stage chose the branch below, and its points were read
+  // by later trials
+  this->revertToLastCommit();
+
   //
   trialDeformation = strain;
 
@@ -659,6 +664,16 @@ AxialSpHD::commitState(void)
 
   commitStg = trialStg;
 
+  cstp = stp; cuch = uch; cfch = fch;
+  cuc0 = uc0;
+  cur1 = ur1; cfr1 = fr1;
+  cur2 = ur2; cfr2 = fr2;
+  cur3 = ur3; cfr3 = fr3;
+  cur4 = ur4; cfr4 = fr4;
+  cur5 = ur5; cfr5 = fr5;
+  cur6 = ur6; cfr6 = fr6;
+  cur7 = ur7; cfr7 = fr7;
+
   return 0;
 }
 
@@ -670,6 +685,16 @@ AxialSpHD::revertToLastCommit(void)
   trialStiffness = commitStiffness;
 
   trialStg = commitStg;
+
+  stp = cstp; uch = cuch; fch = cfch;
+  uc0 = cuc0;
+  ur1 = cur1; fr1 = cfr1;
+  ur2 = cur2; fr2 = cfr2;
+  ur3 = cur3; fr3 = cfr3;
+  ur4 = cur4; fr4 = cfr4;
+  ur5 = cur5; fr5 = cfr5;
+  ur6 = cur6; fr6 = cfr6;
+  ur7 = cur7; fr7 = cfr7;
 
   return 0;
 }
@@ -713,6 +738,13 @@ AxialSpHD::revertToStart(void)
   fr6  = 0.0;
   ur7  = 0.0;
   fr7  = 0.0;
+  stp  = 0.0;
+  uch  = 0.0;
+  fch  = 0.0;
+  cstp = cuch = cfch = 0.0;
+  cuc0 = 0.0;
+  cur1 = cfr1 = cur2 = cfr2 = cur3 = cfr3 = cur4 = cfr4 = 0.0;
+  cur5 = cfr5 = cur6 = cfr6 = cur7 = cfr7 = 0.0;
   
   return 0;
 }
@@ -739,6 +771,26 @@ AxialSpHD::getCopy(void)
   theCopy->commitForce = commitForce;
   theCopy->commitStiffness = commitStiffness;
 
+  // Copy the points a trial sets, trial and committed
+  theCopy->stp = stp; theCopy->uch = uch; theCopy->fch = fch;
+  theCopy->uc0 = uc0;
+  theCopy->ur1 = ur1; theCopy->fr1 = fr1;
+  theCopy->ur2 = ur2; theCopy->fr2 = fr2;
+  theCopy->ur3 = ur3; theCopy->fr3 = fr3;
+  theCopy->ur4 = ur4; theCopy->fr4 = fr4;
+  theCopy->ur5 = ur5; theCopy->fr5 = fr5;
+  theCopy->ur6 = ur6; theCopy->fr6 = fr6;
+  theCopy->ur7 = ur7; theCopy->fr7 = fr7;
+  theCopy->cstp = cstp; theCopy->cuch = cuch; theCopy->cfch = cfch;
+  theCopy->cuc0 = cuc0;
+  theCopy->cur1 = cur1; theCopy->cfr1 = cfr1;
+  theCopy->cur2 = cur2; theCopy->cfr2 = cfr2;
+  theCopy->cur3 = cur3; theCopy->cfr3 = cfr3;
+  theCopy->cur4 = cur4; theCopy->cfr4 = cfr4;
+  theCopy->cur5 = cur5; theCopy->cfr5 = cfr5;
+  theCopy->cur6 = cur6; theCopy->cfr6 = cfr6;
+  theCopy->cur7 = cur7; theCopy->cfr7 = cfr7;
+
   return theCopy;
 }
 
@@ -747,7 +799,7 @@ AxialSpHD::sendSelf(int cTag, Channel &theChannel)
 {
   int res = 0;
 
-  static Vector data(18+15);
+  static Vector data(18+18);
 
   data(0)  = this->getTag();
   data(1)  = sce;
@@ -783,6 +835,9 @@ AxialSpHD::sendSelf(int cTag, Channel &theChannel)
   data(30) = fr6;
   data(31) = ur7;
   data(32) = fr7;  
+  data(33) = stp;
+  data(34) = uch;
+  data(35) = fch;
   
   res = theChannel.sendVector(this->getDbTag(), cTag, data);
   if ( res < 0 )
@@ -797,7 +852,7 @@ AxialSpHD::recvSelf(int cTag, Channel &theChannel,
 {
   int res = 0;
 
-  static Vector data(18+15);
+  static Vector data(18+18);
   res = theChannel.recvVector(this->getDbTag(), cTag, data);
 
   if ( res < 0 ) {
@@ -852,6 +907,20 @@ AxialSpHD::recvSelf(int cTag, Channel &theChannel,
     fr6 = data(30);
     ur7 = data(31);
     fr7 = data(32);
+    stp = data(33);
+    uch = data(34);
+    fch = data(35);
+
+    // sent after a commit, where the points are the committed ones
+    cstp = stp; cuch = uch; cfch = fch;
+    cuc0 = uc0;
+    cur1 = ur1; cfr1 = fr1;
+    cur2 = ur2; cfr2 = fr2;
+    cur3 = ur3; cfr3 = fr3;
+    cur4 = ur4; cfr4 = fr4;
+    cur5 = ur5; cfr5 = fr5;
+    cur6 = ur6; cfr6 = fr6;
+    cur7 = ur7; cfr7 = fr7;
   }
 
   return res;

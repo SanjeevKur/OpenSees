@@ -109,6 +109,9 @@ class AxialSp : public UniaxialMaterial
   double ur5;
   double fr5;
 
+  // committed reversal points (a trial sets the ones above)
+  double cuc0, cur1, cfr1, cur2, cfr2, cur3, cfr3, cur4, cfr4, cur5, cfr5;
+
   int trialStg;
   int commitStg;
 
