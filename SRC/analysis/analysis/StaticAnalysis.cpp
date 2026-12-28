@@ -149,8 +149,6 @@ StaticAnalysis::analyze(int numSteps, bool flush)
 
 	
 	if (stamp != domainStamp) {
-	    domainStamp = stamp;
-
 	    result = this->domainChanged();
 
 	    if (result < 0) {
@@ -243,8 +241,6 @@ StaticAnalysis::eigen(int numMode, bool generalized, bool findSmallest)
     int stamp = the_Domain->hasDomainChanged();
 
     if (stamp != domainStamp) {
-      domainStamp = stamp;
-      
       result = this->domainChanged();
       
       if (result < 0) {
@@ -341,7 +337,6 @@ StaticAnalysis::initialize(void)
     // check if domain has undergone change
     int stamp = the_Domain->hasDomainChanged();
     if (stamp != domainStamp) {
-      domainStamp = stamp;	
       if (this->domainChanged() < 0) {
 	opserr << "DirectIntegrationAnalysis::initialize() - domainChanged() failed\n";
 	return -1;
@@ -363,7 +358,12 @@ StaticAnalysis::domainChanged(void)
 
     Domain *the_Domain = this->getDomainPtr();
     int stamp = the_Domain->hasDomainChanged();
-    domainStamp = stamp;
+
+    // domainStamp names the domain state this analysis is set up for. It is
+    // recorded only when the set-up below succeeds, so that a failed set-up
+    // (an integrator that cannot apply the reference load, say) is redone by
+    // the next analyze() instead of being taken as done.
+    domainStamp = 0;
 
     // Timer theTimer; theTimer.start();
     // opserr << "StaticAnalysis::domainChanged(void)\n";
@@ -446,8 +446,9 @@ StaticAnalysis::domainChanged(void)
     }	        
 
     // if get here successful
+    domainStamp = stamp;
     return 0;
-}    
+}
 
 int 
 StaticAnalysis::setNumberer(DOF_Numberer &theNewNumberer) 
