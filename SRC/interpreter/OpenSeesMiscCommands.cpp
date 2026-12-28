@@ -754,6 +754,10 @@ int OPS_setElementRayleighDampingFactors()
     if (theDomain == 0) return -1;
 
     Element *theEle = theDomain->getElement(eleTag);
+    if (theEle == 0) {
+	opserr << "WARNING setElementRayleighDampingFactors - element " << eleTag << " does not exist\n";
+	return -1;
+    }
     theEle->setRayleighDampingFactors(alphaM, betaK, betaK0, betaKc);
 
     return 0;

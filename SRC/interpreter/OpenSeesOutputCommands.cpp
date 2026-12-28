@@ -1644,6 +1644,10 @@ int OPS_setNodeCoord()
     }
 
     Vector coords(theNode->getCrds());
+    if (dim < 1 || dim > coords.Size()) {
+	opserr << "WARNING setNodeCoord nodeTag? dim? value? - dim must be from 1 to " << coords.Size() << "\n";
+	return -1;
+    }
     coords(dim-1) = value;
     theNode->setCrds(coords);
 
