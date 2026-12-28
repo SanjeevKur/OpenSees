@@ -40,6 +40,7 @@
 #define TransientIntegrator_h
 
 #include <IncrementalIntegrator.h>
+#include <vector>
 class Information;
 class LinearSOE;
 class AnalysisModel;
@@ -65,12 +66,19 @@ class TransientIntegrator : public IncrementalIntegrator
     virtual const Vector& getVel(void) = 0; // For modal damping
     
     virtual int initialize(void) {return 0;};
+    virtual int revertToStart(void);
 
   protected:
+    // For the schemes that need the response of earlier steps: whether the dofs
+    // have other equations than at the last call, so that vectors kept from
+    // earlier steps no longer fit. True at the first call and after a restart.
+    bool equationsChanged(void);
+
     // the unbalance at the end of a step that a _TP kind keeps for the next one
     int formUnbalanceToKeep(double modalFactor);
     
   private:
+    std::vector<int> theEquations; // node, number of dofs and equations of each group
 };
 
 #endif

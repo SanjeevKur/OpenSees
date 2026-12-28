@@ -56,6 +56,38 @@ TransientIntegrator::~TransientIntegrator()
 
 }
 
+int
+TransientIntegrator::revertToStart(void)
+{
+  theEquations.clear();
+  return 0;
+}
+
+bool
+TransientIntegrator::equationsChanged(void)
+{
+  std::vector<int> now(1, this->getLinearSOE()->getNumEqn());
+
+  DOF_GrpIter &theDOFs = this->getAnalysisModel()->getDOFs();
+  DOF_Group *dofPtr;
+  while ((dofPtr = theDOFs()) != 0) {
+    const ID &id = dofPtr->getID();
+    bool free = false;
+    for (int i = 0; i < id.Size(); i++)
+      free = free || id(i) >= 0;
+    if (free == false)
+      continue;
+    now.push_back(dofPtr->getNodeTag());
+    now.push_back(id.Size());
+    for (int i = 0; i < id.Size(); i++)
+      now.push_back(id(i));
+  }
+
+  bool changed = (now != theEquations);
+  theEquations.swap(now);
+  return changed;
+}
+
 int 
 TransientIntegrator::formTangent(int statFlag, double iFact, double cFact)
 {
