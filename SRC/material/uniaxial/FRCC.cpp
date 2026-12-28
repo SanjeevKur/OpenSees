@@ -86,7 +86,11 @@ FRCC::FRCC
 	// Set all history and state variables to initial values
 	//------------------------------------------------------
 	this->revertToStart();
+	this->setEnvelopes();
+}
 
+void FRCC::setEnvelopes(void)
+{
 	//--------------------------------
 	//calculations for the compression
 	//--------------------------------
@@ -133,8 +137,7 @@ CsigculStar1(0.0), CepsculStar2(0.0), CsigculStar2(0.0), CepsculStar3(0.0), Csig
 CepstulStar2(0.0), CsigtulStar2(0.0), CepstulStar3(0.0), CsigtulStar3(0.0), CTI(0.0), CepstRe(0.0), CepscRe(0.0), Cepst0(0.0),
 Cepsc0(0.0), Cid1(0), Cid2(0), Cid3(0), Cid4(0), Cid2_1(0), Cid4_1(0)
 {
-	// Set trial values
-	this->revertToLastCommit();
+	this->revertToStart();
 }
 
 FRCC::~FRCC()
@@ -185,7 +188,9 @@ int FRCC::setTrialStrain(double strain, double strainRate)
 	Tid4 = Cid4;
 	Tid2_1 = Cid2_1;
 	Tid4_1 = Cid4_1;
-	 
+	FlagT0 = CFlagT0;
+	FlagC0 = CFlagC0;
+
 	//Set trial strain
 	//-----------------
 	Tstrain = strain;
@@ -205,8 +210,7 @@ int FRCC::setTrialStrain(double strain, double strainRate)
 	// Code starts here
 	//-------------------
 	if (Tstrain > Xcrk) { // FRCC passed tension limits
-		FlagT0 = 1; // FRCC failed in tension
-		FlagC0 = 0; // FRCC not failed yet in compression
+		FlagT0 = 1; // FRCC failed in tension; crushed or not in compression, as before
 	}
 	if (Tstrain < (Xsp * ecp)) { // FRCC passed compression limits
 		FlagT0 = 1; // FRCC failed in tension
@@ -608,7 +612,7 @@ void FRCC::TstressAndTtangent(double epsI, double fI, double EI, double epsF, do
 
 	double RR, AA, EsecAR;
 	EsecAR = (fF - fI) / (epsF - epsI);
-	if (fabs(EsecAR) > DBL_MAX || fabs(EsecAR) < DBL_MIN) {
+	if (!(fabs(EsecAR) <= DBL_MAX) || fabs(EsecAR) < DBL_MIN) { // not a number too: the curve ends where it starts
 		EsecAR = EI;
 		RR = 0.0;
 		AA = 0.0;
@@ -741,6 +745,8 @@ int FRCC::commitState()
 	Cid4 = Tid4;
 	Cid2_1 = Tid2_1;
 	Cid4_1 = Tid4_1;
+	CFlagT0 = FlagT0;
+	CFlagC0 = FlagC0;
 	// State variables
 	Cstrain = Tstrain;
 	Cstress = Tstress;
@@ -789,6 +795,8 @@ int FRCC::revertToLastCommit()
 	Tid4 = Cid4;
 	Tid2_1 = Cid2_1;
 	Tid4_1 = Cid4_1;
+	FlagT0 = CFlagT0;
+	FlagC0 = CFlagC0;
 	// Recompute trial stress and tangent
 	Tstrain = Cstrain;
 	Tstress = Cstress;
@@ -878,6 +886,10 @@ int FRCC::revertToStart()
 	Tid4 = 0;
 	Tid2_1 = 0;
 	Tid4_1 = 0;
+	CFlagT0 = 0;
+	CFlagC0 = 0;
+	FlagT0 = 0;
+	FlagC0 = 0;
 	// State variables
 	Cstrain = 0.0;
 	Cstress = 0.0;
@@ -942,6 +954,9 @@ UniaxialMaterial* FRCC::getCopy()
 	theCopy->Cstrain = Cstrain;
 	theCopy->Cstress = Cstress;
 	theCopy->Ctangent = Ctangent;
+	theCopy->CFlagT0 = CFlagT0;
+	theCopy->CFlagC0 = CFlagC0;
+	theCopy->revertToLastCommit();
 
 	return theCopy;
 }
@@ -949,7 +964,7 @@ UniaxialMaterial* FRCC::getCopy()
 int FRCC::sendSelf(int commitTag, Channel& theChannel)
 {
 	int res = 0;
-	static Vector data(67);
+	static Vector data(69);
 	data(0) = this->getTag();
 
 	// Input varibles
@@ -1021,6 +1036,8 @@ int FRCC::sendSelf(int commitTag, Channel& theChannel)
 	data(64) = Cstrain;
 	data(65) = Cstress;
 	data(66) = Ctangent;
+	data(67) = CFlagT0;
+	data(68) = CFlagC0;
 
 	res = theChannel.sendVector(this->getDbTag(), commitTag, data);
 	if (res < 0)
@@ -1033,7 +1050,7 @@ int FRCC::recvSelf(int commitTag, Channel& theChannel,
 	FEM_ObjectBroker& theBroker)
 {
 	int res = 0;
-	static Vector data(67);
+	static Vector data(69);
 	res = theChannel.recvVector(this->getDbTag(), commitTag, data);
 
 	if (res < 0) {
@@ -1112,11 +1129,11 @@ int FRCC::recvSelf(int commitTag, Channel& theChannel,
 		Cstrain = data(64);
 		Cstress = data(65);
 		Ctangent = data(66);
+		CFlagT0 = data(67);
+		CFlagC0 = data(68);
 
-		// State variables from last converged state
-		Tstrain = Cstrain;
-		Tstress = Cstress;
-		Ttangent = Ctangent;
+		this->setEnvelopes();
+		this->revertToLastCommit();
 	}
 	return res;
 }
