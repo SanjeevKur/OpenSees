@@ -472,6 +472,11 @@ Domain::addElement(Element *element)
   bool result = theElements->addComponent(element);
   if (result == true) {
     element->setDomain(this);
+    // updated as Domain::update() does it, with this domain the active one:
+    // a material that reads the time reads it from there (a restore that
+    // builds the model again adds its elements here)
+    ops_Dt = dT;
+    ops_TheActiveDomain = this;
     element->update();
     // finally check the ele has correct number of dof
 #ifdef _G3DEBUG
@@ -3548,13 +3553,19 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 	if (this->addElement(theEle) == false) {
 	  opserr << "Domain::recv - could not add Ele with tag " << theEle->getTag() << " into domain!\n";
 	  return -3;
-	}			
+	}
+
+	// addElement does not say whether the element could take its state
+	if (theEle->update() < 0) {
+	  opserr << "Domain::recv - element with tag " << theEle->getTag() <<  " cannot take its restored state\n";
+	  return -8;
+	}
 
 	loc+=2;
       }
     }
 
-    // 
+    //
     // now we rebuild the SP_Constraints .. same as nodes above .. see above if can't understand!!
     //
     
@@ -3818,6 +3829,13 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
       }
     }
 
+    // the elements are updated below as Domain::update() does it, with this
+    // domain the active one: a material that reads the time (creep,
+    // shrinkage) reads it from there, and before any update of the program
+    // it would read a time of 0 and take the update for a new step
+    ops_Dt = dT;
+    ops_TheActiveDomain = this;
+
     Element *theEle;
     ElementIter &theElements = this->getElements();
     while ((theEle = theElements()) != 0) {
@@ -3825,7 +3843,11 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
 	opserr << "Domain::recv - element with tag " << theEle->getTag() <<  " failed in recvSelf\n";
 	return -8;
       }
-      theEle->update();
+      ops_TheActiveElement = theEle;
+      if (theEle->update() < 0) {
+	opserr << "Domain::recv - element with tag " << theEle->getTag() <<  " cannot take its restored state\n";
+	return -8;
+      }
     }
 
     SP_Constraint *theSP;
