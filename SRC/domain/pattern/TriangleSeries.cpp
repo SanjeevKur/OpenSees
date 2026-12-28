@@ -162,6 +162,7 @@ TimeSeries *TriangleSeries::getCopy()
 
 double TriangleSeries::getFactor(double pseudoTime)
 {
+    pseudoTime = atEnds(pseudoTime, tStart, tFinish, period);
     if (tStart <= pseudoTime && pseudoTime <= tFinish)  {
         double slope = cFactor/(period/4);
         double phi = phaseShift - zeroShift/slope;

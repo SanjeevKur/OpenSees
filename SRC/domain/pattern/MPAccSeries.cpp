@@ -161,6 +161,7 @@ double MPAccSeries::getFactor(double pseudoTime)
 {
     static double onepi = 2*asin(1.0);
 
+    pseudoTime = atEnds(pseudoTime, tStart, tFinish, period);
     if (pseudoTime >= tStart && pseudoTime <= tFinish)  {
         double part2 = gammaMP * sin((2 * onepi * pseudoTime) / period - onepi * gammaMP + (nuMP * onepi)/180) * (1 - cos((2 * onepi * pseudoTime) / (period * gammaMP)));
         return ((AFactor * onepi) / (period * gammaMP)) * (sin((2 * onepi * pseudoTime) / (period * gammaMP)) * (cos((2 * onepi * pseudoTime) / period - onepi * gammaMP + (nuMP * onepi)/180)) - part2);

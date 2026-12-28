@@ -163,6 +163,7 @@ double TrigSeries::getFactor(double pseudoTime)
 {
     static double twopi = 4*asin(1.0);
 
+    pseudoTime = atEnds(pseudoTime, tStart, tFinish, period);
     if (pseudoTime >= tStart && pseudoTime <= tFinish)  {
         double phi = phaseShift - period/twopi*asin(zeroShift/cFactor);
         return cFactor*sin(twopi*(pseudoTime-tStart)/period + phi) + zeroShift;
@@ -237,6 +238,7 @@ TrigSeries::getFactorSensitivity(double pseudoTime)
 {
   static double twopi = 4*asin(1.0);
 
+  pseudoTime = atEnds(pseudoTime, tStart, tFinish, period);
   if (pseudoTime >= tStart && pseudoTime <= tFinish)  {
     double phi = phaseShift - period/twopi*asin(zeroShift/cFactor);
     if (parameterID == 1)

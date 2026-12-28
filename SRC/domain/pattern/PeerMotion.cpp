@@ -269,7 +269,8 @@ PeerMotion::getFactor(double pseudoTime)
     // the last point itself belongs to the record: only a time after it is
     // outside
     int size = thePath->Size();
-    if (size > 0 && incr <= (double)(size-1))
+    double lastTime = (size-1)*dT;
+    if (size > 0 && atEnds(pseudoTime, 0.0, lastTime, dT) <= lastTime)
       return cFactor*(*thePath)[size-1];
     return 0.0;
   }

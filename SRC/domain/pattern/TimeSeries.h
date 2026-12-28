@@ -40,6 +40,7 @@
 #include <MovableObject.h>
 #include <OPS_Globals.h>
 #include <Information.h>
+#include <math.h>
 
 
 class TimeSeries : public TaggedObject, public MovableObject
@@ -53,6 +54,7 @@ class TimeSeries : public TaggedObject, public MovableObject
 
     // pure virtual functions
     virtual double getFactor (double pseudoTime) = 0;
+    // from getStartTime() to the last point
     virtual double getDuration () = 0;
     virtual double getStartTime() { return 0.0; }
     virtual double getPeakFactor () = 0;
@@ -74,6 +76,23 @@ class TimeSeries : public TaggedObject, public MovableObject
     // AddingSensitivity:BEGIN //////////////////////////////////////////
 
   protected:
+    // The time of an analysis is a sum of rounded steps: the step that is meant
+    // for the first or the last point of a series lands a little beside it. What
+    // counts as rounding: 1e-10 of the time, the most that a million additions
+    // can gather, but no more than 1e-5 of the interval of the series (as in
+    // the recorders). A series that starts before 0 has passed larger times.
+    static double timeTolerance(double time, double first, double interval) {
+      return fmin(1.0e-10*fmax(fabs(time), fabs(first)), 1.0e-5*fabs(interval));
+    }
+    // the time, or the first or the last point if it is there but for rounding
+    static double atEnds(double time, double first, double last, double interval) {
+      double tol = timeTolerance(time, first, interval);
+      if (time < first && first - time <= tol)
+	return first;
+      if (time > last && time - last <= tol)
+	return last;
+      return time;
+    }
 
   private:
 };

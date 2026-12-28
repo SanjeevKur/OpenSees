@@ -171,9 +171,12 @@ TimeSeries *PulseSeries::getCopy()
 
 double PulseSeries::getFactor(double pseudoTime)
 {	
+    // the edges of the pulses, in periods, with the tolerance of the ends
+    double tol = timeTolerance(pseudoTime, tStart, period)/period;
+    pseudoTime = atEnds(pseudoTime, tStart, tFinish, period);
     if (tStart <= pseudoTime && pseudoTime <= tFinish)  {
         double k = (pseudoTime+phaseShift-tStart)/period - floor((pseudoTime+phaseShift-tStart)/period);
-        if (k < pWidth)
+        if (k < pWidth - tol || k > 1.0 - tol)
             return cFactor + zeroShift;
         else if (k < 1.00)
             return zeroShift;

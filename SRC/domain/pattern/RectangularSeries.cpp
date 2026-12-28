@@ -133,6 +133,7 @@ RectangularSeries::getCopy(void) {
 double
 RectangularSeries::getFactor(double pseudoTime)
 {	
+  pseudoTime = atEnds(pseudoTime, tStart, tFinish, tFinish-tStart);
   if (pseudoTime >= tStart && pseudoTime <= tFinish)
     return cFactor;
   else
@@ -188,6 +189,7 @@ RectangularSeries::Print(OPS_Stream &s, int flag)
 double
 RectangularSeries::getFactorSensitivity(double pseudoTime)
 {
+  pseudoTime = atEnds(pseudoTime, tStart, tFinish, tFinish-tStart);
   if (pseudoTime >= tStart && pseudoTime <= tFinish) {
     if (parameterID == 1)
       return 1.0;

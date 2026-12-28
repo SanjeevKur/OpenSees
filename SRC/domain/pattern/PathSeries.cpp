@@ -365,20 +365,26 @@ PathSeries::getCopy(void) {
 double
 PathSeries::getFactor(double pseudoTime)
 {
+  if (thePath == 0)
+    return 0.0;
+
+  int size = thePath->Size();
+  double lastTime = startTime + (size-1)*pathTimeIncr;
+  pseudoTime = atEnds(pseudoTime, startTime, lastTime, pathTimeIncr);
+
   // check for a quick return
-  if (pseudoTime < startTime || thePath == 0)
+  if (pseudoTime < startTime)
     return 0.0;
 
   // determine indexes into the data array whose boundary holds the time
-  double incr = (pseudoTime-startTime)/pathTimeIncr; 
+  double incr = (pseudoTime-startTime)/pathTimeIncr;
   long long incr1 = floor(incr);
   long long incr2 = incr1+1;
-  int size = thePath->Size();
 
   if (incr2 >= size) {
     // the last point itself belongs to the series (as for PathTimeSeries and
     // the documented interpolation): only a time after it is outside
-    if (useLast == true || incr <= (double)(size-1))
+    if (useLast == true || pseudoTime <= lastTime)
       return cFactor*(*thePath)[size-1];
     else
       return 0.0;
@@ -549,22 +555,28 @@ PathSeries::Print(OPS_Stream &s, int flag)
 double
 PathSeries::getFactorSensitivity(double pseudoTime)
 {
+  if (thePath == 0)
+    return 0.0;
+
+  int size = thePath->Size();
+  double lastTime = startTime + (size-1)*pathTimeIncr;
+  pseudoTime = atEnds(pseudoTime, startTime, lastTime, pathTimeIncr);
+
   // check for a quick return
-  if (pseudoTime < startTime || thePath == 0)
+  if (pseudoTime < startTime)
     return 0.0;
 
   if (parameterID != 1)
     return 0.0;
-  
+
   // determine indexes into the data array whose boundary holds the time
-  double incr = (pseudoTime-startTime)/pathTimeIncr; 
+  double incr = (pseudoTime-startTime)/pathTimeIncr;
   long long incr1 = floor(incr);
   long long incr2 = incr1+1;
-  int size = thePath->Size();
 
   if (incr2 >= size) {
     // the last point itself belongs to the series, as in getFactor
-    if (useLast == true || incr <= (double)(size-1))
+    if (useLast == true || pseudoTime <= lastTime)
       return (*thePath)[size-1];
     else
       return 0.0;

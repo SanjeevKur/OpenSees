@@ -3479,7 +3479,7 @@ Domain::recvSelf(int cTag, Channel &theChannel, FEM_ObjectBroker &theBroker)
   if (theChannel.recvVector(theDbTag, commitTag, domainTime) < 0) {
     opserr << "Domain::send - channel failed to recv thetime Vector\n";
     return -1;
-  }    
+  }
 
   currentTime = domainTime(0);
   committedTime = currentTime;

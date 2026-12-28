@@ -350,6 +350,11 @@ PathTimeSeries::getFactor(double pseudoTime)
   if (thePath == 0)
     return 0.0;
 
+  // the points need not be evenly spaced: the interval is their mean one
+  double firstTime = (*time)(0);
+  double lastTime = (*time)(time->Size()-1);
+  pseudoTime = atEnds(pseudoTime, firstTime, lastTime, (lastTime-firstTime)/time->Size());
+
   // determine indexes into the data array whose boundary holds the time
   double time1 = (*time)(currentTimeLoc);
 
