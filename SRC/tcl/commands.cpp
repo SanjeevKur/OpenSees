@@ -4442,7 +4442,11 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
   if (argc < 2) {
       opserr << "WARNING need to specify an Integrator type \n";
       return TCL_ERROR;
-  }    
+  }
+
+  // the integrators defined before this command (see after the branches below)
+  StaticIntegrator *oldStaticIntegrator = theStaticIntegrator;
+  TransientIntegrator *oldTransientIntegrator = theTransientIntegrator;
 
   // check argv[1] for type of Numberer and create the object
   if (strcmp(argv[1],"LoadControl") == 0) {
@@ -4469,10 +4473,6 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
 	numIter = 1;
       }
       theStaticIntegrator = new LoadControl(dLambda, numIter, minIncr, maxIncr);       
-
-  // if the analysis exists - we want to change the Integrator
-  if (theStaticAnalysis != 0)
-    theStaticAnalysis->setIntegrator(*theStaticIntegrator);
       } else if (strcmp(argv[1],"StagedLoadControl") == 0) {
       double dLambda;
       double minIncr, maxIncr;
@@ -4496,11 +4496,7 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
 	maxIncr = dLambda;
 	numIter = 1;
       }
-      theStaticIntegrator = new StagedLoadControl(dLambda, numIter, minIncr, maxIncr);       
-
-  
-      if (theStaticAnalysis != 0)
-        theStaticAnalysis->setIntegrator(*theStaticIntegrator);
+      theStaticIntegrator = new StagedLoadControl(dLambda, numIter, minIncr, maxIncr);
       }
 
   //else if (strcmp(argv[1],"HarmonicSteadyState") == 0 || strcmp(argv[1],"HarmonicSS") == 0) {
@@ -4519,10 +4515,6 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
       if (argc == 4 && Tcl_GetDouble(interp, argv[3], &alpha) != TCL_OK)	
 	return TCL_ERROR;	
       theStaticIntegrator = new ArcLength(arcLength,alpha);       
-
-  // if the analysis exists - we want to change the Integrator
-  if (theStaticAnalysis != 0)
-    theStaticAnalysis->setIntegrator(*theStaticIntegrator);
   }
 
   else if (strcmp(argv[1],"ArcLength1") == 0) {
@@ -4537,10 +4529,6 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
       if (Tcl_GetDouble(interp, argv[3], &alpha) != TCL_OK)	
 	return TCL_ERROR;	
       theStaticIntegrator = new ArcLength1(arcLength,alpha);       
-
-  // if the analysis exists - we want to change the Integrator
-  if (theStaticAnalysis != 0)
-    theStaticAnalysis->setIntegrator(*theStaticIntegrator);
   }
   /************************added for HSConstraint*************************************/
   
@@ -4573,9 +4561,6 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
 		case 6:
 		      	theStaticIntegrator = new HSConstraint(arcLength, psi_u, psi_f, u_ref);       
 	}
-    // if the analysis exists - we want to change the Integrator
-    if (theStaticAnalysis != 0)
-    	theStaticAnalysis->setIntegrator(*theStaticIntegrator);
   }
   /*********************************************************************************/
   
@@ -4611,10 +4596,6 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
 	    signFirstStepMethod = CHANGE_DETERMINANT;	    
 
       theStaticIntegrator = new MinUnbalDispNorm(lambda11,numIter,minlambda,maxlambda,signFirstStepMethod);
-
-      // if the analysis exists - we want to change the Integrator
-      if (theStaticAnalysis != 0)
-	theStaticAnalysis->setIntegrator(*theStaticIntegrator);
   }
 
   else if (strcmp(argv[1], "EQPath") == 0) {
@@ -4649,11 +4630,7 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
 		}
 
 		theStaticIntegrator = new EQPath(arcLength, type);
-
-		// if the analysis exists - we want to change the Integrator
-		if (theStaticAnalysis != 0)
-			theStaticAnalysis->setIntegrator(*theStaticIntegrator);
-  }	
+  }
   
   else if (strcmp(argv[1],"DisplacementControl") == 0) {
       int node;
@@ -4718,11 +4695,7 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
       theStaticIntegrator = new DisplacementControl(node, dof-1, increment, &theDomain,
 						    numIter, minIncr, maxIncr, tangFlag);
 #endif
-
-      // if the analysis exists - we want to change the Integrator
-      if (theStaticAnalysis != 0) 
-	theStaticAnalysis->setIntegrator(*theStaticIntegrator);
-  }  
+  }
 
 
 #ifdef _PARALLEL_INTERPRETERS
@@ -4764,18 +4737,12 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
       theDDC->setProcessID(OPS_rank);
       theDDC->setChannels(numChannels, theChannels);
       theStaticIntegrator = theDDC;
-
-      // if the analysis exists - we want to change the Integrator
-      if (theStaticAnalysis != 0)
-	theStaticAnalysis->setIntegrator(*theStaticIntegrator);
   }
 #endif
 
   else if ((strcmp(argv[1],"TRBDF2") == 0) || (strcmp(argv[1],"Bathe") == 0)) {
     theTransientIntegrator = new TRBDF2();           
     // fmk - set it on an existing transient analysis, as the other integrators do
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
 
   else if ((strcmp(argv[1],"TRBDF3") == 0) || (strcmp(argv[1],"Bathe3") == 0)) {
@@ -4804,59 +4771,36 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
   
   else if (strcmp(argv[1],"Newmark") == 0) {
     theTransientIntegrator = (TransientIntegrator*)OPS_Newmark();
-    
-    // if the analysis exists - we want to change the Integrator
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"GimmeMCK") == 0 || strcmp(argv[1],"ZZTop") == 0) {
     theTransientIntegrator = (TransientIntegrator*)OPS_GimmeMCK();
-    // fmk - set it on an existing transient analysis, as the other integrators do
-    if (theTransientIntegrator != 0 && theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
    }
   else if (strcmp(argv[1],"StagedNewmark") == 0) {
     theTransientIntegrator = (TransientIntegrator*)OPS_StagedNewmark();
-    
-    // if the analysis exists - we want to change the Integrator
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   else if (strcmp(argv[1],"PFEM") == 0) {
     theTransientIntegrator = new PFEMIntegrator();
-
-    // if the analysis exists - we want to change the Integrator
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
-  } 
+  }
 
   else if (strcmp(argv[1],"NewmarkExplicit") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_NewmarkExplicit();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"NewmarkHSIncrReduct") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_NewmarkHSIncrReduct();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"NewmarkHSIncrLimit") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_NewmarkHSIncrLimit();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"NewmarkHSFixedNumIter") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_NewmarkHSFixedNumIter();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
 // #ifdef _RELIABILITY
@@ -5070,176 +5014,126 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
   else if (strcmp(argv[1],"HHT") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHT();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHT_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHT_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTGeneralized") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTGeneralized();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTGeneralized_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTGeneralized_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTExplicit") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTExplicit();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTExplicit_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTExplicit_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTGeneralizedExplicit") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTGeneralizedExplicit();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTGeneralizedExplicit_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTGeneralizedExplicit_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTHSIncrLimit") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTHSIncrLimit();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTHSIncrLimit_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTHSIncrLimit_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTHSIncrReduct") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTHSIncrReduct();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTHSIncrReduct_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTHSIncrReduct_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTHSFixedNumIter") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTHSFixedNumIter();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"HHTHSFixedNumIter_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_HHTHSFixedNumIter_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"GeneralizedAlpha") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_GeneralizedAlpha();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"KRAlphaExplicit") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_KRAlphaExplicit();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"KRAlphaExplicit_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_KRAlphaExplicit_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"AlphaOS") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_AlphaOS();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"AlphaOS_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_AlphaOS_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"AlphaOSGeneralized") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_AlphaOSGeneralized();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"AlphaOSGeneralized_TP") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_AlphaOSGeneralized_TP();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"Collocation") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_Collocation();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"CollocationHSIncrReduct") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_CollocationHSIncrReduct();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"CollocationHSIncrLimit") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_CollocationHSIncrLimit();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"CollocationHSFixedNumIter") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_CollocationHSFixedNumIter();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"Newmark1") == 0) {
@@ -5281,66 +5175,45 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
 	  theTransientIntegrator = new Newmark1(gamma,beta);       
       else
 	  theTransientIntegrator = new Newmark1(gamma,beta,alphaM,betaK,betaKi, betaKc);
-
-      // if the analysis exists - we want to change the Integrator
-	  if (theTransientAnalysis != 0)
-		theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"WilsonTheta") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_WilsonTheta();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"ExplicitDifference") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_ExplicitDifference();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
 
   else if (strcmp(argv[1],"CentralDifference") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_CentralDifference();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }  
   
   else if (strcmp(argv[1], "Explicitdifference") == 0) {
   theTransientIntegrator = new ExplicitDifference();
-
-  if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
 
   else if (strcmp(argv[1],"CentralDifferenceAlternative") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_CentralDifferenceAlternative();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"CentralDifferenceNoDamping") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_CentralDifferenceNoDamping();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
 
   else if (strcmp(argv[1],"ExplicitBathe") == 0) {
     theTransientIntegrator = (TransientIntegrator *)OPS_ExplicitBathe();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
 
   else if (strcmp(argv[1],"ExplicitDifferenceStatic") == 0) {
     theTransientIntegrator = (TransientIntegrator *) OPS_ExplicitDifferenceStatic();
     
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
   
   else if (strcmp(argv[1],"Transient") == 0) {
@@ -5401,14 +5274,8 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
       }
     }
 
-    if (theTransientIntegrator == 0) {
+    if (theTransientIntegrator == 0)
       opserr << "Transient Integrator Not Found \n";
-      return TCL_ERROR;      
-    }
-
-    // if the analysis exists - we want to change the Integrator
-    if (theTransientAnalysis != 0)
-      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
   }
 
   else if (strcmp(argv[1],"Static") == 0) {
@@ -5469,20 +5336,36 @@ specifyIntegrator(ClientData clientData, Tcl_Interp *interp, int argc,
       }
     }
 
-    if (theStaticIntegrator == 0) {
+    if (theStaticIntegrator == 0)
       opserr << "Static Integrator Not Found \n";
-      return TCL_ERROR;      
-    }
-
-    // if the analysis exists - we want to change the Integrator
-    if (theStaticAnalysis != 0)
-      theStaticAnalysis->setIntegrator(*theStaticIntegrator);
   }
 
   else {
     opserr << "WARNING No Integrator type exists \n";
     return TCL_ERROR;
-  }    
+  }
+
+  // The branches above only create the integrator. One that could not be
+  // created (its arguments were invalid) leaves the integrator defined before;
+  // a new one replaces the integrator of an existing analysis of its kind.
+  if (theStaticIntegrator != oldStaticIntegrator) {
+    if (theStaticIntegrator == 0) {
+      theStaticIntegrator = oldStaticIntegrator;
+      opserr << "WARNING integrator " << argv[1] << " could not be created\n";
+      return TCL_ERROR;
+    }
+    if (theStaticAnalysis != 0)
+      theStaticAnalysis->setIntegrator(*theStaticIntegrator);
+  }
+  if (theTransientIntegrator != oldTransientIntegrator) {
+    if (theTransientIntegrator == 0) {
+      theTransientIntegrator = oldTransientIntegrator;
+      opserr << "WARNING integrator " << argv[1] << " could not be created\n";
+      return TCL_ERROR;
+    }
+    if (theTransientAnalysis != 0)
+      theTransientAnalysis->setIntegrator(*theTransientIntegrator);
+  }
 
 #ifdef _PARALLEL_PROCESSING
 
