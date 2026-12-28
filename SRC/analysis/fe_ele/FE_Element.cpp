@@ -1098,8 +1098,11 @@ FE_Element::addLocalM_ForceSensitivity(int gradNumber, const Vector &accel, doub
 int  
 FE_Element::commitSensitivity(int gradNum, int numGrads)
 {
+  if (myEle == 0)
+    return 0;       // a constraint has nothing to keep
+
   myEle->commitSensitivity(gradNum, numGrads);
-  
+
   return 0;
 }
 

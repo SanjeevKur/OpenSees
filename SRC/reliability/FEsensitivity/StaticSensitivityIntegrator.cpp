@@ -90,12 +90,7 @@ StaticSensitivityIntegrator::formSensitivityRHS(int passedGradNumber)
 	gradNumber = passedGradNumber;
 
 
-	// Loop through elements
-	FE_Element *elePtr;
-	FE_EleIter &theEles = theAnalysisModel->getFEs();    
-	while((elePtr = theEles()) != 0) {
-		theSOE->addB(  elePtr->getResidual(this),  elePtr->getID()  );
-	}
+	this->addElementSensitivity(*theAnalysisModel, *theSOE);
 
 	// Loop through the loadPatterns and add the dPext/dh contributions
 	static Vector oneDimVectorWithOne(1);

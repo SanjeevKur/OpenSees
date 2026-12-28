@@ -124,7 +124,12 @@ class IncrementalIntegrator : public Integrator
     ConvergenceTest *getConvergenceTest(void) const;
 
     virtual int  formNodalUnbalance(void);        
-    virtual int  formElementResidual(void);            
+    virtual int  formElementResidual(void);
+
+    // the elements' part of the right-hand side of a sensitivity: formEleResidual() of the
+    // integrator, for the FE_Elements that have an Element
+    int addElementSensitivity(AnalysisModel &theModel, LinearSOE &theSystem);
+
     int statusFlag;
     double iFactor;
     double cFactor;
